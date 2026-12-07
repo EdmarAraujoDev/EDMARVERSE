@@ -11,6 +11,7 @@ interface TechConstellationsProps {
   locale: Locale;
   isAnimating: boolean;
   isMobile: boolean;
+  isOverview: boolean;
   selectedTechId: string | null;
   onSelectTech: (tech: TechnologyNode) => void;
 }
@@ -27,6 +28,7 @@ export function TechConstellations({
   locale,
   isAnimating,
   isMobile,
+  isOverview,
   selectedTechId,
   onSelectTech,
 }: TechConstellationsProps) {
@@ -55,18 +57,35 @@ export function TechConstellations({
       TechnologyCategoryId,
       { anchor: [number, number, number]; color: string }
     >();
-    const catAnchors: Array<{ id: TechnologyCategoryId; pos: THREE.Vector3; color: string }> = [];
+    const catAnchors: Array<{
+      id: TechnologyCategoryId;
+      name: { pt: string; en: string };
+      pos: THREE.Vector3;
+      headerPos: THREE.Vector3;
+      color: string;
+      firstTech: TechnologyNode | undefined;
+    }> = [];
 
     for (const cat of constellationCategories) {
       catMap.set(cat.id, { anchor: cat.anchor, color: cat.color });
+      const basePos = new THREE.Vector3(
+        cat.anchor[0] * anchorScale,
+        cat.anchor[1] * (isMobile ? 0.78 : 1),
+        cat.anchor[2] * anchorScale,
+      );
+      const headerPos = new THREE.Vector3(
+        cat.anchor[0] * anchorScale,
+        (cat.anchor[1] + (cat.id === 'ai' || cat.id === 'languages' ? 3.2 : 2.6)) *
+          (isMobile ? 0.78 : 1),
+        cat.anchor[2] * anchorScale,
+      );
       catAnchors.push({
         id: cat.id,
-        pos: new THREE.Vector3(
-          cat.anchor[0] * anchorScale,
-          cat.anchor[1] * (isMobile ? 0.78 : 1),
-          cat.anchor[2] * anchorScale,
-        ),
+        name: cat.name,
+        pos: basePos,
+        headerPos,
         color: cat.color,
+        firstTech: technologiesData.find((t) => t.category === cat.id),
       });
     }
 
@@ -102,7 +121,6 @@ export function TechConstellations({
     return { techPositionMap: posMap, edges: edgeList, categoryAnchors: catAnchors };
   }, [anchorScale, isMobile]);
 
-  // Energy particles traveling along constellation connections
   const edgeParticlesGeo = useMemo(() => {
     const positions = new Float32Array(edges.length * 3);
     const colors = new Float32Array(edges.length * 3);
@@ -129,7 +147,7 @@ export function TechConstellations({
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     if (isAnimating && starGroupRef.current) {
-      starGroupRef.current.position.y = Math.sin(t * 0.42) * 0.18;
+      starGroupRef.current.position.y = Math.sin(t * 0.42) * 0.16;
     }
 
     if (edgeParticlesRef.current) {
@@ -152,7 +170,6 @@ export function TechConstellations({
     return strings.levelLearning;
   };
 
-  // Determine active category when a star is hovered or selected
   const activeId = hoveredId ?? selectedTechId;
   const activeCategory = activeId
     ? (technologiesData.find((t) => t.id === activeId)?.category ?? null)
@@ -160,18 +177,41 @@ export function TechConstellations({
 
   return (
     <group ref={starGroupRef}>
-      {/* Distinct Nebula Glow Backdrop per Constellation Category */}
+      {/* Distinct Nebula Glow Backdrop + Constellation Category Titles */}
       {categoryAnchors.map((cat) => (
-        <sprite key={cat.id} position={cat.pos} scale={[8.5 * anchorScale, 6.2 * anchorScale, 1]}>
-          <spriteMaterial
-            map={glowTexture}
-            color={cat.color}
-            transparent
-            opacity={activeCategory === cat.id ? 0.2 : 0.08}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-          />
-        </sprite>
+        <group key={cat.id}>
+          <sprite position={cat.pos} scale={[8.5 * anchorScale, 6.2 * anchorScale, 1]}>
+            <spriteMaterial
+              map={glowTexture}
+              color={cat.color}
+              transparent
+              opacity={activeCategory === cat.id ? 0.22 : 0.08}
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
+            />
+          </sprite>
+
+          {isOverview && (
+            <Html position={cat.headerPos} center zIndexRange={[6, 0]}>
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (cat.firstTech) onSelectTech(cat.firstTech);
+                }}
+                className="select-none whitespace-nowrap rounded-full border px-2.5 py-0.5 font-display text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.18em] bg-slate-950/75 backdrop-blur-sm transition-transform hover:scale-105"
+                style={{
+                  borderColor: `${cat.color}66`,
+                  color: cat.color,
+                  boxShadow: `0 0 14px ${cat.color}33`,
+                }}
+              >
+                {cat.name[locale]}
+              </button>
+            </Html>
+          )}
+        </group>
       ))}
 
       {/* Luminous Constellation Connecting Lines */}
@@ -212,7 +252,7 @@ export function TechConstellations({
         />
       </points>
 
-      {/* Luminous Technology Stars (no static text labels — pure stars until hover/click) */}
+      {/* Luminous Technology Stars + Clean Astronomical Star Names */}
       {technologiesData.map((tech, idx) => {
         const entry = techPositionMap.get(tech.id);
         if (!entry) return null;
@@ -270,7 +310,20 @@ export function TechConstellations({
               />
             </sprite>
 
-            {/* Hover Tooltip: Star Brightness Boost + Technology Name */}
+            {/* Clean Astronomical Star Name Label in Overview */}
+            {isOverview && !isMobile && !isHovered && !isSelected && (
+              <Html
+                position={[0.24, 0.04, 0]}
+                zIndexRange={[4, 0]}
+                style={{ pointerEvents: 'none' }}
+              >
+                <span className="select-none whitespace-nowrap text-[10px] font-medium tracking-wide text-slate-100/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.98)]">
+                  {tech.name}
+                </span>
+              </Html>
+            )}
+
+            {/* Hover Tooltip: Star Brightness Boost + Detailed Technology Card */}
             {isHovered && !isSelected && (
               <Html position={[0, 0.55, 0]} center zIndexRange={[12, 0]}>
                 <div className="w-56 rounded-xl p-3 hud-glass text-left pointer-events-none">

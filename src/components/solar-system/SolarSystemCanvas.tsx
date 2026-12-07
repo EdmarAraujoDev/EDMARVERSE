@@ -152,6 +152,7 @@ export function SolarSystemCanvas({
               locale={locale}
               isAnimating={isAnimating}
               isMobile={perf.isMobile}
+              isOverview={isOverview}
               selectedTechId={selectedTechId}
               onSelectTech={onSelectTech}
             />

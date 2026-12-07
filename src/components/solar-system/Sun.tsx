@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Html } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getSoftGlowTexture } from '../../lib/textures';
 import { uiStrings } from '../../data/i18n';
@@ -77,73 +77,67 @@ const plasmaFragmentShader = `
 
     float ndotv = clamp(dot(normalize(vNormal), normalize(vViewPos)), 0.0, 1.0);
     float fresnel = pow(1.0 - ndotv, 2.5);
-    // Subtle fiery corona + crisp cosmic rim highlight
-    color += vec3(1.0, 0.58, 0.16) * fresnel * 0.85;
-    color += vec3(0.35, 0.78, 1.0) * pow(fresnel, 3.2) * 0.35;
+    color += vec3(1.0, 0.62, 0.18) * fresnel * 0.95;
 
     gl_FragColor = vec4(color, 1.0);
   }
 `;
 
-const beamVertexShader = `
+const godRaysVertexShader = `
   varying vec2 vUv;
-  varying vec3 vNormal;
-  varying vec3 vViewPos;
-
   void main() {
     vUv = uv;
-    vNormal = normalize(normalMatrix * normal);
-    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-    vViewPos = -mvPos.xyz;
-    gl_Position = projectionMatrix * mvPos;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
-const beamFragmentShader = `
+const godRaysFragmentShader = `
   uniform float uTime;
-  uniform float uOpacity;
-  uniform vec3 uColor;
   varying vec2 vUv;
-  varying vec3 vNormal;
-  varying vec3 vViewPos;
 
   void main() {
-    float ndotv = abs(dot(normalize(vNormal), normalize(vViewPos)));
-    float centerGlow = pow(ndotv, 2.0);
-    float streak = 0.74 + 0.26 * sin(vUv.x * 36.0 + uTime * 1.4) * cos(vUv.y * 10.0 - uTime * 2.0);
-    float verticalFade = smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
+    vec2 p = vUv * 2.0 - 1.0;
+    float r = length(p);
+    float angle = atan(p.y, p.x);
 
-    vec3 color = mix(uColor, vec3(1.0, 0.96, 0.88), pow(ndotv, 3.2));
-    float alpha = centerGlow * streak * verticalFade * uOpacity;
-    gl_FragColor = vec4(color, alpha);
+    // Organic asymmetric radial light shafts
+    float raysA = pow(0.5 + 0.5 * sin(angle * 6.0 + uTime * 0.22 + sin(angle * 2.0) * 1.3), 2.6);
+    float raysB = pow(0.5 + 0.5 * cos(angle * 11.0 - uTime * 0.30 + cos(angle * 4.0) * 1.1), 4.2);
+    float raysFine = pow(0.5 + 0.5 * sin(angle * 19.0 + uTime * 0.16), 5.5);
+
+    float rayPattern = raysA * 0.48 + raysB * 0.36 + raysFine * 0.22;
+
+    // Smooth radial attenuation (zero hard edges)
+    float coreGlow = exp(-r * 4.6);
+    float midGlow = exp(-r * 2.5) * (0.35 + rayPattern * 0.85);
+    float outerEdgeMask = smoothstep(1.0, 0.22, r);
+
+    // Delicate anamorphic horizontal solar flare
+    float anamorphic = exp(-abs(p.y) * 18.0) * exp(-abs(p.x) * 2.8) * 0.42;
+
+    vec3 whiteCore = vec3(1.0, 0.96, 0.86);
+    vec3 goldenRay = vec3(1.0, 0.68, 0.22);
+    vec3 cosmicHint = vec3(0.45, 0.78, 1.0);
+
+    vec3 color = mix(goldenRay, whiteCore, clamp(coreGlow * 1.4, 0.0, 1.0));
+    color = mix(color, cosmicHint, smoothstep(0.28, 0.78, r) * 0.32);
+
+    float intensity = (coreGlow * 0.78 + midGlow * 0.72 + anamorphic) * outerEdgeMask;
+    gl_FragColor = vec4(color, clamp(intensity, 0.0, 0.92));
   }
 `;
 
 export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: SunProps) {
   const coreRef = useRef<THREE.Mesh>(null);
   const flaresGroupRef = useRef<THREE.Group>(null);
-  const outerRingRef = useRef<THREE.Mesh>(null);
+  const raysPlaneRef = useRef<THREE.Mesh>(null);
   const particlesRef = useRef<THREE.Points>(null);
+  const { camera } = useThree();
 
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
 
   const plasmaUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
-  const beamUniforms = useMemo(
-    () => ({
-      uTime: { value: 0 },
-      uOpacity: { value: 0.38 },
-      uColor: { value: new THREE.Color('#38bdf8') },
-    }),
-    [],
-  );
-  const goldRayUniforms = useMemo(
-    () => ({
-      uTime: { value: 0 },
-      uOpacity: { value: 0.24 },
-      uColor: { value: new THREE.Color('#fbbf24') },
-    }),
-    [],
-  );
+  const godRaysUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
 
   // Orbiting solar eruption sparks & flares
   const emberData = useMemo(() => {
@@ -169,10 +163,13 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
   }, [emberData]);
 
   useFrame((state, delta) => {
+    if (raysPlaneRef.current) {
+      raysPlaneRef.current.quaternion.copy(camera.quaternion);
+    }
     if (!isAnimating) return;
+
     plasmaUniforms.uTime.value += delta;
-    beamUniforms.uTime.value += delta;
-    goldRayUniforms.uTime.value += delta;
+    godRaysUniforms.uTime.value += delta;
 
     if (coreRef.current) {
       coreRef.current.rotation.y += delta * 0.085;
@@ -180,9 +177,6 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
     if (flaresGroupRef.current) {
       flaresGroupRef.current.rotation.y -= delta * 0.11;
       flaresGroupRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 0.35) * 0.18;
-    }
-    if (outerRingRef.current) {
-      outerRingRef.current.rotation.z += delta * 0.09;
     }
     if (particlesRef.current) {
       particlesRef.current.rotation.y -= delta * 0.075;
@@ -195,44 +189,18 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
   return (
     <group scale={sunScale}>
       {/* Intense Solar Radiance & Dynamic Planetary Illumination */}
-      <pointLight color="#ffb454" intensity={6.8} distance={95} decay={1.08} />
-      <pointLight color="#ff7a18" intensity={3.2} distance={48} decay={1.3} />
-      <pointLight color="#7dd3fc" intensity={2.2} distance={75} decay={1.2} />
+      <pointLight color="#ffd089" intensity={8.2} distance={105} decay={1.05} />
+      <pointLight color="#ff8c2a" intensity={3.8} distance={54} decay={1.25} />
 
-      {/* Subtle Vertical Cosmic Axis & Diagonal Solar Rays */}
-      <mesh position={[0, 0, -0.15]}>
-        <cylinderGeometry args={[0.72, 0.72, 66, 24, 1, true]} />
+      {/* Volumetric Radial God-Rays & Anamorphic Starburst Billboard */}
+      <mesh ref={raysPlaneRef} renderOrder={-1}>
+        <planeGeometry args={[28, 28]} />
         <shaderMaterial
-          vertexShader={beamVertexShader}
-          fragmentShader={beamFragmentShader}
-          uniforms={beamUniforms}
+          vertexShader={godRaysVertexShader}
+          fragmentShader={godRaysFragmentShader}
+          uniforms={godRaysUniforms}
           transparent
           depthWrite={false}
-          side={THREE.DoubleSide}
-          blending={THREE.AdditiveBlending}
-        />
-      </mesh>
-      <mesh position={[0, 0, -0.15]} rotation={[0, 0, Math.PI / 3]}>
-        <cylinderGeometry args={[1.1, 1.1, 34, 20, 1, true]} />
-        <shaderMaterial
-          vertexShader={beamVertexShader}
-          fragmentShader={beamFragmentShader}
-          uniforms={goldRayUniforms}
-          transparent
-          depthWrite={false}
-          side={THREE.DoubleSide}
-          blending={THREE.AdditiveBlending}
-        />
-      </mesh>
-      <mesh position={[0, 0, -0.15]} rotation={[0, 0, -Math.PI / 3]}>
-        <cylinderGeometry args={[1.1, 1.1, 34, 20, 1, true]} />
-        <shaderMaterial
-          vertexShader={beamVertexShader}
-          fragmentShader={beamFragmentShader}
-          uniforms={goldRayUniforms}
-          transparent
-          depthWrite={false}
-          side={THREE.DoubleSide}
           blending={THREE.AdditiveBlending}
         />
       </mesh>
@@ -251,7 +219,7 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
           document.body.style.cursor = 'auto';
         }}
       >
-        <sphereGeometry args={[2.45, 64, 64]} />
+        <sphereGeometry args={[2.42, 64, 64]} />
         <shaderMaterial
           vertexShader={plasmaVertexShader}
           fragmentShader={plasmaFragmentShader}
@@ -261,17 +229,17 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
 
       {/* 3D Solar Prominence & Plasma Eruption Loops */}
       <group ref={flaresGroupRef}>
-        <mesh position={[2.25, 0.55, 0]} rotation={[0.4, 0.2, -0.6]}>
-          <torusGeometry args={[0.62, 0.036, 12, 48, Math.PI * 1.15]} />
+        <mesh position={[2.22, 0.52, 0]} rotation={[0.4, 0.2, -0.6]}>
+          <torusGeometry args={[0.62, 0.034, 12, 48, Math.PI * 1.15]} />
           <meshBasicMaterial
             color="#fb923c"
             transparent
-            opacity={0.78}
+            opacity={0.76}
             blending={THREE.AdditiveBlending}
           />
         </mesh>
-        <mesh position={[-2.15, -0.65, 0.55]} rotation={[-0.5, 0.7, 2.2]}>
-          <torusGeometry args={[0.54, 0.032, 12, 48, Math.PI * 1.1]} />
+        <mesh position={[-2.12, -0.62, 0.55]} rotation={[-0.5, 0.7, 2.2]}>
+          <torusGeometry args={[0.52, 0.03, 12, 48, Math.PI * 1.1]} />
           <meshBasicMaterial
             color="#fbbf24"
             transparent
@@ -279,55 +247,44 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
             blending={THREE.AdditiveBlending}
           />
         </mesh>
-        <mesh position={[0.4, 2.22, -0.6]} rotation={[0.9, -0.3, 0.8]}>
-          <torusGeometry args={[0.48, 0.028, 12, 40, Math.PI * 1.05]} />
+        <mesh position={[0.4, 2.18, -0.6]} rotation={[0.9, -0.3, 0.8]}>
+          <torusGeometry args={[0.46, 0.026, 12, 40, Math.PI * 1.05]} />
           <meshBasicMaterial
             color="#f97316"
             transparent
-            opacity={0.7}
+            opacity={0.68}
             blending={THREE.AdditiveBlending}
           />
         </mesh>
       </group>
 
-      {/* Crisp Outer Containment Corona Ring */}
-      <mesh ref={outerRingRef}>
-        <torusGeometry args={[2.86, 0.022, 16, 128]} />
-        <meshBasicMaterial
-          color="#fde68a"
-          transparent
-          opacity={0.52}
-          blending={THREE.AdditiveBlending}
-        />
-      </mesh>
-
       {/* Multi-Layered Volumetric Bloom & Corona Halos */}
-      <sprite scale={[6.8, 6.8, 1]}>
+      <sprite scale={[7.2, 7.2, 1]}>
         <spriteMaterial
           map={glowTexture}
           color="#fef08a"
           transparent
-          opacity={0.42}
+          opacity={0.44}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
       </sprite>
-      <sprite scale={[10.4, 10.4, 1]}>
+      <sprite scale={[11.2, 11.2, 1]}>
         <spriteMaterial
           map={glowTexture}
           color="#f97316"
           transparent
-          opacity={0.36}
+          opacity={0.34}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
       </sprite>
-      <sprite scale={[15.5, 15.5, 1]}>
+      <sprite scale={[17.5, 17.5, 1]}>
         <spriteMaterial
           map={glowTexture}
-          color="#7c3aed"
+          color="#6366f1"
           transparent
-          opacity={0.18}
+          opacity={0.16}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />

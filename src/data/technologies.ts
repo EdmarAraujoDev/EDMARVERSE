@@ -5,7 +5,7 @@ export const constellationCategories: ConstellationCategory[] = [
     id: 'languages',
     name: { pt: 'Linguagens', en: 'Languages' },
     color: '#38bdf8',
-    anchor: [-16.8, 5.4, -5.5],
+    anchor: [-14.2, 4.9, -4.2],
     connections: [
       ['javascript', 'typescript'],
       ['javascript', 'python'],
@@ -18,7 +18,7 @@ export const constellationCategories: ConstellationCategory[] = [
     id: 'frontend',
     name: { pt: 'Front-end', en: 'Front-end' },
     color: '#22d3ee',
-    anchor: [-15.2, -2.8, 2.2],
+    anchor: [-14.2, -1.4, 1.8],
     connections: [
       ['html5', 'css3'],
       ['css3', 'tailwind'],
@@ -32,7 +32,7 @@ export const constellationCategories: ConstellationCategory[] = [
     id: 'backend',
     name: { pt: 'Back-end', en: 'Back-end' },
     color: '#60a5fa',
-    anchor: [-8.2, -5.8, -8.8],
+    anchor: [-8.6, -4.2, -7.5],
     connections: [
       ['nodejs', 'expressjs'],
       ['expressjs', 'rest-apis'],
@@ -45,7 +45,7 @@ export const constellationCategories: ConstellationCategory[] = [
     id: 'tools',
     name: { pt: 'Ferramentas', en: 'Tools' },
     color: '#818cf8',
-    anchor: [16.2, -1.6, -3.2],
+    anchor: [15.4, -1.5, -2.0],
     connections: [
       ['git', 'github'],
       ['github', 'github-actions'],
@@ -60,7 +60,7 @@ export const constellationCategories: ConstellationCategory[] = [
     id: 'ai',
     name: { pt: 'Inteligência Artificial', en: 'Artificial Intelligence' },
     color: '#c084fc',
-    anchor: [15.4, 5.6, -6.2],
+    anchor: [13.8, 4.9, -4.8],
     connections: [
       ['gen-ai', 'llms'],
       ['llms', 'ai-agents'],
@@ -77,7 +77,7 @@ export const constellationCategories: ConstellationCategory[] = [
     id: 'swe',
     name: { pt: 'Engenharia de Software', en: 'Software Engineering' },
     color: '#fbbf24',
-    anchor: [9.4, -5.6, -9.2],
+    anchor: [5.6, -4.7, -6.8],
     connections: [
       ['oop', 'clean-code'],
       ['algorithms', 'data-structures'],
@@ -348,7 +348,7 @@ export const technologiesData: TechnologyNode[] = [
       pt: 'Banco de dados relacional estudado para modelagem de tabelas e consultas SQL.',
       en: 'Relational database studied for table modeling and SQL querying.',
     },
-    offset: [0.8, -1.6, -0.3],
+    offset: [1.35, -1.65, -0.3],
   },
 
   // FERRAMENTAS

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Locale, PlanetConfig, PlanetId } from '../../types/portfolio';
 import { computeEllipticalOrbitPosition } from '../../lib/orbitMath';
 import {
+  getEarthCloudTexture,
   getPlanetaryRingTexture,
   getPlanetTextureBundle,
   getSoftGlowTexture,
@@ -60,6 +61,7 @@ export function PlanetMesh({
 }: PlanetMeshProps) {
   const groupRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
+  const cloudsRef = useRef<THREE.Mesh>(null);
   const moonsGroupRef = useRef<THREE.Group>(null);
   const ringParticlesRef = useRef<THREE.Points>(null);
   const orbitParticlesRef = useRef<THREE.Points>(null);
@@ -72,6 +74,10 @@ export function PlanetMesh({
   );
 
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
+  const earthCloudTexture = useMemo(
+    () => (planet.textureVariant === 'terrestrial' ? getEarthCloudTexture() : null),
+    [planet.textureVariant],
+  );
 
   const ringTexture = useMemo(
     () => (planet.hasRings ? getPlanetaryRingTexture(planet.ringColor ?? '#d8b4fe') : null),
@@ -193,6 +199,10 @@ export function PlanetMesh({
       meshRef.current.rotation.y += delta * planet.rotationSpeed;
     }
 
+    if (cloudsRef.current && isAnimating) {
+      cloudsRef.current.rotation.y += delta * (planet.rotationSpeed * 1.28);
+    }
+
     if (moonsGroupRef.current && isAnimating) {
       moonsGroupRef.current.rotation.y += delta * (planet.rotationSpeed * 2.2);
     }
@@ -286,15 +296,28 @@ export function PlanetMesh({
             normalMap={pbr.normalMap}
             normalScale={normalScale}
             roughnessMap={pbr.roughnessMap}
-            roughness={0.9}
-            metalness={0.16}
-            clearcoat={0.36}
-            clearcoatRoughness={0.26}
-            emissive={planet.primaryColor}
+            roughness={0.92}
+            metalness={0.08}
+            clearcoat={planet.textureVariant === 'terrestrial' ? 0.28 : 0.16}
+            clearcoatRoughness={0.32}
+            emissive={planet.textureVariant === 'terrestrial' ? '#fde68a' : planet.primaryColor}
             emissiveMap={pbr.emissiveMap}
-            emissiveIntensity={isSelected ? 0.72 : hovered ? 0.62 : 0.42}
+            emissiveIntensity={isSelected ? 0.42 : hovered ? 0.35 : 0.22}
           />
         </mesh>
+
+        {/* Rotating Translucent Cloud Layer for Earth-like Terrestrial Planet */}
+        {earthCloudTexture && (
+          <mesh ref={cloudsRef} geometry={sharedSphereGeometry} scale={radius * 1.016}>
+            <meshStandardMaterial
+              map={earthCloudTexture}
+              transparent
+              opacity={0.78}
+              roughness={0.9}
+              depthWrite={false}
+            />
+          </mesh>
+        )}
 
         {/* Soft Feathered Atmospheric Fresnel Rim */}
         <mesh geometry={sharedSphereGeometry} scale={radius * 1.028}>

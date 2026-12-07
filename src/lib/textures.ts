@@ -10,9 +10,9 @@ export interface PlanetTextureBundle {
 
 const bundleCache = new Map<string, PlanetTextureBundle>();
 const ringTextureCache = new Map<string, THREE.CanvasTexture>();
+let cloudTextureCache: THREE.CanvasTexture | null = null;
 let softParticleTexture: THREE.CanvasTexture | null = null;
 let starFlareTexture: THREE.CanvasTexture | null = null;
-let coreNebulaTextureCache: THREE.CanvasTexture | null = null;
 
 function seededNoise(x: number, y: number, seed: number): number {
   const n = Math.sin(x * 12.9898 + y * 78.233 + seed * 37.719) * 43758.5453;
@@ -64,8 +64,8 @@ interface Crater {
 function buildCraters(seed: number, count: number): Crater[] {
   return Array.from({ length: count }, (_, i) => ({
     u: seededNoise(i + 1, 7, seed),
-    v: 0.14 + seededNoise(i + 1, 13, seed) * 0.72,
-    r: 0.018 + seededNoise(i + 1, 19, seed) * 0.042,
+    v: 0.16 + seededNoise(i + 1, 13, seed) * 0.68,
+    r: 0.016 + seededNoise(i + 1, 19, seed) * 0.036,
     depth: 0.14 + seededNoise(i + 1, 23, seed) * 0.18,
   }));
 }
@@ -91,59 +91,95 @@ function evaluateCraterDelta(u: number, v: number, craters: Crater[]): number {
 }
 
 /**
- * Generates and caches a complete PBR texture bundle (albedo, tangent normal,
- * roughness, and night-side emissive veins) for a planet variant.
+ * Generates realistic astronomical PBR textures per planet archetype:
+ * - terrestrial: Earth-like oceans, continents, deserts, mountain ranges, polar ice caps, subtle city lights
+ * - volcanic: Mars-like iron-oxide highlands, dark basaltic plains, canyons & impact craters
+ * - nebula: Saturn/Jovian-like banded gas giant with turbulent storms and swirling vortex
+ * - cryo: Neptune-like cobalt methane atmosphere with high-altitude white cirrus streaks
  */
 export function getPlanetTextureBundle(
   variant: PlanetConfig['textureVariant'],
   primaryHex: string,
   secondaryHex: string,
 ): PlanetTextureBundle {
-  const key = `pbr-v1-${variant}-${primaryHex}-${secondaryHex}`;
+  const key = `real-pbr-v2-${variant}-${primaryHex}-${secondaryHex}`;
   const existing = bundleCache.get(key);
   if (existing) return existing;
 
   const width = 512;
   const height = 256;
   const seed = SEED_MAP[variant];
-  const craters = buildCraters(seed + 41, variant === 'volcanic' ? 28 : 16);
+  const craters = buildCraters(seed + 41, variant === 'volcanic' ? 32 : 10);
 
   const heights = new Float32Array(width * height);
-  const veins = new Float32Array(width * height);
+  const masks = new Float32Array(width * height);
+  const nightGlow = new Float32Array(width * height);
 
   for (let y = 0; y < height; y += 1) {
     const v = y / height;
     const phi = v * Math.PI;
     const sinPhi = Math.sin(phi);
     const cosPhi = Math.cos(phi);
+
     for (let x = 0; x < width; x += 1) {
       const u = x / width;
       const theta = u * Math.PI * 2;
-      // True 3D spherical projection avoids UV pinching at north/south poles
-      const sx = sinPhi * Math.cos(theta) * 2.5 + 3.2;
-      const sy = cosPhi * 2.5 + 3.2;
-      const sz = sinPhi * Math.sin(theta) * 2.5 + 3.2;
+      const sx = sinPhi * Math.cos(theta) * 2.6 + 3.4;
+      const sy = cosPhi * 2.6 + 3.4;
+      const sz = sinPhi * Math.sin(theta) * 2.6 + 3.4;
 
-      const warp = fbm(sx * 1.1 + sy * 0.4, sz * 1.1 + sy * 0.6, seed + 5, 4);
-      let n = fbm(sx * 1.45 + warp * 1.5, sz * 1.45 + sy * 0.85 + warp * 1.25, seed, 5);
-      const ridge = 1 - Math.abs(fbm(sx * 2.5 + warp, sz * 2.5 + sy * 1.2, seed + 19, 3) * 2 - 1);
-
-      if (variant === 'nebula' || variant === 'cryo') {
-        const band = Math.sin(phi * 10 + n * 5.5) * 0.5 + 0.5;
-        n = n * 0.62 + band * 0.38;
-      }
-      if (variant === 'volcanic') {
-        n = n * 0.46 + Math.pow(ridge, 2.5) * 0.54;
-      }
-
-      const craterDelta = evaluateCraterDelta(u, v, craters) * sinPhi;
-      const h = THREE.MathUtils.clamp(n + craterDelta * 0.7, 0, 1);
+      const warp = fbm(sx * 1.15 + sy * 0.45, sz * 1.15 + sy * 0.55, seed + 5, 4);
+      const n = fbm(sx * 1.55 + warp * 1.45, sz * 1.55 + sy * 0.9 + warp * 1.2, seed, 5);
+      const fine = fbm(sx * 3.8, sz * 3.8 + sy * 2.4, seed + 31, 3);
       const idx = y * width + x;
-      heights[idx] = h;
 
-      // Glowing tectonic/aurora/tech vein mask
-      const veinMask = Math.pow(THREE.MathUtils.clamp(ridge, 0, 1), 6.5);
-      veins[idx] = veinMask;
+      if (variant === 'terrestrial') {
+        // Continents vs oceans
+        const land = THREE.MathUtils.smoothstep(n, 0.46, 0.54);
+        const elevation = land * (0.25 + fine * 0.75);
+        heights[idx] = elevation;
+        masks[idx] = land;
+        // Subtle coastal city-light specks on land
+        const cityNoise = seededNoise(x * 0.7, y * 0.7, 107);
+        nightGlow[idx] = land > 0.45 && land < 0.85 && cityNoise > 0.965 ? 0.85 : 0;
+      } else if (variant === 'volcanic') {
+        // Mars-like rocky craters & canyons
+        const craterDelta = evaluateCraterDelta(u, v, craters) * sinPhi;
+        const h = THREE.MathUtils.clamp(n * 0.78 + fine * 0.22 + craterDelta * 0.75, 0, 1);
+        heights[idx] = h;
+        masks[idx] = n;
+        const ridge = 1 - Math.abs(fbm(sx * 2.4 + warp, sz * 2.4 + sy, seed + 19, 3) * 2 - 1);
+        nightGlow[idx] = Math.pow(ridge, 9.0) * 0.42;
+      } else if (variant === 'nebula') {
+        // Banded Gas Giant with storm vortex
+        const jetLat = v + (warp - 0.5) * 0.08 + (fine - 0.5) * 0.025;
+        const bands =
+          0.5 +
+          0.28 * Math.sin(jetLat * Math.PI * 15) +
+          0.14 * Math.cos(jetLat * Math.PI * 29) +
+          0.08 * Math.sin(jetLat * Math.PI * 44);
+        // Great Storm Oval near southern belt
+        let du = Math.abs(u - 0.38);
+        if (du > 0.5) du = 1 - du;
+        const dv = (v - 0.6) * 2.2;
+        const stormDist = Math.sqrt(du * du * 95 + dv * dv * 95);
+        const storm = stormDist < 1 ? Math.pow(1 - stormDist, 1.5) : 0;
+
+        heights[idx] = THREE.MathUtils.clamp(bands * 0.65 + fine * 0.2 + storm * 0.3, 0, 1);
+        masks[idx] = storm;
+        nightGlow[idx] = storm * 0.18;
+      } else {
+        // Cryo / Neptune-like ice giant with wispy methane cirrus streaks
+        const jetLat = v + (warp - 0.5) * 0.055;
+        const bands = 0.5 + 0.35 * Math.sin(jetLat * Math.PI * 11) + 0.15 * fine;
+        const cirrus = Math.pow(
+          THREE.MathUtils.clamp(fbm(sx * 1.1, sz * 3.8 + sy * 6.0, 88, 3), 0, 1),
+          4.2,
+        );
+        heights[idx] = THREE.MathUtils.clamp(bands * 0.7 + cirrus * 0.4, 0, 1);
+        masks[idx] = cirrus;
+        nightGlow[idx] = cirrus * 0.22;
+      }
     }
   }
 
@@ -165,16 +201,30 @@ export function getPlanetTextureBundle(
     const rImg = rCtx.createImageData(width, height);
     const eImg = eCtx.createImageData(width, height);
 
-    const primary = new THREE.Color(primaryHex);
-    const secondary = new THREE.Color(secondaryHex).lerp(new THREE.Color('#020617'), 0.48);
-    const highlight = primary.clone().lerp(new THREE.Color('#f0f9ff'), 0.58);
-    const emissiveTint = primary.clone().lerp(new THREE.Color('#ffffff'), 0.35);
+    const deepOcean = new THREE.Color('#07234a');
+    const shallowOcean = new THREE.Color('#0e528a');
+    const lushLand = new THREE.Color('#2d6a4f');
+    const aridLand = new THREE.Color('#9c7a4c');
+    const snowCap = new THREE.Color('#e2eef8');
 
-    const strength = 3.2;
+    const marsDark = new THREE.Color('#3d1a12');
+    const marsRust = new THREE.Color('#b44823');
+    const marsDust = new THREE.Color('#e08b55');
+
+    const gasDeep = new THREE.Color('#23164a');
+    const gasMid = new THREE.Color('#6b48a8');
+    const gasCream = new THREE.Color('#c8b6e8');
+    const gasStorm = new THREE.Color('#c95f94');
+
+    const iceDeep = new THREE.Color('#0a2463');
+    const iceMid = new THREE.Color('#1e64b8');
+    const iceCirrus = new THREE.Color('#bde8f7');
+
+    const strength = variant === 'terrestrial' || variant === 'volcanic' ? 3.8 : 1.4;
 
     for (let y = 0; y < height; y += 1) {
       const v = y / height;
-      const latFactor = Math.sin(v * Math.PI);
+      const polarFactor = Math.abs(v - 0.5) * 2;
       const yUp = Math.max(0, y - 1);
       const yDown = Math.min(height - 1, y + 1);
 
@@ -185,19 +235,51 @@ export function getPlanetTextureBundle(
         const pIdx = idx * 4;
 
         const h = heights[idx] ?? 0.5;
-        const contrast = THREE.MathUtils.smoothstep(h, 0.28, 0.76);
-        const c = secondary.clone().lerp(primary, contrast);
-        if (contrast > 0.64) {
-          c.lerp(highlight, THREE.MathUtils.clamp((contrast - 0.64) * 2.1, 0, 0.88));
-        }
-        c.lerp(highlight, (1 - latFactor) * 0.16);
+        const m = masks[idx] ?? 0;
+        let col = new THREE.Color();
+        let roughVal = 0.6;
 
-        aImg.data[pIdx] = Math.round(c.r * 255);
-        aImg.data[pIdx + 1] = Math.round(c.g * 255);
-        aImg.data[pIdx + 2] = Math.round(c.b * 255);
+        if (variant === 'terrestrial') {
+          if (m < 0.35) {
+            col = deepOcean.clone().lerp(shallowOcean, m / 0.35);
+            roughVal = 0.24;
+          } else {
+            const landT = (m - 0.35) / 0.65;
+            col = lushLand.clone().lerp(aridLand, THREE.MathUtils.clamp(h * 1.2, 0, 1));
+            if (h > 0.68) col.lerp(snowCap, (h - 0.68) * 2.2);
+            roughVal = 0.72 + landT * 0.16;
+          }
+          // Polar ice caps
+          if (polarFactor > 0.82) {
+            const iceBlend = THREE.MathUtils.smoothstep(polarFactor, 0.82, 0.94);
+            col.lerp(snowCap, iceBlend);
+            roughVal = THREE.MathUtils.lerp(roughVal, 0.42, iceBlend);
+          }
+        } else if (variant === 'volcanic') {
+          col = marsDark.clone().lerp(marsRust, THREE.MathUtils.smoothstep(h, 0.2, 0.62));
+          if (h > 0.6) {
+            col.lerp(marsDust, THREE.MathUtils.clamp((h - 0.6) * 2.2, 0, 0.9));
+          }
+          if (polarFactor > 0.88) {
+            col.lerp(snowCap, (polarFactor - 0.88) * 6.5);
+          }
+          roughVal = THREE.MathUtils.lerp(0.88, 0.64, h);
+        } else if (variant === 'nebula') {
+          col = gasDeep.clone().lerp(gasMid, THREE.MathUtils.smoothstep(h, 0.22, 0.65));
+          if (h > 0.62) col.lerp(gasCream, (h - 0.62) * 1.9);
+          if (m > 0.05) col.lerp(gasStorm, THREE.MathUtils.clamp(m * 1.2, 0, 0.9));
+          roughVal = 0.56;
+        } else {
+          col = iceDeep.clone().lerp(iceMid, THREE.MathUtils.smoothstep(h, 0.2, 0.72));
+          if (m > 0.15) col.lerp(iceCirrus, THREE.MathUtils.clamp(m * 1.4, 0, 0.85));
+          roughVal = 0.48;
+        }
+
+        aImg.data[pIdx] = Math.round(col.r * 255);
+        aImg.data[pIdx + 1] = Math.round(col.g * 255);
+        aImg.data[pIdx + 2] = Math.round(col.b * 255);
         aImg.data[pIdx + 3] = 255;
 
-        // Tangent-space normal map from height gradients
         const hL = heights[y * width + xLeft] ?? h;
         const hR = heights[y * width + xRight] ?? h;
         const hU = heights[yUp * width + x] ?? h;
@@ -211,25 +293,17 @@ export function getPlanetTextureBundle(
         nImg.data[pIdx + 2] = Math.round((normal.z * 0.5 + 0.5) * 255);
         nImg.data[pIdx + 3] = 255;
 
-        // Roughness: glossy oceans/lowlands (0.28), matte craters/continents (0.82)
-        const rough = Math.round(THREE.MathUtils.lerp(0.26, 0.84, contrast) * 255);
-        rImg.data[pIdx] = rough;
-        rImg.data[pIdx + 1] = rough;
-        rImg.data[pIdx + 2] = rough;
+        const roughByte = Math.round(THREE.MathUtils.clamp(roughVal, 0.15, 0.95) * 255);
+        rImg.data[pIdx] = roughByte;
+        rImg.data[pIdx + 1] = roughByte;
+        rImg.data[pIdx + 2] = roughByte;
         rImg.data[pIdx + 3] = 255;
 
-        // Emissive veins on night-side
-        const vein = veins[idx] ?? 0;
-        const eStrength = variant === 'volcanic' ? vein * 1.25 : vein * 0.85;
-        eImg.data[pIdx] = Math.round(
-          THREE.MathUtils.clamp(emissiveTint.r * eStrength * 255, 0, 255),
-        );
-        eImg.data[pIdx + 1] = Math.round(
-          THREE.MathUtils.clamp(emissiveTint.g * eStrength * 255, 0, 255),
-        );
-        eImg.data[pIdx + 2] = Math.round(
-          THREE.MathUtils.clamp(emissiveTint.b * eStrength * 255, 0, 255),
-        );
+        const glow = nightGlow[idx] ?? 0;
+        const glowColor = variant === 'terrestrial' ? new THREE.Color('#fde68a') : col;
+        eImg.data[pIdx] = Math.round(THREE.MathUtils.clamp(glowColor.r * glow * 255, 0, 255));
+        eImg.data[pIdx + 1] = Math.round(THREE.MathUtils.clamp(glowColor.g * glow * 255, 0, 255));
+        eImg.data[pIdx + 2] = Math.round(THREE.MathUtils.clamp(glowColor.b * glow * 255, 0, 255));
         eImg.data[pIdx + 3] = 255;
       }
     }
@@ -261,6 +335,53 @@ export function getPlanetTextureBundle(
   const bundle = { map, normalMap, roughnessMap, emissiveMap };
   bundleCache.set(key, bundle);
   return bundle;
+}
+
+/**
+ * Generates a rotating translucent cloud layer texture for Earth-like terrestrial planets.
+ */
+export function getEarthCloudTexture(): THREE.CanvasTexture {
+  if (cloudTextureCache) return cloudTextureCache;
+
+  const width = 512;
+  const height = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    const img = ctx.createImageData(width, height);
+    for (let y = 0; y < height; y += 1) {
+      const phi = (y / height) * Math.PI;
+      const sinPhi = Math.sin(phi);
+      const cosPhi = Math.cos(phi);
+      for (let x = 0; x < width; x += 1) {
+        const theta = (x / width) * Math.PI * 2;
+        const sx = sinPhi * Math.cos(theta) * 3.0 + 5.2;
+        const sy = cosPhi * 3.0 + 5.2;
+        const sz = sinPhi * Math.sin(theta) * 3.0 + 5.2;
+
+        const swirl = fbm(sx, sz + sy * 0.8, 131, 4);
+        const clouds = fbm(sx * 1.8 + swirl * 1.4, sz * 1.8 + sy + swirl, 149, 4);
+        const alpha = THREE.MathUtils.smoothstep(clouds, 0.48, 0.78);
+
+        const idx = (y * width + x) * 4;
+        img.data[idx] = 245;
+        img.data[idx + 1] = 250;
+        img.data[idx + 2] = 255;
+        img.data[idx + 3] = Math.round(alpha * 225);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  cloudTextureCache = new THREE.CanvasTexture(canvas);
+  cloudTextureCache.wrapS = THREE.RepeatWrapping;
+  cloudTextureCache.wrapT = THREE.ClampToEdgeWrapping;
+  cloudTextureCache.colorSpace = THREE.SRGBColorSpace;
+  cloudTextureCache.needsUpdate = true;
+  return cloudTextureCache;
 }
 
 /**
@@ -312,7 +433,6 @@ export function getStarFlareTexture(): THREE.CanvasTexture {
     ctx.fillStyle = rg;
     ctx.fillRect(0, 0, size, size);
 
-    // Horizontal & vertical diffraction spikes
     ctx.save();
     ctx.translate(half, half);
     for (let r = 0; r < 2; r += 1) {
@@ -368,66 +488,4 @@ export function getPlanetaryRingTexture(colorHex = '#d8b4fe'): THREE.CanvasTextu
   texture.needsUpdate = true;
   ringTextureCache.set(colorHex, texture);
   return texture;
-}
-
-/**
- * Generates a cosmic nebula & solar-plasma texture for the inner central core.
- */
-export function getCoreNebulaTexture(): THREE.CanvasTexture {
-  if (coreNebulaTextureCache) return coreNebulaTextureCache;
-
-  const width = 512;
-  const height = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-
-  if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, '#090d24');
-    grad.addColorStop(0.5, '#1e1b4b');
-    grad.addColorStop(1, '#090d24');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
-
-    const blobs = [
-      { x: 0.48, y: 0.5, r: 0.36, c1: 'rgba(249, 115, 22, 0.78)', c2: 'rgba(234, 88, 12, 0)' },
-      { x: 0.56, y: 0.44, r: 0.3, c1: 'rgba(244, 114, 182, 0.62)', c2: 'rgba(168, 85, 247, 0)' },
-      { x: 0.38, y: 0.54, r: 0.3, c1: 'rgba(56, 189, 248, 0.56)', c2: 'rgba(59, 130, 246, 0)' },
-      { x: 0.5, y: 0.5, r: 0.18, c1: 'rgba(254, 243, 199, 0.92)', c2: 'rgba(255, 255, 255, 0)' },
-    ];
-
-    for (const b of blobs) {
-      const rg = ctx.createRadialGradient(
-        b.x * width,
-        b.y * height,
-        0,
-        b.x * width,
-        b.y * height,
-        b.r * width,
-      );
-      rg.addColorStop(0, b.c1);
-      rg.addColorStop(1, b.c2);
-      ctx.fillStyle = rg;
-      ctx.fillRect(0, 0, width, height);
-    }
-
-    for (let i = 0; i < 160; i += 1) {
-      const sx = seededNoise(i, 1, 91) * width;
-      const sy = seededNoise(i, 2, 91) * height;
-      const sr = 0.5 + seededNoise(i, 3, 91) * 1.4;
-      const alpha = 0.45 + seededNoise(i, 4, 91) * 0.55;
-      ctx.fillStyle = `rgba(254, 249, 195, ${alpha.toFixed(2)})`;
-      ctx.beginPath();
-      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  coreNebulaTextureCache = new THREE.CanvasTexture(canvas);
-  coreNebulaTextureCache.wrapS = THREE.RepeatWrapping;
-  coreNebulaTextureCache.colorSpace = THREE.SRGBColorSpace;
-  coreNebulaTextureCache.needsUpdate = true;
-  return coreNebulaTextureCache;
 }
