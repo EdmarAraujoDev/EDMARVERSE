@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { planetsData } from '../../data/planets';
 import type { UniversePerformanceProfile } from '../../hooks/useUniversePerformance';
+import { disposeCachedTextures } from '../../lib/textures';
 import type { Locale, PlanetId, TechnologyNode } from '../../types/portfolio';
 import { TechConstellations } from '../constellations/TechConstellations';
 import { PlanetMesh } from '../planets/PlanetMesh';
@@ -65,12 +66,18 @@ export function SolarSystemCanvas({
     courses: new THREE.Vector3(10, 0, -6),
   });
 
-  // Shared sphere geometry reused across all planets
-  const sharedSphereGeometry = useMemo(() => new THREE.SphereGeometry(1, 48, 48), []);
+  const sphereSegs = perf.isMobile || perf.isLowPower ? 24 : 36;
+
+  // Shared sphere geometry reused across all planets, clouds, atmospheres, and moons
+  const sharedSphereGeometry = useMemo(
+    () => new THREE.SphereGeometry(1, sphereSegs, sphereSegs),
+    [sphereSegs],
+  );
 
   useEffect(() => {
     return () => {
       sharedSphereGeometry.dispose();
+      disposeCachedTextures();
     };
   }, [sharedSphereGeometry]);
 
@@ -96,7 +103,7 @@ export function SolarSystemCanvas({
             far: 240,
           }}
           gl={{
-            antialias: !perf.isMobile,
+            antialias: !perf.isMobile && !perf.isLowPower,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.18,
@@ -141,6 +148,7 @@ export function SolarSystemCanvas({
                 isOverview={isOverview}
                 isAnimating={isAnimating}
                 isMobile={perf.isMobile}
+                textureScale={perf.textureScale}
                 orbitScale={perf.orbitScale}
                 sharedSphereGeometry={sharedSphereGeometry}
                 planetPositionsRef={planetPositionsRef}

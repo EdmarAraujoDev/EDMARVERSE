@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -21,78 +21,112 @@ export function CameraRig({
   prefersReducedMotion,
 }: CameraRigProps) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
-  const { camera, pointer } = useThree();
+  const { camera } = useThree();
 
-  const targetLookAt = useRef(new THREE.Vector3(0, -0.5, 0));
+  const targetLookAt = useRef(new THREE.Vector3(0, -0.7, 0));
   const targetCameraPos = useRef(
     new THREE.Vector3(0, isMobile ? 12.2 : 9.4, isMobile ? 34.5 : 33.5),
   );
   const isUserDragging = useRef(false);
+  const overviewSettled = useRef(false);
 
-  // Reset user drag override whenever selection changes
+  // Pre-allocated scratch vectors to avoid per-frame GC allocations
+  const scratch = useMemo(
+    () => ({
+      dir: new THREE.Vector3(),
+      tangent: new THREE.Vector3(),
+      radialView: new THREE.Vector3(),
+      forward: new THREE.Vector3(),
+      screenRight: new THREE.Vector3(),
+      up: new THREE.Vector3(0, 1, 0),
+    }),
+    [],
+  );
+
+  // Reset user drag & settled flags only when intentional selection changes
   useEffect(() => {
     isUserDragging.current = false;
-  }, [selectedPlanet, focusedTechAnchor]);
+    overviewSettled.current = false;
+  }, [selectedPlanet, focusedTechAnchor, isMobile]);
 
   useFrame((_, delta) => {
-    const damp = prefersReducedMotion ? 1 : 1 - Math.exp(-4.5 * delta);
+    const damp = prefersReducedMotion ? 1 : 1 - Math.exp(-4.8 * delta);
 
     if (selectedPlanet) {
       const planetPos = planetPositionsRef.current[selectedPlanet];
       if (planetPos) {
-        const dir = planetPos.clone().normalize();
-        if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
-        const tangent = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+        scratch.dir.copy(planetPos).normalize();
+        if (scratch.dir.lengthSq() < 0.01) scratch.dir.set(0, 0, 1);
+        scratch.tangent.set(-scratch.dir.z, 0, scratch.dir.x).normalize();
 
-        // Always position camera outside the planet's orbit so the Sun never occludes it
         const camDist = isMobile ? 5.8 : 5.4;
-        const radialView = dir
-          .clone()
+        scratch.radialView
+          .copy(scratch.dir)
           .multiplyScalar(0.75)
-          .addScaledVector(tangent, 0.66)
+          .addScaledVector(scratch.tangent, 0.66)
           .normalize();
+
         targetCameraPos.current.set(
-          planetPos.x + radialView.x * camDist,
+          planetPos.x + scratch.radialView.x * camDist,
           planetPos.y + 0.45,
-          planetPos.z + radialView.z * camDist,
+          planetPos.z + scratch.radialView.z * camDist,
         );
 
-        // Shift lookAt toward screen-right & slightly down so the planet sits clear of the right drawer and bottom timeline
-        const forward = planetPos.clone().sub(targetCameraPos.current).normalize();
-        const screenRight = new THREE.Vector3()
-          .crossVectors(forward, new THREE.Vector3(0, 1, 0))
-          .normalize();
+        scratch.forward.copy(planetPos).sub(targetCameraPos.current).normalize();
+        scratch.screenRight.crossVectors(scratch.forward, scratch.up).normalize();
         const rightShift = isMobile ? 0 : 1.75;
-        targetLookAt.current
-          .copy(planetPos)
-          .addScaledVector(screenRight, rightShift)
-          .add(new THREE.Vector3(0, -0.52, 0));
+
+        targetLookAt.current.copy(planetPos).addScaledVector(scratch.screenRight, rightShift);
+        targetLookAt.current.y -= 0.52;
       }
-    } else if (focusedTechAnchor) {
+
+      camera.position.lerp(targetCameraPos.current, damp);
+      if (controlsRef.current) {
+        controlsRef.current.target.lerp(targetLookAt.current, damp);
+        controlsRef.current.update();
+      }
+      return;
+    }
+
+    if (focusedTechAnchor) {
       targetLookAt.current.copy(focusedTechAnchor);
       targetCameraPos.current.set(
         focusedTechAnchor.x * 0.65,
         focusedTechAnchor.y + 1.5,
         focusedTechAnchor.z + (isMobile ? 14 : 11),
       );
-    } else {
+      camera.position.lerp(targetCameraPos.current, damp);
+      if (controlsRef.current) {
+        controlsRef.current.target.lerp(targetLookAt.current, damp);
+        controlsRef.current.update();
+      }
+      return;
+    }
+
+    // Overview mode: completely stable camera (no cursor parallax).
+    // Once settled, let OrbitControls handle intentional drag/zoom cleanly with minimal work.
+    if (!isUserDragging.current && !overviewSettled.current) {
       const baseY = isMobile ? 12.2 : 9.4;
       const baseZ = isMobile ? 34.5 : 33.5;
-      const parallaxX = prefersReducedMotion || isMobile ? 0 : pointer.x * 1.4;
-      const parallaxY = prefersReducedMotion || isMobile ? 0 : pointer.y * 0.9;
+      targetLookAt.current.set(0, -0.7, 0);
+      targetCameraPos.current.set(0, baseY, baseZ);
 
-      targetLookAt.current.set(parallaxX * 0.25, -0.7 + parallaxY * 0.2, 0);
-      if (!isUserDragging.current) {
-        targetCameraPos.current.set(parallaxX, baseY + parallaxY, baseZ);
-      }
-    }
-
-    if (!isUserDragging.current || selectedPlanet || focusedTechAnchor) {
       camera.position.lerp(targetCameraPos.current, damp);
-    }
+      if (controlsRef.current) {
+        controlsRef.current.target.lerp(targetLookAt.current, damp);
+        controlsRef.current.update();
 
-    if (controlsRef.current) {
-      controlsRef.current.target.lerp(targetLookAt.current, damp);
+        if (
+          camera.position.distanceToSquared(targetCameraPos.current) < 0.0004 &&
+          controlsRef.current.target.distanceToSquared(targetLookAt.current) < 0.0004
+        ) {
+          camera.position.copy(targetCameraPos.current);
+          controlsRef.current.target.copy(targetLookAt.current);
+          controlsRef.current.update();
+          overviewSettled.current = true;
+        }
+      }
+    } else if (controlsRef.current) {
       controlsRef.current.update();
     }
   });
@@ -105,12 +139,13 @@ export function CameraRig({
       enableDamping
       dampingFactor={0.06}
       minDistance={6}
-      maxDistance={42}
+      maxDistance={44}
       minPolarAngle={Math.PI * 0.16}
       maxPolarAngle={Math.PI * 0.64}
       onStart={() => {
         if (!selectedPlanet && !focusedTechAnchor) {
           isUserDragging.current = true;
+          overviewSettled.current = true;
         }
       }}
     />

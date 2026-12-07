@@ -5,6 +5,7 @@ export interface UniversePerformanceProfile {
   viewport: 'mobile' | 'tablet' | 'desktop';
   isMobile: boolean;
   isTablet: boolean;
+  isLowPower: boolean;
   prefersReducedMotion: boolean;
   isPageVisible: boolean;
   webglSupported: boolean;
@@ -13,6 +14,7 @@ export interface UniversePerformanceProfile {
   dustCount: number;
   asteroidCount: number;
   orbitScale: number;
+  textureScale: 'low' | 'standard';
 }
 
 function getViewportCategory(width: number): 'mobile' | 'tablet' | 'desktop' {
@@ -21,10 +23,18 @@ function getViewportCategory(width: number): 'mobile' | 'tablet' | 'desktop' {
   return 'desktop';
 }
 
+function detectLowPowerDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const cores = navigator.hardwareConcurrency ?? 8;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+  return cores <= 4 || memory <= 4;
+}
+
 export function useUniversePerformance(): UniversePerformanceProfile {
   const [viewport, setViewport] = useState<'mobile' | 'tablet' | 'desktop'>(() =>
     typeof window !== 'undefined' ? getViewportCategory(window.innerWidth) : 'desktop',
   );
+  const [isLowPower] = useState<boolean>(() => detectLowPowerDevice());
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -62,18 +72,21 @@ export function useUniversePerformance(): UniversePerformanceProfile {
 
   const isMobile = viewport === 'mobile';
   const isTablet = viewport === 'tablet';
+  const constrainGpu = isMobile || isLowPower;
 
   return {
     viewport,
     isMobile,
     isTablet,
+    isLowPower,
     prefersReducedMotion,
     isPageVisible,
     webglSupported,
-    dpr: isMobile ? [1, 1.4] : isTablet ? [1, 1.75] : [1, 2],
-    starCount: isMobile ? 900 : isTablet ? 1600 : 2400,
-    dustCount: isMobile ? 120 : isTablet ? 220 : 360,
-    asteroidCount: isMobile ? 28 : isTablet ? 48 : 75,
+    dpr: constrainGpu ? [1, 1.25] : isTablet ? [1, 1.4] : [1, 1.5],
+    starCount: isMobile ? 700 : isLowPower ? 1050 : isTablet ? 1300 : 1750,
+    dustCount: isMobile ? 80 : isLowPower ? 120 : isTablet ? 160 : 220,
+    asteroidCount: isMobile ? 20 : isLowPower ? 32 : isTablet ? 40 : 56,
     orbitScale: isMobile ? 0.62 : isTablet ? 0.82 : 1,
+    textureScale: constrainGpu ? 'low' : 'standard',
   };
 }

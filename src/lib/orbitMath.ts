@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 
 /**
- * Computes a 3D position on an inclined elliptical orbit around the origin (Sun).
+ * Writes a 3D position on an inclined elliptical orbit directly into `out`
+ * to avoid per-frame Vector3 allocations inside useFrame loops.
  */
-export function computeEllipticalOrbitPosition(
+export function computeEllipticalOrbitPositionInto(
+  out: THREE.Vector3,
   orbitRadius: number,
   eccentricity: number,
   angle: number,
@@ -16,7 +18,27 @@ export function computeEllipticalOrbitPosition(
   const zFlat = Math.sin(angle) * b;
   const y = zFlat * Math.sin(inclination);
   const z = zFlat * Math.cos(inclination);
-  return new THREE.Vector3(x, y, z);
+  return out.set(x, y, z);
+}
+
+/**
+ * Computes a new 3D position on an inclined elliptical orbit around the origin (Sun).
+ */
+export function computeEllipticalOrbitPosition(
+  orbitRadius: number,
+  eccentricity: number,
+  angle: number,
+  inclination: number,
+  scale = 1,
+): THREE.Vector3 {
+  return computeEllipticalOrbitPositionInto(
+    new THREE.Vector3(),
+    orbitRadius,
+    eccentricity,
+    angle,
+    inclination,
+    scale,
+  );
 }
 
 /**

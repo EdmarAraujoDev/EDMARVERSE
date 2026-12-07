@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -52,7 +52,7 @@ const plasmaFragmentShader = `
   float fbm(vec2 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 4; i++) {
       v += a * noise(p);
       p *= 2.08;
       a *= 0.5;
@@ -127,7 +127,13 @@ const godRaysFragmentShader = `
   }
 `;
 
-export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: SunProps) {
+export const Sun = memo(function Sun({
+  locale,
+  isAnimating,
+  isOverview,
+  isMobile,
+  onSelectSun,
+}: SunProps) {
   const coreRef = useRef<THREE.Mesh>(null);
   const flaresGroupRef = useRef<THREE.Group>(null);
   const raysPlaneRef = useRef<THREE.Mesh>(null);
@@ -188,9 +194,8 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
 
   return (
     <group scale={sunScale}>
-      {/* Intense Solar Radiance & Dynamic Planetary Illumination */}
-      <pointLight color="#ffd089" intensity={8.2} distance={105} decay={1.05} />
-      <pointLight color="#ff8c2a" intensity={3.8} distance={54} decay={1.25} />
+      {/* Intense Solar Radiance & Dynamic Planetary Illumination (single consolidated point light) */}
+      <pointLight color="#ffd089" intensity={9.2} distance={105} decay={1.04} />
 
       {/* Volumetric Radial God-Rays & Anamorphic Starburst Billboard */}
       <mesh ref={raysPlaneRef} renderOrder={-1}>
@@ -219,7 +224,7 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
           document.body.style.cursor = 'auto';
         }}
       >
-        <sphereGeometry args={[2.42, 64, 64]} />
+        <sphereGeometry args={[2.42, 40, 40]} />
         <shaderMaterial
           vertexShader={plasmaVertexShader}
           fragmentShader={plasmaFragmentShader}
@@ -327,4 +332,4 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
       )}
     </group>
   );
-}
+});

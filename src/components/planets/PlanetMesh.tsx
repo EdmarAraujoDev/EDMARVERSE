@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Locale, PlanetConfig, PlanetId } from '../../types/portfolio';
-import { computeEllipticalOrbitPosition } from '../../lib/orbitMath';
+import { computeEllipticalOrbitPositionInto } from '../../lib/orbitMath';
 import {
   getEarthCloudTexture,
   getPlanetaryRingTexture,
@@ -18,6 +18,7 @@ interface PlanetMeshProps {
   isOverview: boolean;
   isAnimating: boolean;
   isMobile: boolean;
+  textureScale: 'low' | 'standard';
   orbitScale: number;
   sharedSphereGeometry: THREE.SphereGeometry;
   planetPositionsRef: React.MutableRefObject<Record<PlanetId, THREE.Vector3>>;
@@ -47,13 +48,14 @@ const atmosphereFragmentShader = `
   }
 `;
 
-export function PlanetMesh({
+export const PlanetMesh = memo(function PlanetMesh({
   planet,
   locale,
   isSelected,
   isOverview,
   isAnimating,
   isMobile,
+  textureScale,
   orbitScale,
   sharedSphereGeometry,
   planetPositionsRef,
@@ -68,15 +70,24 @@ export function PlanetMesh({
   const angleRef = useRef<number>(planet.initialAngle);
   const [hovered, setHovered] = useState(false);
 
+  // Scratch Vector3 reused across frames (zero GC allocations)
+  const scratchOrbitPos = useMemo(() => new THREE.Vector3(), []);
+
   const pbr = useMemo(
-    () => getPlanetTextureBundle(planet.textureVariant, planet.primaryColor, planet.secondaryColor),
-    [planet.textureVariant, planet.primaryColor, planet.secondaryColor],
+    () =>
+      getPlanetTextureBundle(
+        planet.textureVariant,
+        planet.primaryColor,
+        planet.secondaryColor,
+        textureScale,
+      ),
+    [planet.textureVariant, planet.primaryColor, planet.secondaryColor, textureScale],
   );
 
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
   const earthCloudTexture = useMemo(
-    () => (planet.textureVariant === 'terrestrial' ? getEarthCloudTexture() : null),
-    [planet.textureVariant],
+    () => (planet.textureVariant === 'terrestrial' ? getEarthCloudTexture(textureScale) : null),
+    [planet.textureVariant, textureScale],
   );
 
   const ringTexture = useMemo(
@@ -84,7 +95,7 @@ export function PlanetMesh({
     [planet.hasRings, planet.ringColor],
   );
 
-  const normalScale = useMemo(() => new THREE.Vector2(1.25, 1.25), []);
+  const normalScale = useMemo(() => new THREE.Vector2(1.2, 1.2), []);
 
   const orbitEllipseScaleZ = useMemo(
     () => Math.sqrt(Math.max(0.1, 1 - planet.eccentricity * planet.eccentricity)),
@@ -102,8 +113,7 @@ export function PlanetMesh({
   const radius = planet.radius * (isMobile ? 0.85 : 1);
   const scaledOrbitRadius = planet.orbitRadius * orbitScale;
 
-  // Particles flowing along the elliptical orbit path
-  const orbitParticleCount = isMobile ? 8 : 16;
+  const orbitParticleCount = isMobile ? 6 : 12;
   const orbitParticlesGeo = useMemo(() => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute(
@@ -113,9 +123,8 @@ export function PlanetMesh({
     return geo;
   }, [orbitParticleCount]);
 
-  // Ring & satellite debris particles around the planet
   const localParticlesGeo = useMemo(() => {
-    const count = planet.hasRings ? (isMobile ? 45 : 95) : isMobile ? 16 : 34;
+    const count = planet.hasRings ? (isMobile ? 32 : 70) : isMobile ? 12 : 26;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
       const a = (i / count) * Math.PI * 2 + ((i * 7) % 11) * 0.1;
@@ -142,25 +151,45 @@ export function PlanetMesh({
     }));
   }, [planet.moonCount, radius]);
 
+  // Initialize planet & orbit particle positions once on mount/scale change
   useEffect(() => {
-    const initialPos = computeEllipticalOrbitPosition(
+    const target = planetPositionsRef.current[planet.id];
+    computeEllipticalOrbitPositionInto(
+      target,
       planet.orbitRadius,
       planet.eccentricity,
       angleRef.current,
       planet.orbitInclination,
       orbitScale,
     );
-    planetPositionsRef.current[planet.id] = initialPos.clone();
     if (groupRef.current) {
-      groupRef.current.position.copy(initialPos);
+      groupRef.current.position.copy(target);
     }
+
+    const posAttr = orbitParticlesGeo.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < orbitParticleCount; i += 1) {
+      const a = (i / orbitParticleCount) * Math.PI * 2;
+      computeEllipticalOrbitPositionInto(
+        scratchOrbitPos,
+        planet.orbitRadius,
+        planet.eccentricity,
+        a,
+        planet.orbitInclination,
+        orbitScale,
+      );
+      posAttr.setXYZ(i, scratchOrbitPos.x, scratchOrbitPos.y, scratchOrbitPos.z);
+    }
+    posAttr.needsUpdate = true;
   }, [
     planet.id,
     planet.orbitRadius,
     planet.eccentricity,
     planet.orbitInclination,
     orbitScale,
+    orbitParticleCount,
+    orbitParticlesGeo,
     planetPositionsRef,
+    scratchOrbitPos,
   ]);
 
   useEffect(() => {
@@ -172,69 +201,73 @@ export function PlanetMesh({
   }, [orbitParticlesGeo, localParticlesGeo]);
 
   useFrame((state, delta) => {
-    const t = state.clock.elapsedTime;
     const damp = 1 - Math.exp(-8 * delta);
 
-    if (isAnimating && !isSelected && !hovered) {
-      angleRef.current += delta * planet.orbitSpeed;
-    }
-
-    const pos = computeEllipticalOrbitPosition(
-      planet.orbitRadius,
-      planet.eccentricity,
-      angleRef.current,
-      planet.orbitInclination,
-      orbitScale,
-    );
-    planetPositionsRef.current[planet.id] = pos;
-
     if (groupRef.current) {
-      groupRef.current.position.copy(pos);
       const targetScale = hovered || isSelected ? 1.13 : 1.0;
-      const nextScale = THREE.MathUtils.lerp(groupRef.current.scale.x, targetScale, damp);
-      groupRef.current.scale.setScalar(nextScale);
+      if (Math.abs(groupRef.current.scale.x - targetScale) > 0.001) {
+        const nextScale = THREE.MathUtils.lerp(groupRef.current.scale.x, targetScale, damp);
+        groupRef.current.scale.setScalar(nextScale);
+      }
     }
 
-    if (meshRef.current && isAnimating) {
+    const targetRim = isSelected ? 1.55 : hovered ? 1.38 : 1.04;
+    if (Math.abs(atmosphereUniforms.uIntensity.value - targetRim) > 0.005) {
+      atmosphereUniforms.uIntensity.value = THREE.MathUtils.lerp(
+        atmosphereUniforms.uIntensity.value,
+        targetRim,
+        damp,
+      );
+    }
+
+    if (!isAnimating) return;
+
+    const t = state.clock.elapsedTime;
+    if (!isSelected && !hovered) {
+      angleRef.current += delta * planet.orbitSpeed;
+      const target = planetPositionsRef.current[planet.id];
+      computeEllipticalOrbitPositionInto(
+        target,
+        planet.orbitRadius,
+        planet.eccentricity,
+        angleRef.current,
+        planet.orbitInclination,
+        orbitScale,
+      );
+      if (groupRef.current) {
+        groupRef.current.position.copy(target);
+      }
+    }
+
+    if (meshRef.current) {
       meshRef.current.rotation.y += delta * planet.rotationSpeed;
     }
-
-    if (cloudsRef.current && isAnimating) {
+    if (cloudsRef.current) {
       cloudsRef.current.rotation.y += delta * (planet.rotationSpeed * 1.28);
     }
-
-    if (moonsGroupRef.current && isAnimating) {
+    if (moonsGroupRef.current) {
       moonsGroupRef.current.rotation.y += delta * (planet.rotationSpeed * 2.2);
     }
-
-    if (ringParticlesRef.current && isAnimating) {
+    if (ringParticlesRef.current) {
       ringParticlesRef.current.rotation.y -= delta * 0.28;
     }
 
-    // Animate glowing particles flowing along the planet's elliptical orbit
     if (orbitParticlesRef.current) {
       const posAttr = orbitParticlesGeo.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < orbitParticleCount; i += 1) {
-        const a =
-          (i / orbitParticleCount) * Math.PI * 2 +
-          (isAnimating ? t * (planet.orbitSpeed * 1.45) : 0);
-        const op = computeEllipticalOrbitPosition(
+        const a = (i / orbitParticleCount) * Math.PI * 2 + t * (planet.orbitSpeed * 1.45);
+        computeEllipticalOrbitPositionInto(
+          scratchOrbitPos,
           planet.orbitRadius,
           planet.eccentricity,
           a,
           planet.orbitInclination,
           orbitScale,
         );
-        posAttr.setXYZ(i, op.x, op.y, op.z);
+        posAttr.setXYZ(i, scratchOrbitPos.x, scratchOrbitPos.y, scratchOrbitPos.z);
       }
       posAttr.needsUpdate = true;
     }
-
-    atmosphereUniforms.uIntensity.value = THREE.MathUtils.lerp(
-      atmosphereUniforms.uIntensity.value,
-      isSelected ? 1.55 : hovered ? 1.38 : 1.04,
-      damp,
-    );
   });
 
   return (
@@ -245,7 +278,7 @@ export function PlanetMesh({
         scale={[1, orbitEllipseScaleZ, 0.35]}
       >
         <torusGeometry
-          args={[scaledOrbitRadius, isSelected ? 0.048 : hovered ? 0.04 : 0.026, 12, 160]}
+          args={[scaledOrbitRadius, isSelected ? 0.048 : hovered ? 0.04 : 0.026, 10, 112]}
         />
         <meshStandardMaterial
           color={isSelected || hovered ? planet.atmosphereColor : '#38bdf8'}
@@ -291,15 +324,13 @@ export function PlanetMesh({
             document.body.style.cursor = 'auto';
           }}
         >
-          <meshPhysicalMaterial
+          <meshStandardMaterial
             map={pbr.map}
             normalMap={pbr.normalMap}
             normalScale={normalScale}
             roughnessMap={pbr.roughnessMap}
             roughness={0.92}
             metalness={0.08}
-            clearcoat={planet.textureVariant === 'terrestrial' ? 0.28 : 0.16}
-            clearcoatRoughness={0.32}
             emissive={planet.textureVariant === 'terrestrial' ? '#fde68a' : planet.primaryColor}
             emissiveMap={pbr.emissiveMap}
             emissiveIntensity={isSelected ? 0.42 : hovered ? 0.35 : 0.22}
@@ -347,7 +378,7 @@ export function PlanetMesh({
         {planet.hasRings && ringTexture && (
           <group rotation={[0.38, 0.2, 0.24]}>
             <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <ringGeometry args={[radius * 1.38, radius * 2.18, 72]} />
+              <ringGeometry args={[radius * 1.38, radius * 2.18, 56]} />
               <meshBasicMaterial
                 map={ringTexture}
                 transparent
@@ -452,4 +483,4 @@ export function PlanetMesh({
       </group>
     </group>
   );
-}
+});

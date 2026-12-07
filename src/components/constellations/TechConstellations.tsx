@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Html, Line } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -25,7 +25,7 @@ interface EdgeSegment {
   speed: number;
 }
 
-export function TechConstellations({
+export const TechConstellations = memo(function TechConstellations({
   locale,
   isAnimating,
   isMobile,
@@ -34,7 +34,6 @@ export function TechConstellations({
   onSelectTech,
 }: TechConstellationsProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const starGroupRef = useRef<THREE.Group>(null);
   const edgeParticlesRef = useRef<THREE.Points>(null);
 
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
@@ -145,23 +144,30 @@ export function TechConstellations({
 
   const tempVec = useMemo(() => new THREE.Vector3(), []);
 
-  useFrame((state) => {
-    const t = state.clock.elapsedTime;
-    if (isAnimating && starGroupRef.current) {
-      starGroupRef.current.position.y = Math.sin(t * 0.42) * 0.16;
+  // Initialize edge particle positions once on mount/layout change
+  useEffect(() => {
+    const posAttr = edgeParticlesGeo.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < edges.length; i += 1) {
+      const edge = edges[i];
+      if (!edge) continue;
+      tempVec.lerpVectors(edge.from, edge.to, edge.phase);
+      posAttr.setXYZ(i, tempVec.x, tempVec.y, tempVec.z);
     }
+    posAttr.needsUpdate = true;
+  }, [edges, edgeParticlesGeo, tempVec]);
 
-    if (edgeParticlesRef.current) {
-      const posAttr = edgeParticlesGeo.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < edges.length; i += 1) {
-        const edge = edges[i];
-        if (!edge) continue;
-        const progress = isAnimating ? (edge.phase + t * edge.speed) % 1 : edge.phase;
-        tempVec.lerpVectors(edge.from, edge.to, progress);
-        posAttr.setXYZ(i, tempVec.x, tempVec.y, tempVec.z);
-      }
-      posAttr.needsUpdate = true;
+  useFrame((state) => {
+    if (!isAnimating || !edgeParticlesRef.current) return;
+    const t = state.clock.elapsedTime;
+    const posAttr = edgeParticlesGeo.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < edges.length; i += 1) {
+      const edge = edges[i];
+      if (!edge) continue;
+      const progress = (edge.phase + t * edge.speed) % 1;
+      tempVec.lerpVectors(edge.from, edge.to, progress);
+      posAttr.setXYZ(i, tempVec.x, tempVec.y, tempVec.z);
     }
+    posAttr.needsUpdate = true;
   });
 
   const getLevelLabel = (level: TechnologyNode['level']) => {
@@ -177,7 +183,7 @@ export function TechConstellations({
     : null;
 
   return (
-    <group ref={starGroupRef}>
+    <group>
       {/* Distinct Nebula Glow Backdrop + Constellation Category Titles */}
       {categoryAnchors.map((cat) => (
         <group key={cat.id}>
@@ -348,4 +354,4 @@ export function TechConstellations({
       })}
     </group>
   );
-}
+});

@@ -101,13 +101,14 @@ export function getPlanetTextureBundle(
   variant: PlanetConfig['textureVariant'],
   primaryHex: string,
   secondaryHex: string,
+  scale: 'low' | 'standard' = 'standard',
 ): PlanetTextureBundle {
-  const key = `real-pbr-v2-${variant}-${primaryHex}-${secondaryHex}`;
+  const key = `real-pbr-v3-${scale}-${variant}-${primaryHex}-${secondaryHex}`;
   const existing = bundleCache.get(key);
   if (existing) return existing;
 
-  const width = 512;
-  const height = 256;
+  const width = scale === 'low' ? 256 : 384;
+  const height = scale === 'low' ? 128 : 192;
   const seed = SEED_MAP[variant];
   const craters = buildCraters(seed + 41, variant === 'volcanic' ? 32 : 10);
 
@@ -340,11 +341,11 @@ export function getPlanetTextureBundle(
 /**
  * Generates a rotating translucent cloud layer texture for Earth-like terrestrial planets.
  */
-export function getEarthCloudTexture(): THREE.CanvasTexture {
+export function getEarthCloudTexture(scale: 'low' | 'standard' = 'standard'): THREE.CanvasTexture {
   if (cloudTextureCache) return cloudTextureCache;
 
-  const width = 512;
-  const height = 256;
+  const width = scale === 'low' ? 256 : 384;
+  const height = scale === 'low' ? 128 : 192;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -488,4 +489,31 @@ export function getPlanetaryRingTexture(colorHex = '#d8b4fe'): THREE.CanvasTextu
   texture.needsUpdate = true;
   ringTextureCache.set(colorHex, texture);
   return texture;
+}
+
+/**
+ * Releases cached procedural GPU textures cleanly when the 3D universe unmounts.
+ */
+export function disposeCachedTextures(): void {
+  for (const bundle of bundleCache.values()) {
+    bundle.map.dispose();
+    bundle.normalMap.dispose();
+    bundle.roughnessMap.dispose();
+    bundle.emissiveMap.dispose();
+  }
+  bundleCache.clear();
+
+  for (const ring of ringTextureCache.values()) {
+    ring.dispose();
+  }
+  ringTextureCache.clear();
+
+  cloudTextureCache?.dispose();
+  cloudTextureCache = null;
+
+  softParticleTexture?.dispose();
+  softParticleTexture = null;
+
+  starFlareTexture?.dispose();
+  starFlareTexture = null;
 }

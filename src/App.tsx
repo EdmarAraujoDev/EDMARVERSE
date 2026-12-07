@@ -1,9 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Compass, Layers, Sparkles } from 'lucide-react';
 import { TopNavbar } from './components/navigation/TopNavbar';
-import { SolarSystemCanvas } from './components/solar-system/SolarSystemCanvas';
 import { Universe2DFallback } from './components/solar-system/Universe2DFallback';
 import { JourneyTimeline } from './components/timeline/JourneyTimeline';
+
+const SolarSystemCanvas = lazy(() =>
+  import('./components/solar-system/SolarSystemCanvas').then((m) => ({
+    default: m.SolarSystemCanvas,
+  })),
+);
 import { planetsData } from './data/planets';
 import { profileData } from './data/profile';
 import { uiStrings } from './data/i18n';
@@ -173,20 +178,7 @@ export function App() {
 
       {/* Main 3D Solar System & Constellations Stage */}
       <main className="relative h-full w-full">
-        <SolarSystemCanvas
-          locale={locale}
-          perf={perf}
-          selectedPlanet={selectedPlanet}
-          selectedTechId={selectedTechId}
-          isOverview={isOverview}
-          isOrbitPaused={isOrbitPaused}
-          onSelectSun={() => {
-            setSelectedMilestoneId(null);
-            setActivePanel({ kind: 'sun' });
-          }}
-          onSelectPlanet={handleSelectPlanet}
-          onSelectTech={handleSelectTech}
-          onClearSelection={handleResetOverview}
+        <Suspense
           fallback={
             <Universe2DFallback
               locale={locale}
@@ -195,7 +187,31 @@ export function App() {
               onSelectSun={() => setActivePanel({ kind: 'sun' })}
             />
           }
-        />
+        >
+          <SolarSystemCanvas
+            locale={locale}
+            perf={perf}
+            selectedPlanet={selectedPlanet}
+            selectedTechId={selectedTechId}
+            isOverview={isOverview}
+            isOrbitPaused={isOrbitPaused}
+            onSelectSun={() => {
+              setSelectedMilestoneId(null);
+              setActivePanel({ kind: 'sun' });
+            }}
+            onSelectPlanet={handleSelectPlanet}
+            onSelectTech={handleSelectTech}
+            onClearSelection={handleResetOverview}
+            fallback={
+              <Universe2DFallback
+                locale={locale}
+                selectedPlanet={selectedPlanet}
+                onSelectPlanet={handleSelectPlanet}
+                onSelectSun={() => setActivePanel({ kind: 'sun' })}
+              />
+            }
+          />
+        </Suspense>
 
         {/* Subtle Cosmic Overview Whisper & Quick Access Strip */}
         {isOverview && (

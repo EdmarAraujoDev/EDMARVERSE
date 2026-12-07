@@ -6,7 +6,12 @@ import { planetsData } from '../data/planets';
 import { projectsData } from '../data/projects';
 import { technologiesData } from '../data/technologies';
 import { timelineData } from '../data/timeline';
-import { computeEllipticalOrbitPosition, generateOrbitPoints } from '../lib/orbitMath';
+import {
+  computeEllipticalOrbitPosition,
+  computeEllipticalOrbitPositionInto,
+  generateOrbitPoints,
+} from '../lib/orbitMath';
+import * as THREE from 'three';
 
 describe('Portfolio Data Integrity', () => {
   it('defines the 4 core planets in the solar system', () => {
@@ -53,10 +58,15 @@ describe('Portfolio Data Integrity', () => {
 });
 
 describe('Orbital Math', () => {
-  it('computes elliptical positions and closed orbit point loops', () => {
+  it('computes elliptical positions in-place without allocations and closed orbit loops', () => {
+    const out = new THREE.Vector3();
+    const returned = computeEllipticalOrbitPositionInto(out, 10, 0.2, 0, 0.1, 1);
+    expect(returned).toBe(out);
+    expect(out.x).toBeCloseTo(10, 5);
+    expect(out.z).toBeCloseTo(0, 5);
+
     const p0 = computeEllipticalOrbitPosition(10, 0.2, 0, 0.1, 1);
-    expect(p0.x).toBeCloseTo(10, 5);
-    expect(p0.z).toBeCloseTo(0, 5);
+    expect(p0.distanceTo(out)).toBeLessThan(1e-6);
 
     const points = generateOrbitPoints(10, 0.2, 0.1, 64, 1);
     expect(points).toHaveLength(65);
