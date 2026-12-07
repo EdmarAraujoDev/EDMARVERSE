@@ -109,6 +109,27 @@ const giantRimFragmentShader = `
   }
 `;
 
+const METEOR_COUNT = 5;
+
+const meteorTrailVertexShader = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const meteorTrailFragmentShader = `
+  uniform vec3 uColor;
+  uniform float uAlpha;
+  varying vec2 vUv;
+  void main() {
+    // Cylinder UV y=1 at nose (bright), y=0 at tail tip (faded)
+    float along = pow(clamp(vUv.y, 0.0, 1.0), 2.2);
+    gl_FragColor = vec4(mix(uColor, vec3(1.0), along * 0.65), along * uAlpha);
+  }
+`;
+
 function buildStarLayerGeometry(count: number, minR: number, maxR: number, seedOffset: number) {
   const positions = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
@@ -199,6 +220,11 @@ export function CosmicEnvironment({
   }, [dustCount]);
 
   const asteroidGeo = useMemo(() => new THREE.DodecahedronGeometry(0.16, 0), []);
+  const meteorHeadGeo = useMemo(() => new THREE.SphereGeometry(0.14, 12, 12), []);
+  const meteorTailGeo = useMemo(
+    () => new THREE.CylinderGeometry(0.11, 0.004, 6.4, 10, 1, true),
+    [],
+  );
   const asteroidMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
@@ -221,6 +247,36 @@ export function CosmicEnvironment({
   }, [asteroidCount]);
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  const meteorGroupRefs = useRef<Array<THREE.Group | null>>([]);
+
+  const meteorConfigs = useMemo(() => {
+    const up = new THREE.Vector3(0, 1, 0);
+    return Array.from({ length: METEOR_COUNT }, (_, i) => {
+      const fromRight = i % 2 === 0;
+      const start = new THREE.Vector3(
+        fromRight ? 34 + i * 3 : -34 - i * 3,
+        12 + ((i * 5) % 9) - 2,
+        -22 - (i % 3) * 6,
+      );
+      const dir = new THREE.Vector3(fromRight ? -1 : 1, -0.38 - (i % 3) * 0.1, 0.08).normalize();
+      const quat = new THREE.Quaternion().setFromUnitVectors(up, dir);
+      const colors = ['#7dd3fc', '#e0f2fe', '#c084fc', '#fde68a', '#38bdf8'];
+      return {
+        start,
+        dir,
+        quat,
+        speed: 18 + (i % 3) * 5.5,
+        cycle: 6.5 + i * 2.1,
+        offset: i * 1.7,
+        travelDist: 78,
+        color: colors[i % colors.length] ?? '#7dd3fc',
+        trailUniforms: {
+          uColor: { value: new THREE.Color(colors[i % colors.length] ?? '#7dd3fc') },
+          uAlpha: { value: 0.85 },
+        },
+      };
+    });
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -229,8 +285,18 @@ export function CosmicEnvironment({
       dustGeometry.dispose();
       asteroidGeo.dispose();
       asteroidMat.dispose();
+      meteorHeadGeo.dispose();
+      meteorTailGeo.dispose();
     };
-  }, [farStarGeo, midStarGeo, dustGeometry, asteroidGeo, asteroidMat]);
+  }, [
+    farStarGeo,
+    midStarGeo,
+    dustGeometry,
+    asteroidGeo,
+    asteroidMat,
+    meteorHeadGeo,
+    meteorTailGeo,
+  ]);
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
@@ -272,6 +338,29 @@ export function CosmicEnvironment({
         asteroidsRef.current.setMatrixAt(i, dummy.matrix);
       }
       asteroidsRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    // Animate deep-space meteors streaking behind the solar system
+    for (let i = 0; i < meteorConfigs.length; i += 1) {
+      const m = meteorConfigs[i];
+      const grp = meteorGroupRefs.current[i];
+      if (!m || !grp) continue;
+      if (!isAnimating || prefersReducedMotion) {
+        grp.visible = false;
+        continue;
+      }
+      const cycleTime = (t + m.offset) % m.cycle;
+      const activeDuration = m.travelDist / m.speed;
+      if (cycleTime <= activeDuration) {
+        grp.visible = true;
+        const dist = cycleTime * m.speed;
+        grp.position.copy(m.start).addScaledVector(m.dir, dist);
+        const fade =
+          Math.min(1, cycleTime / 0.35) * Math.min(1, (activeDuration - cycleTime) / 0.45);
+        m.trailUniforms.uAlpha.value = fade * 0.88;
+      } else {
+        grp.visible = false;
+      }
     }
   });
 
@@ -384,6 +473,45 @@ export function CosmicEnvironment({
 
       {/* Instanced Asteroid Belt */}
       <instancedMesh ref={asteroidsRef} args={[asteroidGeo, asteroidMat, asteroidSeeds.length]} />
+
+      {/* Deep-Space Shooting Meteors Behind Solar System */}
+      <group>
+        {meteorConfigs.map((m, idx) => (
+          <group
+            key={idx}
+            ref={(el) => {
+              meteorGroupRefs.current[idx] = el;
+            }}
+            quaternion={m.quat}
+            visible={false}
+          >
+            <mesh geometry={meteorHeadGeo}>
+              <meshBasicMaterial color="#ffffff" />
+            </mesh>
+            <sprite scale={[1.35, 1.35, 1]}>
+              <spriteMaterial
+                map={glowTexture}
+                color={m.color}
+                transparent
+                opacity={0.92}
+                depthWrite={false}
+                blending={THREE.AdditiveBlending}
+              />
+            </sprite>
+            <mesh geometry={meteorTailGeo} position={[0, -3.2, 0]}>
+              <shaderMaterial
+                vertexShader={meteorTrailVertexShader}
+                fragmentShader={meteorTrailFragmentShader}
+                uniforms={m.trailUniforms}
+                transparent
+                depthWrite={false}
+                side={THREE.DoubleSide}
+                blending={THREE.AdditiveBlending}
+              />
+            </mesh>
+          </group>
+        ))}
+      </group>
     </group>
   );
 }

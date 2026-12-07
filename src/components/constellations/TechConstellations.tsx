@@ -311,16 +311,15 @@ export function TechConstellations({
               />
             </sprite>
 
-            {/* Clean Astronomical Star Logo + Name Label in Overview */}
+            {/* Clean Star Logo Only in Overview (name appears on hover) */}
             {isOverview && !isMobile && !isHovered && !isSelected && (
               <Html
                 position={[0.24, 0.04, 0]}
                 zIndexRange={[4, 0]}
                 style={{ pointerEvents: 'none' }}
               >
-                <div className="flex items-center gap-1 select-none whitespace-nowrap text-[10px] font-medium tracking-wide text-slate-100/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.98)]">
+                <div className="select-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
                   <TechStarLogo tech={tech} size="sm" />
-                  <span>{tech.name}</span>
                 </div>
               </Html>
             )}
