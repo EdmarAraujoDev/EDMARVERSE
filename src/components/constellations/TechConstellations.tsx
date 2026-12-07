@@ -47,7 +47,8 @@ export function TechConstellations({
     };
   }, [sharedStarGeo]);
 
-  const anchorScale = isMobile ? 0.64 : 1;
+  const anchorScale = isMobile ? 0.68 : 1;
+  const localSpread = isMobile ? 0.52 : 0.72;
 
   const { techPositionMap, edges, categoryAnchors } = useMemo(() => {
     const posMap = new Map<
@@ -71,13 +72,12 @@ export function TechConstellations({
       catMap.set(cat.id, { anchor: cat.anchor, color: cat.color });
       const basePos = new THREE.Vector3(
         cat.anchor[0] * anchorScale,
-        cat.anchor[1] * (isMobile ? 0.78 : 1),
+        cat.anchor[1] * (isMobile ? 0.85 : 1),
         cat.anchor[2] * anchorScale,
       );
       const headerPos = new THREE.Vector3(
         cat.anchor[0] * anchorScale,
-        (cat.anchor[1] + (cat.id === 'ai' || cat.id === 'languages' ? 3.2 : 2.6)) *
-          (isMobile ? 0.78 : 1),
+        (cat.anchor[1] + 2.25) * (isMobile ? 0.85 : 1),
         cat.anchor[2] * anchorScale,
       );
       catAnchors.push({
@@ -94,9 +94,9 @@ export function TechConstellations({
       const cat = catMap.get(tech.category);
       if (!cat) continue;
       const pos = new THREE.Vector3(
-        (cat.anchor[0] + tech.offset[0]) * anchorScale,
-        (cat.anchor[1] + tech.offset[1]) * (isMobile ? 0.78 : 1),
-        (cat.anchor[2] + tech.offset[2]) * anchorScale,
+        cat.anchor[0] * anchorScale + tech.offset[0] * localSpread,
+        cat.anchor[1] * (isMobile ? 0.85 : 1) + tech.offset[1] * localSpread,
+        cat.anchor[2] * anchorScale + tech.offset[2] * localSpread,
       );
       posMap.set(tech.id, { pos, tech, catColor: cat.color });
     }
@@ -120,7 +120,7 @@ export function TechConstellations({
     }
 
     return { techPositionMap: posMap, edges: edgeList, categoryAnchors: catAnchors };
-  }, [anchorScale, isMobile]);
+  }, [anchorScale, isMobile, localSpread]);
 
   const edgeParticlesGeo = useMemo(() => {
     const positions = new Float32Array(edges.length * 3);

@@ -90,7 +90,7 @@ export function SolarSystemCanvas({
           dpr={perf.dpr}
           frameloop={perf.isPageVisible ? 'always' : 'demand'}
           camera={{
-            position: [0, perf.isMobile ? 11.5 : 8.8, perf.isMobile ? 32 : 28.5],
+            position: [0, perf.isMobile ? 12.2 : 9.4, perf.isMobile ? 34.5 : 33.5],
             fov: perf.isMobile ? 52 : 45,
             near: 0.1,
             far: 240,
