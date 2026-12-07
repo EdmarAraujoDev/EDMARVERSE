@@ -32,27 +32,39 @@ export function CameraRig({
     isUserDragging.current = false;
   }, [selectedPlanet, focusedTechAnchor]);
 
-  useFrame(() => {
-    const lerpSpeed = prefersReducedMotion ? 0.35 : 0.065;
+  useFrame((_, delta) => {
+    const damp = prefersReducedMotion ? 1 : 1 - Math.exp(-4.5 * delta);
 
     if (selectedPlanet) {
       const planetPos = planetPositionsRef.current[selectedPlanet];
       if (planetPos) {
-        // Frame planet slightly left so right-hand info panel never covers it on desktop
-        const lateralOffset = isMobile ? 0 : 1.8;
-        targetLookAt.current.set(planetPos.x + lateralOffset, planetPos.y, planetPos.z);
-
         const dir = planetPos.clone().normalize();
         if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
-        // Tangential offset frames the planet's lit/shadowed terminator against deep space
         const tangent = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
 
-        const camDist = isMobile ? 5.8 : 5.2;
+        // Always position camera outside the planet's orbit so the Sun never occludes it
+        const camDist = isMobile ? 5.8 : 5.4;
+        const radialView = dir
+          .clone()
+          .multiplyScalar(0.75)
+          .addScaledVector(tangent, 0.66)
+          .normalize();
         targetCameraPos.current.set(
-          planetPos.x + dir.x * (camDist * 0.55) + tangent.x * (camDist * 0.78),
-          planetPos.y + 1.35,
-          planetPos.z + dir.z * (camDist * 0.55) + tangent.z * (camDist * 0.78) + 1.2,
+          planetPos.x + radialView.x * camDist,
+          planetPos.y + 0.45,
+          planetPos.z + radialView.z * camDist,
         );
+
+        // Shift lookAt toward screen-right & slightly down so the planet sits clear of the right drawer and bottom timeline
+        const forward = planetPos.clone().sub(targetCameraPos.current).normalize();
+        const screenRight = new THREE.Vector3()
+          .crossVectors(forward, new THREE.Vector3(0, 1, 0))
+          .normalize();
+        const rightShift = isMobile ? 0 : 1.75;
+        targetLookAt.current
+          .copy(planetPos)
+          .addScaledVector(screenRight, rightShift)
+          .add(new THREE.Vector3(0, -0.52, 0));
       }
     } else if (focusedTechAnchor) {
       targetLookAt.current.copy(focusedTechAnchor);
@@ -74,11 +86,11 @@ export function CameraRig({
     }
 
     if (!isUserDragging.current || selectedPlanet || focusedTechAnchor) {
-      camera.position.lerp(targetCameraPos.current, lerpSpeed);
+      camera.position.lerp(targetCameraPos.current, damp);
     }
 
     if (controlsRef.current) {
-      controlsRef.current.target.lerp(targetLookAt.current, lerpSpeed);
+      controlsRef.current.target.lerp(targetLookAt.current, damp);
       controlsRef.current.update();
     }
   });

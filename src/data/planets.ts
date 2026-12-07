@@ -19,6 +19,7 @@ export const planetsData: PlanetConfig[] = [
     primaryColor: '#38bdf8',
     secondaryColor: '#0f172a',
     atmosphereColor: '#60a5fa',
+    moonCount: 1,
     textureVariant: 'terrestrial',
   },
   {
@@ -39,6 +40,7 @@ export const planetsData: PlanetConfig[] = [
     primaryColor: '#f97316',
     secondaryColor: '#451a03',
     atmosphereColor: '#fb923c',
+    moonCount: 1,
     textureVariant: 'volcanic',
   },
   {
@@ -60,6 +62,8 @@ export const planetsData: PlanetConfig[] = [
     secondaryColor: '#2e1065',
     atmosphereColor: '#c084fc',
     hasRings: true,
+    ringColor: '#d8b4fe',
+    moonCount: 2,
     textureVariant: 'nebula',
   },
   {
@@ -80,6 +84,9 @@ export const planetsData: PlanetConfig[] = [
     primaryColor: '#3b82f6',
     secondaryColor: '#082f49',
     atmosphereColor: '#22d3ee',
+    hasRings: true,
+    ringColor: '#67e8f9',
+    moonCount: 1,
     textureVariant: 'cryo',
   },
 ];

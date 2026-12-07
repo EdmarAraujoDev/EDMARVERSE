@@ -121,6 +121,7 @@ export function SolarSystemCanvas({
               dustCount={perf.dustCount}
               asteroidCount={perf.asteroidCount}
               isAnimating={isAnimating}
+              prefersReducedMotion={perf.prefersReducedMotion}
             />
 
             <Sun
@@ -151,7 +152,6 @@ export function SolarSystemCanvas({
               locale={locale}
               isAnimating={isAnimating}
               isMobile={perf.isMobile}
-              isOverview={isOverview}
               selectedTechId={selectedTechId}
               onSelectTech={onSelectTech}
             />

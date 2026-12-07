@@ -4,43 +4,39 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { constellationCategories, technologiesData } from '../../data/technologies';
 import { uiStrings } from '../../data/i18n';
-import { getSoftGlowTexture } from '../../lib/textures';
+import { getSoftGlowTexture, getStarFlareTexture } from '../../lib/textures';
 import type { Locale, TechnologyCategoryId, TechnologyNode } from '../../types/portfolio';
 
 interface TechConstellationsProps {
   locale: Locale;
   isAnimating: boolean;
   isMobile: boolean;
-  isOverview: boolean;
   selectedTechId: string | null;
   onSelectTech: (tech: TechnologyNode) => void;
 }
 
-const FEATURED_OVERVIEW_IDS = new Set([
-  'javascript',
-  'python',
-  'typescript',
-  'react',
-  'nodejs',
-  'docker',
-  'github',
-  'mysql',
-  'ai-agents',
-  'gemini',
-]);
+interface EdgeSegment {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  color: string;
+  phase: number;
+  speed: number;
+}
 
 export function TechConstellations({
   locale,
   isAnimating,
   isMobile,
-  isOverview,
   selectedTechId,
   onSelectTech,
 }: TechConstellationsProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const starGroupRef = useRef<THREE.Group>(null);
+  const edgeParticlesRef = useRef<THREE.Points>(null);
+
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
-  const sharedStarGeo = useMemo(() => new THREE.SphereGeometry(0.18, 16, 16), []);
+  const flareTexture = useMemo(() => getStarFlareTexture(), []);
+  const sharedStarGeo = useMemo(() => new THREE.SphereGeometry(0.14, 16, 16), []);
 
   useEffect(() => {
     return () => {
@@ -48,16 +44,30 @@ export function TechConstellations({
     };
   }, [sharedStarGeo]);
 
-  const anchorScale = isMobile ? 0.65 : 1;
+  const anchorScale = isMobile ? 0.64 : 1;
 
-  const techPositionMap = useMemo(() => {
-    const map = new Map<string, { pos: THREE.Vector3; tech: TechnologyNode; catColor: string }>();
+  const { techPositionMap, edges, categoryAnchors } = useMemo(() => {
+    const posMap = new Map<
+      string,
+      { pos: THREE.Vector3; tech: TechnologyNode; catColor: string }
+    >();
     const catMap = new Map<
       TechnologyCategoryId,
       { anchor: [number, number, number]; color: string }
     >();
+    const catAnchors: Array<{ id: TechnologyCategoryId; pos: THREE.Vector3; color: string }> = [];
+
     for (const cat of constellationCategories) {
       catMap.set(cat.id, { anchor: cat.anchor, color: cat.color });
+      catAnchors.push({
+        id: cat.id,
+        pos: new THREE.Vector3(
+          cat.anchor[0] * anchorScale,
+          cat.anchor[1] * (isMobile ? 0.78 : 1),
+          cat.anchor[2] * anchorScale,
+        ),
+        color: cat.color,
+      });
     }
 
     for (const tech of technologiesData) {
@@ -68,14 +78,71 @@ export function TechConstellations({
         (cat.anchor[1] + tech.offset[1]) * (isMobile ? 0.78 : 1),
         (cat.anchor[2] + tech.offset[2]) * anchorScale,
       );
-      map.set(tech.id, { pos, tech, catColor: cat.color });
+      posMap.set(tech.id, { pos, tech, catColor: cat.color });
     }
-    return map;
+
+    const edgeList: EdgeSegment[] = [];
+    let edgeIdx = 0;
+    for (const cat of constellationCategories) {
+      for (const [fromId, toId] of cat.connections) {
+        const from = posMap.get(fromId);
+        const to = posMap.get(toId);
+        if (!from || !to) continue;
+        edgeList.push({
+          from: from.pos,
+          to: to.pos,
+          color: cat.color,
+          phase: (edgeIdx * 0.37) % 1,
+          speed: 0.22 + (edgeIdx % 5) * 0.04,
+        });
+        edgeIdx += 1;
+      }
+    }
+
+    return { techPositionMap: posMap, edges: edgeList, categoryAnchors: catAnchors };
   }, [anchorScale, isMobile]);
 
+  // Energy particles traveling along constellation connections
+  const edgeParticlesGeo = useMemo(() => {
+    const positions = new Float32Array(edges.length * 3);
+    const colors = new Float32Array(edges.length * 3);
+    edges.forEach((edge, i) => {
+      const c = new THREE.Color(edge.color).lerp(new THREE.Color('#ffffff'), 0.45);
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return geo;
+  }, [edges]);
+
+  useEffect(() => {
+    return () => {
+      edgeParticlesGeo.dispose();
+    };
+  }, [edgeParticlesGeo]);
+
+  const tempVec = useMemo(() => new THREE.Vector3(), []);
+
   useFrame((state) => {
-    if (!isAnimating || !starGroupRef.current) return;
-    starGroupRef.current.position.y = Math.sin(state.clock.elapsedTime * 0.45) * 0.16;
+    const t = state.clock.elapsedTime;
+    if (isAnimating && starGroupRef.current) {
+      starGroupRef.current.position.y = Math.sin(t * 0.42) * 0.18;
+    }
+
+    if (edgeParticlesRef.current) {
+      const posAttr = edgeParticlesGeo.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < edges.length; i += 1) {
+        const edge = edges[i];
+        if (!edge) continue;
+        const progress = isAnimating ? (edge.phase + t * edge.speed) % 1 : edge.phase;
+        tempVec.lerpVectors(edge.from, edge.to, progress);
+        posAttr.setXYZ(i, tempVec.x, tempVec.y, tempVec.z);
+      }
+      posAttr.needsUpdate = true;
+    }
   });
 
   const getLevelLabel = (level: TechnologyNode['level']) => {
@@ -85,47 +152,83 @@ export function TechConstellations({
     return strings.levelLearning;
   };
 
+  // Determine active category when a star is hovered or selected
+  const activeId = hoveredId ?? selectedTechId;
+  const activeCategory = activeId
+    ? (technologiesData.find((t) => t.id === activeId)?.category ?? null)
+    : null;
+
   return (
     <group ref={starGroupRef}>
-      {/* Constellation Connecting Lines */}
+      {/* Distinct Nebula Glow Backdrop per Constellation Category */}
+      {categoryAnchors.map((cat) => (
+        <sprite key={cat.id} position={cat.pos} scale={[8.5 * anchorScale, 6.2 * anchorScale, 1]}>
+          <spriteMaterial
+            map={glowTexture}
+            color={cat.color}
+            transparent
+            opacity={activeCategory === cat.id ? 0.2 : 0.08}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </sprite>
+      ))}
+
+      {/* Luminous Constellation Connecting Lines */}
       {constellationCategories.map((category) => (
         <group key={category.id}>
           {category.connections.map(([fromId, toId]) => {
             const from = techPositionMap.get(fromId);
             const to = techPositionMap.get(toId);
             if (!from || !to) return null;
-            const isHighlighted =
-              hoveredId === fromId ||
-              hoveredId === toId ||
-              selectedTechId === fromId ||
-              selectedTechId === toId;
+
+            const isDirectEdge = activeId === fromId || activeId === toId;
+            const isSameCategory = activeCategory === category.id;
+
             return (
               <Line
                 key={`${fromId}-${toId}`}
                 points={[from.pos, to.pos]}
-                color={category.color}
-                lineWidth={isHighlighted ? 1.8 : 0.9}
+                color={isDirectEdge ? '#ffffff' : category.color}
+                lineWidth={isDirectEdge ? 2.2 : isSameCategory ? 1.4 : 0.9}
                 transparent
-                opacity={isHighlighted ? 0.85 : 0.34}
+                opacity={isDirectEdge ? 0.92 : isSameCategory ? 0.62 : 0.34}
               />
             );
           })}
         </group>
       ))}
 
-      {/* Technology Stars */}
-      {technologiesData.map((tech) => {
+      {/* Energy Pulses Flowing Across Connections */}
+      <points ref={edgeParticlesRef} geometry={edgeParticlesGeo}>
+        <pointsMaterial
+          map={glowTexture}
+          size={isMobile ? 0.14 : 0.19}
+          vertexColors
+          transparent
+          opacity={0.9}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </points>
+
+      {/* Luminous Technology Stars (no static text labels — pure stars until hover/click) */}
+      {technologiesData.map((tech, idx) => {
         const entry = techPositionMap.get(tech.id);
         if (!entry) return null;
+
         const isHovered = hoveredId === tech.id;
         const isSelected = selectedTechId === tech.id;
-        const showCompactLabel = isOverview && !isMobile && FEATURED_OVERVIEW_IDS.has(tech.id);
+        const baseScale = tech.starSize ?? 1;
+        const pulseBoost = 1 + (idx % 4) * 0.05;
+        const starScale = (isHovered || isSelected ? 1.75 : 1) * baseScale;
+        const haloScale = (isHovered || isSelected ? 2.4 : 1.35) * baseScale * pulseBoost;
 
         return (
           <group key={tech.id} position={entry.pos}>
             <mesh
               geometry={sharedStarGeo}
-              scale={isSelected || isHovered ? 1.55 : 1}
+              scale={starScale}
               onClick={(e) => {
                 e.stopPropagation();
                 onSelectTech(tech);
@@ -143,42 +246,34 @@ export function TechConstellations({
               <meshBasicMaterial color={isHovered || isSelected ? '#ffffff' : tech.color} />
             </mesh>
 
-            {/* Star Glow Halo */}
-            <sprite scale={isHovered || isSelected ? [1.75, 1.75, 1] : [1.05, 1.05, 1]}>
+            {/* 4-Point Star Diffraction Flare */}
+            <sprite scale={[haloScale * 1.15, haloScale * 1.15, 1]}>
               <spriteMaterial
-                map={glowTexture}
-                color={tech.color}
+                map={flareTexture}
+                color={isHovered || isSelected ? '#ffffff' : tech.color}
                 transparent
-                opacity={isHovered || isSelected ? 0.95 : 0.62}
+                opacity={isHovered || isSelected ? 1 : 0.72 * (tech.intensity ?? 1)}
                 depthWrite={false}
                 blending={THREE.AdditiveBlending}
               />
             </sprite>
 
-            {/* Compact Constellation Star Label in Overview */}
-            {showCompactLabel && !isHovered && !isSelected && (
-              <Html
-                position={[0.32, 0.1, 0]}
-                distanceFactor={20}
-                zIndexRange={[4, 0]}
-                style={{ pointerEvents: 'none' }}
-              >
-                <div className="flex items-center gap-1.5 select-none whitespace-nowrap text-[11px] font-medium text-slate-200/85 drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]">
-                  <span
-                    className="inline-flex items-center justify-center rounded px-1 py-0.5 text-[9px] font-mono font-bold border border-white/15 bg-slate-950/75"
-                    style={{ color: tech.color }}
-                  >
-                    {tech.iconKey}
-                  </span>
-                  <span>{tech.name}</span>
-                </div>
-              </Html>
-            )}
+            {/* Soft Radial Star Glow Halo */}
+            <sprite scale={[haloScale * 1.65, haloScale * 1.65, 1]}>
+              <spriteMaterial
+                map={glowTexture}
+                color={tech.color}
+                transparent
+                opacity={isHovered || isSelected ? 0.72 : 0.36}
+                depthWrite={false}
+                blending={THREE.AdditiveBlending}
+              />
+            </sprite>
 
-            {/* Hover / Selected Detailed Tooltip */}
-            {(isHovered || isSelected) && (
+            {/* Hover Tooltip: Star Brightness Boost + Technology Name */}
+            {isHovered && !isSelected && (
               <Html position={[0, 0.55, 0]} center zIndexRange={[12, 0]}>
-                <div className="w-60 rounded-xl p-3 hud-glass text-left pointer-events-none">
+                <div className="w-56 rounded-xl p-3 hud-glass text-left pointer-events-none">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-sm font-semibold text-white">
                       {tech.name}
@@ -193,7 +288,7 @@ export function TechConstellations({
                   <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-sky-300">
                     {getLevelLabel(tech.level)}
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
                     {tech.description[locale]}
                   </p>
                 </div>

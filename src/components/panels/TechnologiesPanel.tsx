@@ -173,6 +173,34 @@ export function TechnologiesPanel({
           <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-200">
             {highlightedTech.description[locale]}
           </p>
+          {(() => {
+            const cat = constellationCategories.find((c) => c.id === highlightedTech.category);
+            if (!cat) return null;
+            const neighborIds = new Set<string>();
+            for (const [a, b] of cat.connections) {
+              if (a === highlightedTech.id) neighborIds.add(b);
+              if (b === highlightedTech.id) neighborIds.add(a);
+            }
+            const neighbors = technologiesData.filter((t) => neighborIds.has(t.id));
+            if (neighbors.length === 0) return null;
+            return (
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  {locale === 'pt' ? 'Conexões:' : 'Connections:'}
+                </span>
+                {neighbors.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => onSelectTechId(n.id)}
+                    className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-sky-200 hover:border-sky-400/50 hover:text-white transition-colors"
+                  >
+                    {n.name}
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
         </div>
       )}
 

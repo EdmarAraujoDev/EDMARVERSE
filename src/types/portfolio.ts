@@ -9,7 +9,7 @@ export type CourseStatus = 'completed' | 'in_progress' | 'planned';
 
 export type KnowledgeLevel = 'used' | 'fundamentals' | 'learning';
 
-export type TechnologyCategoryId = 'languages' | 'development' | 'database' | 'tools' | 'ai';
+export type TechnologyCategoryId = 'languages' | 'frontend' | 'backend' | 'tools' | 'ai' | 'swe';
 
 export type TimelineStatus = 'completed' | 'current' | 'future';
 
@@ -69,6 +69,8 @@ export interface PlanetConfig {
   secondaryColor: string;
   atmosphereColor: string;
   hasRings?: boolean;
+  ringColor?: string;
+  moonCount?: number;
   textureVariant: 'terrestrial' | 'volcanic' | 'nebula' | 'cryo';
 }
 
@@ -109,6 +111,8 @@ export interface TechnologyNode {
   level: KnowledgeLevel;
   color: string;
   iconKey: string;
+  starSize?: number;
+  intensity?: number;
   description: LocalizedText;
   /** Coordenadas relativas dentro da constelação 3D */
   offset: [number, number, number];

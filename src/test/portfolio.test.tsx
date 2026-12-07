@@ -42,9 +42,13 @@ describe('Portfolio Data Integrity', () => {
     expect(current?.status).toBe('current');
   });
 
-  it('classifies technologies across the three realistic familiarity levels', () => {
+  it('classifies technologies across the three realistic familiarity levels and six constellations', () => {
     const levels = new Set(technologiesData.map((t) => t.level));
     expect(levels).toEqual(new Set(['used', 'fundamentals', 'learning']));
+
+    const categories = new Set(technologiesData.map((t) => t.category));
+    expect(categories).toEqual(new Set(['languages', 'frontend', 'backend', 'tools', 'ai', 'swe']));
+    expect(technologiesData.length).toBeGreaterThanOrEqual(40);
   });
 });
 
