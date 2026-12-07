@@ -68,11 +68,17 @@ export const planetsData: PlanetConfig[] = [
   },
   {
     id: 'courses',
-    name: { pt: 'Cursos Extras', en: 'Extra Courses' },
-    subtitle: { pt: 'Aprendizado contínuo', en: 'Continuous learning' },
+    name: {
+      pt: 'Formação Acadêmica e Profissional',
+      en: 'Academic & Professional Education',
+    },
+    subtitle: {
+      pt: 'Graduação e capacitação contínua',
+      en: 'Degree & continuous training',
+    },
     description: {
-      pt: 'Formação complementar em plataformas e trilhas técnicas, organizada por status editável de conclusão, andamento e planejamento.',
-      en: 'Complementary technical education organized by editable status: completed, in progress, and planned.',
+      pt: 'Graduação em Engenharia de Software e trilhas de capacitação técnica, organizadas por status editável de conclusão, andamento e planejamento.',
+      en: 'Software Engineering degree and technical training tracks organized by editable status: completed, in progress, and planned.',
     },
     orbitRadius: 14.0,
     eccentricity: 0.15,

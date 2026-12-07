@@ -4,6 +4,7 @@ import { Sparkles, Star, X } from 'lucide-react';
 import { constellationCategories, technologiesData } from '../../data/technologies';
 import { uiStrings } from '../../data/i18n';
 import type { KnowledgeLevel, Locale, TechnologyCategoryId } from '../../types/portfolio';
+import { TechStarLogo } from '../constellations/TechStarLogo';
 
 interface TechnologiesPanelProps {
   locale: Locale;
@@ -143,12 +144,7 @@ export function TechnologiesPanel({
         <div className="mx-5 mt-4 rounded-2xl border border-sky-400/25 bg-slate-900/75 p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-slate-950 font-mono text-xs font-bold"
-                style={{ color: highlightedTech.color }}
-              >
-                {highlightedTech.iconKey}
-              </span>
+              <TechStarLogo tech={highlightedTech} size="md" />
               <div>
                 <h3 className="font-display text-base font-bold text-white">
                   {highlightedTech.name}

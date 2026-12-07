@@ -322,7 +322,11 @@ export function PlanetDetailPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
                 <BookOpen className="h-4 w-4 text-sky-400" />
-                <span>{locale === 'pt' ? 'Cursos Complementares' : 'Extra Courses'}</span>
+                <span>
+                  {locale === 'pt'
+                    ? 'Capacitação Profissional e Cursos'
+                    : 'Professional Training & Courses'}
+                </span>
               </div>
               <div className="flex flex-wrap gap-1">
                 {(['all', 'completed', 'in_progress', 'planned'] as const).map((status) => (

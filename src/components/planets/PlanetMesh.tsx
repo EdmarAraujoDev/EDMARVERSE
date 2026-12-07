@@ -437,7 +437,7 @@ export function PlanetMesh({
                     boxShadow: `0 0 10px ${planet.atmosphereColor}`,
                   }}
                 />
-                <span className="font-display text-xs sm:text-sm font-semibold text-white tracking-wide">
+                <span className="font-display text-xs font-semibold text-white tracking-wide">
                   {planet.name[locale]}
                 </span>
               </div>

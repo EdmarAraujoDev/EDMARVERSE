@@ -6,6 +6,7 @@ import { constellationCategories, technologiesData } from '../../data/technologi
 import { uiStrings } from '../../data/i18n';
 import { getSoftGlowTexture, getStarFlareTexture } from '../../lib/textures';
 import type { Locale, TechnologyCategoryId, TechnologyNode } from '../../types/portfolio';
+import { TechStarLogo } from './TechStarLogo';
 
 interface TechConstellationsProps {
   locale: Locale;
@@ -310,16 +311,17 @@ export function TechConstellations({
               />
             </sprite>
 
-            {/* Clean Astronomical Star Name Label in Overview */}
+            {/* Clean Astronomical Star Logo + Name Label in Overview */}
             {isOverview && !isMobile && !isHovered && !isSelected && (
               <Html
                 position={[0.24, 0.04, 0]}
                 zIndexRange={[4, 0]}
                 style={{ pointerEvents: 'none' }}
               >
-                <span className="select-none whitespace-nowrap text-[10px] font-medium tracking-wide text-slate-100/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.98)]">
-                  {tech.name}
-                </span>
+                <div className="flex items-center gap-1 select-none whitespace-nowrap text-[10px] font-medium tracking-wide text-slate-100/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.98)]">
+                  <TechStarLogo tech={tech} size="sm" />
+                  <span>{tech.name}</span>
+                </div>
               </Html>
             )}
 
@@ -331,12 +333,7 @@ export function TechConstellations({
                     <span className="font-display text-sm font-semibold text-white">
                       {tech.name}
                     </span>
-                    <span
-                      className="rounded px-1.5 py-0.5 text-[10px] font-mono font-semibold border border-white/15 bg-slate-900/90"
-                      style={{ color: tech.color }}
-                    >
-                      {tech.iconKey}
-                    </span>
+                    <TechStarLogo tech={tech} size="md" />
                   </div>
                   <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-sky-300">
                     {getLevelLabel(tech.level)}
