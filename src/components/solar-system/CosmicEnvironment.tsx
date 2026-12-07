@@ -15,6 +15,97 @@ function seededRandom(seed: number): number {
   return x - Math.floor(x);
 }
 
+const skyVertexShader = `
+  varying vec3 vWorldDir;
+  void main() {
+    vWorldDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const skyFragmentShader = `
+  uniform float uTime;
+  varying vec3 vWorldDir;
+
+  float hash(vec3 p) {
+    return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
+  }
+
+  float noise(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    vec3 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(
+        mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), u.x),
+        mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), u.x),
+        u.y
+      ),
+      mix(
+        mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), u.x),
+        mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), u.x),
+        u.y
+      ),
+      u.z
+    );
+  }
+
+  float fbm(vec3 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      v += a * noise(p);
+      p *= 2.05;
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  void main() {
+    vec3 dir = normalize(vWorldDir);
+    float drift = uTime * 0.012;
+    float swirl = fbm(dir * 2.6 + vec3(drift, -drift * 0.5, drift * 0.7));
+    float ribbon = fbm(dir * 4.4 + vec3(swirl * 1.4, -swirl * 0.9, drift));
+
+    vec3 deepAbyss = vec3(0.008, 0.018, 0.055);
+    vec3 royalCobalt = vec3(0.035, 0.115, 0.34);
+    vec3 electricBlue = vec3(0.075, 0.24, 0.58);
+    vec3 cosmicMagenta = vec3(0.32, 0.06, 0.34);
+
+    vec3 col = mix(deepAbyss, royalCobalt, smoothstep(0.25, 0.72, swirl));
+    col = mix(col, electricBlue, smoothstep(0.55, 0.88, ribbon) * 0.55);
+    float magMask = smoothstep(0.52, 0.85, fbm(dir * 3.1 + vec3(2.4, swirl, -drift)));
+    col = mix(col, cosmicMagenta, magMask * 0.32);
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+const giantRimVertexShader = `
+  varying vec3 vNormal;
+  varying vec3 vViewPos;
+  void main() {
+    vNormal = normalize(normalMatrix * normal);
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vViewPos = -mvPos.xyz;
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const giantRimFragmentShader = `
+  uniform vec3 uRimColor;
+  uniform vec3 uCoreColor;
+  varying vec3 vNormal;
+  varying vec3 vViewPos;
+  void main() {
+    float ndotv = clamp(dot(normalize(vNormal), normalize(vViewPos)), 0.0, 1.0);
+    float rim = pow(1.0 - ndotv, 3.2);
+    vec3 col = mix(uCoreColor, uRimColor, rim);
+    float alpha = 0.25 + rim * 0.68;
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
 export function CosmicEnvironment({
   starCount,
   dustCount,
@@ -26,6 +117,21 @@ export function CosmicEnvironment({
   const asteroidsRef = useRef<THREE.InstancedMesh>(null);
 
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
+  const skyUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
+  const upperGiantUniforms = useMemo(
+    () => ({
+      uRimColor: { value: new THREE.Color('#38bdf8') },
+      uCoreColor: { value: new THREE.Color('#020718') },
+    }),
+    [],
+  );
+  const lowerGiantUniforms = useMemo(
+    () => ({
+      uRimColor: { value: new THREE.Color('#60a5fa') },
+      uCoreColor: { value: new THREE.Color('#020614') },
+    }),
+    [],
+  );
 
   // Multi-plane background starfield
   const starGeometry = useMemo(() => {
@@ -33,18 +139,19 @@ export function CosmicEnvironment({
     const colors = new Float32Array(starCount * 3);
     const palette = [
       new THREE.Color('#ffffff'),
+      new THREE.Color('#e0f2fe'),
       new THREE.Color('#bae6fd'),
-      new THREE.Color('#c4b5fd'),
-      new THREE.Color('#fed7aa'),
+      new THREE.Color('#ddd6fe'),
+      new THREE.Color('#fde68a'),
     ];
 
     for (let i = 0; i < starCount; i += 1) {
-      const r = 34 + seededRandom(i * 3 + 1) * 85;
+      const r = 34 + seededRandom(i * 3 + 1) * 78;
       const theta = seededRandom(i * 3 + 2) * Math.PI * 2;
       const phi = Math.acos(2 * seededRandom(i * 3 + 3) - 1);
 
       positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = r * Math.cos(phi) * 0.75;
+      positions[i * 3 + 1] = r * Math.cos(phi) * 0.78;
       positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
 
       const c = palette[i % palette.length] ?? palette[0]!;
@@ -74,14 +181,13 @@ export function CosmicEnvironment({
     return geometry;
   }, [dustCount]);
 
-  // Instanced asteroid belt geometry & transforms
-  const asteroidGeo = useMemo(() => new THREE.DodecahedronGeometry(0.18, 0), []);
+  const asteroidGeo = useMemo(() => new THREE.DodecahedronGeometry(0.16, 0), []);
   const asteroidMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: '#64748b',
-        roughness: 0.88,
-        metalness: 0.18,
+        color: '#475569',
+        roughness: 0.72,
+        metalness: 0.42,
       }),
     [],
   );
@@ -91,7 +197,7 @@ export function CosmicEnvironment({
       angle: (i / asteroidCount) * Math.PI * 2 + seededRandom(i + 100) * 0.4,
       radius: 19.5 + seededRandom(i + 200) * 5.2,
       yOffset: (seededRandom(i + 300) - 0.5) * 3.2,
-      scale: 0.55 + seededRandom(i + 400) * 1.15,
+      scale: 0.5 + seededRandom(i + 400) * 1.1,
       speed: 0.015 + seededRandom(i + 500) * 0.02,
       rotSpeed: 0.25 + seededRandom(i + 600) * 0.5,
     }));
@@ -111,11 +217,12 @@ export function CosmicEnvironment({
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
     if (isAnimating) {
+      skyUniforms.uTime.value += delta;
       if (starsRef.current) {
-        starsRef.current.rotation.y += delta * 0.008;
+        starsRef.current.rotation.y += delta * 0.006;
       }
       if (dustRef.current) {
-        dustRef.current.rotation.y -= delta * 0.014;
+        dustRef.current.rotation.y -= delta * 0.012;
       }
     }
 
@@ -140,14 +247,48 @@ export function CosmicEnvironment({
 
   return (
     <group>
-      {/* Starfield */}
+      {/* Procedural Deep Cobalt & Galactic Nebula Sky-Dome */}
+      <mesh>
+        <sphereGeometry args={[125, 40, 32]} />
+        <shaderMaterial
+          vertexShader={skyVertexShader}
+          fragmentShader={skyFragmentShader}
+          uniforms={skyUniforms}
+          side={THREE.BackSide}
+          depthWrite={false}
+        />
+      </mesh>
+
+      {/* Distant Colossal Cosmic Horizons (upper & lower monumental spheres) */}
+      <mesh position={[0, 36, -54]}>
+        <sphereGeometry args={[28, 48, 48]} />
+        <shaderMaterial
+          vertexShader={giantRimVertexShader}
+          fragmentShader={giantRimFragmentShader}
+          uniforms={upperGiantUniforms}
+          transparent
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh position={[0, -40, -52]}>
+        <sphereGeometry args={[32, 48, 48]} />
+        <shaderMaterial
+          vertexShader={giantRimVertexShader}
+          fragmentShader={giantRimFragmentShader}
+          uniforms={lowerGiantUniforms}
+          transparent
+          depthWrite={false}
+        />
+      </mesh>
+
+      {/* Crisp Pinpoint Starfield */}
       <points ref={starsRef} geometry={starGeometry}>
         <pointsMaterial
           map={glowTexture}
-          size={0.42}
+          size={0.34}
           vertexColors
           transparent
-          opacity={0.92}
+          opacity={0.96}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -157,56 +298,14 @@ export function CosmicEnvironment({
       <points ref={dustRef} geometry={dustGeometry}>
         <pointsMaterial
           map={glowTexture}
-          color="#7dd3fc"
-          size={0.18}
+          color="#93c5fd"
+          size={0.16}
           transparent
-          opacity={0.45}
+          opacity={0.42}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
       </points>
-
-      {/* Volumetric Nebula Clouds */}
-      <sprite position={[-24, 9, -28]} scale={[36, 24, 1]}>
-        <spriteMaterial
-          map={glowTexture}
-          color="#1d4ed8"
-          transparent
-          opacity={0.18}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </sprite>
-      <sprite position={[26, 11, -26]} scale={[34, 24, 1]}>
-        <spriteMaterial
-          map={glowTexture}
-          color="#7c3aed"
-          transparent
-          opacity={0.2}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </sprite>
-      <sprite position={[14, -10, -24]} scale={[30, 20, 1]}>
-        <spriteMaterial
-          map={glowTexture}
-          color="#db2777"
-          transparent
-          opacity={0.12}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </sprite>
-      <sprite position={[-18, -9, -22]} scale={[28, 18, 1]}>
-        <spriteMaterial
-          map={glowTexture}
-          color="#0284c7"
-          transparent
-          opacity={0.15}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </sprite>
 
       {/* Instanced Asteroid Belt */}
       <instancedMesh ref={asteroidsRef} args={[asteroidGeo, asteroidMat, asteroidSeeds.length]} />

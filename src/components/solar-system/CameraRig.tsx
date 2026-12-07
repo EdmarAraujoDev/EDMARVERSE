@@ -44,12 +44,14 @@ export function CameraRig({
 
         const dir = planetPos.clone().normalize();
         if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
+        // Tangential offset frames the planet's lit/shadowed terminator against deep space
+        const tangent = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
 
-        const camDist = isMobile ? 5.6 : 4.8;
+        const camDist = isMobile ? 5.8 : 5.2;
         targetCameraPos.current.set(
-          planetPos.x + dir.x * camDist + (isMobile ? 0 : 1.4),
-          planetPos.y + 1.45,
-          planetPos.z + dir.z * camDist + 1.6,
+          planetPos.x + dir.x * (camDist * 0.55) + tangent.x * (camDist * 0.78),
+          planetPos.y + 1.35,
+          planetPos.z + dir.z * (camDist * 0.55) + tangent.z * (camDist * 0.78) + 1.2,
         );
       }
     } else if (focusedTechAnchor) {

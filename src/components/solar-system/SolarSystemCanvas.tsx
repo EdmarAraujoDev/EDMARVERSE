@@ -99,7 +99,7 @@ export function SolarSystemCanvas({
             antialias: !perf.isMobile,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.08,
+            toneMappingExposure: 1.18,
           }}
           onPointerMissed={() => {
             if (selectedPlanet) {
@@ -107,12 +107,13 @@ export function SolarSystemCanvas({
             }
           }}
         >
-          <color attach="background" args={['#02040a']} />
-          <fog attach="fog" args={['#02040a', 55, 145]} />
+          <color attach="background" args={['#020617']} />
+          <fog attach="fog" args={['#03091f', 62, 155]} />
 
-          {/* Subtle ambient & cosmic fill lighting */}
-          <ambientLight intensity={0.32} color="#93c5fd" />
-          <directionalLight position={[-15, 12, -10]} intensity={0.45} color="#7c3aed" />
+          {/* Cinematic 3-point space lighting for deep shadows & crisp specular rims */}
+          <ambientLight intensity={0.14} color="#3b82f6" />
+          <directionalLight position={[-18, 14, -12]} intensity={1.15} color="#38bdf8" />
+          <directionalLight position={[18, -10, -14]} intensity={0.7} color="#a855f7" />
 
           <Suspense fallback={null}>
             <CosmicEnvironment

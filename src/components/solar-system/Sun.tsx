@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getSoftGlowTexture } from '../../lib/textures';
-import type { Locale } from '../../types/portfolio';
+import { getCoreNebulaTexture, getSoftGlowTexture } from '../../lib/textures';
 import { uiStrings } from '../../data/i18n';
+import type { Locale } from '../../types/portfolio';
 
 interface SunProps {
   locale: Locale;
@@ -14,98 +14,113 @@ interface SunProps {
   onSelectSun: () => void;
 }
 
-const sunVertexShader = `
-  varying vec2 vUv;
+const coreShellVertexShader = `
   varying vec3 vNormal;
-  varying vec3 vViewPosition;
+  varying vec3 vViewPos;
+  varying vec2 vUv;
 
   void main() {
     vUv = uv;
     vNormal = normalize(normalMatrix * normal);
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    vViewPosition = -mvPosition.xyz;
-    gl_Position = projectionMatrix * mvPosition;
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vViewPos = -mvPos.xyz;
+    gl_Position = projectionMatrix * mvPos;
   }
 `;
 
-const sunFragmentShader = `
+const coreShellFragmentShader = `
   uniform float uTime;
-  varying vec2 vUv;
   varying vec3 vNormal;
-  varying vec3 vViewPosition;
-
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-  }
-
-  float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
-  }
-
-  float fbm(vec2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 4; i++) {
-      v += a * noise(p);
-      p *= 2.08;
-      a *= 0.5;
-    }
-    return v;
-  }
+  varying vec3 vViewPos;
+  varying vec2 vUv;
 
   void main() {
-    vec2 uv = vUv * vec2(7.0, 4.0);
-    float n1 = fbm(uv + vec2(uTime * 0.14, -uTime * 0.09));
-    float n2 = fbm(uv * 1.9 - vec2(uTime * 0.21, uTime * 0.13) + n1 * 1.4);
-    float plasma = clamp(n1 * 0.55 + n2 * 0.65, 0.0, 1.0);
+    vec3 viewDir = normalize(vViewPos);
+    float ndotv = clamp(dot(normalize(vNormal), viewDir), 0.0, 1.0);
+    float rim = pow(1.0 - ndotv, 3.6);
+    float outerEdge = smoothstep(0.62, 0.98, 1.0 - ndotv);
 
-    vec3 deepOrange = vec3(0.76, 0.19, 0.03);
-    vec3 solarOrange = vec3(0.98, 0.45, 0.09);
-    vec3 solarGold = vec3(1.0, 0.78, 0.22);
-    vec3 hotCore = vec3(1.0, 0.96, 0.82);
+    vec3 cyanRim = vec3(0.45, 0.88, 1.0);
+    vec3 warmGold = vec3(1.0, 0.72, 0.3);
+    float pulse = 0.88 + 0.12 * sin(uTime * 1.8 + vUv.y * 6.0);
 
-    vec3 color = mix(deepOrange, solarOrange, smoothstep(0.15, 0.5, plasma));
-    color = mix(color, solarGold, smoothstep(0.45, 0.78, plasma));
-    color = mix(color, hotCore, smoothstep(0.76, 0.98, plasma));
+    vec3 color = mix(cyanRim, vec3(0.95, 0.99, 1.0), outerEdge) * pulse;
+    color += warmGold * pow(rim, 6.0) * 0.45;
 
-    vec3 viewDir = normalize(vViewPosition);
-    float fresnel = pow(1.0 - clamp(dot(normalize(vNormal), viewDir), 0.0, 1.0), 2.4);
-    color += vec3(1.0, 0.52, 0.12) * fresnel * 0.95;
+    float alpha = clamp(rim * 1.15 + outerEdge * 0.55, 0.0, 0.95);
+    gl_FragColor = vec4(color, alpha);
+  }
+`;
 
-    gl_FragColor = vec4(color, 1.0);
+const beamVertexShader = `
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vViewPos;
+
+  void main() {
+    vUv = uv;
+    vNormal = normalize(normalMatrix * normal);
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vViewPos = -mvPos.xyz;
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const beamFragmentShader = `
+  uniform float uTime;
+  uniform float uOpacity;
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vViewPos;
+
+  void main() {
+    float ndotv = abs(dot(normalize(vNormal), normalize(vViewPos)));
+    float centerGlow = pow(ndotv, 1.8);
+    float streak = 0.72 + 0.28 * sin(vUv.x * 38.0 + uTime * 1.4) * cos(vUv.y * 12.0 - uTime * 2.2);
+    float verticalFade = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.08, vUv.y);
+
+    vec3 coreWhite = vec3(0.92, 0.98, 1.0);
+    vec3 electricCyan = vec3(0.28, 0.74, 1.0);
+    vec3 color = mix(electricCyan, coreWhite, pow(ndotv, 3.0));
+
+    float alpha = centerGlow * streak * verticalFade * uOpacity;
+    gl_FragColor = vec4(color, alpha);
   }
 `;
 
 export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: SunProps) {
-  const sunMeshRef = useRef<THREE.Mesh>(null);
-  const flareRingRef = useRef<THREE.Mesh>(null);
+  const innerCoreRef = useRef<THREE.Mesh>(null);
+  const outerRingRef = useRef<THREE.Mesh>(null);
   const particlesRef = useRef<THREE.Points>(null);
 
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
+  const coreNebulaTexture = useMemo(() => getCoreNebulaTexture(), []);
 
-  const uniforms = useMemo(
+  const shellUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
+  const beamUniforms = useMemo(
     () => ({
       uTime: { value: 0 },
+      uOpacity: { value: 0.62 },
+    }),
+    [],
+  );
+  const innerBeamUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uOpacity: { value: 0.9 },
     }),
     [],
   );
 
   const emberData = useMemo(() => {
-    const count = isMobile ? 45 : 90;
+    const count = isMobile ? 50 : 100;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
       const phi = Math.acos(2 * ((i * 0.6180339) % 1) - 1);
       const theta = i * 2.39996;
-      const r = 2.85 + ((i * 17) % 10) * 0.11;
+      const r = 2.95 + ((i * 17) % 10) * 0.12;
       positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = r * Math.cos(phi) * 0.65;
+      positions[i * 3 + 1] = r * Math.cos(phi) * 0.72;
       positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
     }
     const geometry = new THREE.BufferGeometry();
@@ -121,29 +136,58 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
 
   useFrame((_, delta) => {
     if (!isAnimating) return;
-    uniforms.uTime.value += delta;
-    if (sunMeshRef.current) {
-      sunMeshRef.current.rotation.y += delta * 0.09;
+    shellUniforms.uTime.value += delta;
+    beamUniforms.uTime.value += delta;
+    innerBeamUniforms.uTime.value += delta;
+
+    if (innerCoreRef.current) {
+      innerCoreRef.current.rotation.y += delta * 0.08;
     }
-    if (flareRingRef.current) {
-      flareRingRef.current.rotation.z += delta * 0.12;
+    if (outerRingRef.current) {
+      outerRingRef.current.rotation.z += delta * 0.1;
     }
     if (particlesRef.current) {
-      particlesRef.current.rotation.y -= delta * 0.07;
+      particlesRef.current.rotation.y -= delta * 0.06;
     }
   });
 
-  const sunScale = isMobile ? 0.85 : 1;
+  const sunScale = isMobile ? 0.84 : 1;
 
   return (
     <group scale={sunScale}>
-      {/* Dynamic Solar Illumination */}
-      <pointLight color="#ffb347" intensity={3.8} distance={72} decay={1.25} />
-      <pointLight color="#ff7a18" intensity={1.6} distance={36} decay={1.5} />
+      {/* Central Radiance Lights */}
+      <pointLight color="#7dd3fc" intensity={4.8} distance={85} decay={1.15} />
+      <pointLight color="#fbbf24" intensity={2.2} distance={40} decay={1.4} />
 
-      {/* Core Plasma Sphere */}
+      {/* Vertical Relativistic Light Pillar (Core Axis Beam) */}
+      <mesh position={[0, 0, -0.15]}>
+        <cylinderGeometry args={[0.92, 0.92, 68, 28, 1, true]} />
+        <shaderMaterial
+          vertexShader={beamVertexShader}
+          fragmentShader={beamFragmentShader}
+          uniforms={beamUniforms}
+          transparent
+          depthWrite={false}
+          side={THREE.DoubleSide}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
+      <mesh position={[0, 0, -0.15]}>
+        <cylinderGeometry args={[0.28, 0.28, 68, 20, 1, true]} />
+        <shaderMaterial
+          vertexShader={beamVertexShader}
+          fragmentShader={beamFragmentShader}
+          uniforms={innerBeamUniforms}
+          transparent
+          depthWrite={false}
+          side={THREE.DoubleSide}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
+
+      {/* Inner Galactic Nebula + Solar Core Sphere */}
       <mesh
-        ref={sunMeshRef}
+        ref={innerCoreRef}
         onClick={(e) => {
           e.stopPropagation();
           onSelectSun();
@@ -155,29 +199,49 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
           document.body.style.cursor = 'auto';
         }}
       >
-        <sphereGeometry args={[2.55, 48, 48]} />
+        <sphereGeometry args={[2.32, 48, 48]} />
+        <meshBasicMaterial map={coreNebulaTexture} />
+      </mesh>
+
+      {/* Outer Luminous Fresnel Containment Shell */}
+      <mesh>
+        <sphereGeometry args={[2.62, 64, 64]} />
         <shaderMaterial
-          vertexShader={sunVertexShader}
-          fragmentShader={sunFragmentShader}
-          uniforms={uniforms}
+          vertexShader={coreShellVertexShader}
+          fragmentShader={coreShellFragmentShader}
+          uniforms={shellUniforms}
+          transparent
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
         />
       </mesh>
 
-      {/* Luminous Corona Sprites */}
-      <sprite scale={[8.4, 8.4, 1]}>
+      {/* Crisp Outer Concentric Halo Ring */}
+      <mesh ref={outerRingRef}>
+        <torusGeometry args={[2.82, 0.022, 16, 128]} />
+        <meshBasicMaterial
+          color="#bae6fd"
+          transparent
+          opacity={0.78}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
+
+      {/* Volumetric Core Glow Sprites */}
+      <sprite scale={[9.2, 9.2, 1]}>
         <spriteMaterial
           map={glowTexture}
-          color="#fb923c"
+          color="#38bdf8"
           transparent
-          opacity={0.48}
+          opacity={0.34}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
       </sprite>
-      <sprite scale={[12.5, 12.5, 1]}>
+      <sprite scale={[5.6, 5.6, 1]}>
         <spriteMaterial
           map={glowTexture}
-          color="#f97316"
+          color="#f472b6"
           transparent
           opacity={0.22}
           depthWrite={false}
@@ -185,27 +249,14 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
         />
       </sprite>
 
-      {/* Subtle Solar Flare Halo */}
-      <mesh ref={flareRingRef} rotation={[Math.PI / 2.25, 0.15, 0]}>
-        <ringGeometry args={[2.75, 3.35, 64]} />
-        <meshBasicMaterial
-          color="#fbbf24"
-          transparent
-          opacity={0.14}
-          side={THREE.DoubleSide}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </mesh>
-
-      {/* Orbiting Solar Embers */}
+      {/* Orbiting Luminous Core Particles */}
       <points ref={particlesRef} geometry={emberData}>
         <pointsMaterial
           map={glowTexture}
-          color="#fde68a"
-          size={0.22}
+          color="#e0f2fe"
+          size={0.18}
           transparent
-          opacity={0.75}
+          opacity={0.82}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -220,14 +271,14 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
           zIndexRange={[5, 0]}
           style={{ pointerEvents: 'none' }}
         >
-          <div className="select-none text-center whitespace-nowrap px-4 py-2 rounded-2xl bg-slate-950/35 backdrop-blur-[2px] border border-amber-300/20 shadow-[0_0_30px_rgba(249,115,22,0.35)]">
-            <div className="font-display text-xl sm:text-2xl font-bold tracking-[0.22em] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+          <div className="select-none text-center whitespace-nowrap px-4 py-2 rounded-2xl bg-slate-950/65 backdrop-blur-sm border border-sky-300/35 shadow-[0_0_32px_rgba(56,189,248,0.4)]">
+            <div className="font-display text-xl sm:text-2xl font-bold tracking-[0.22em] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
               EDMAR ARAÚJO
             </div>
-            <div className="mt-0.5 text-[10px] sm:text-[11px] font-medium tracking-[0.2em] text-amber-200/95 uppercase drop-shadow">
+            <div className="mt-0.5 text-[10px] sm:text-[11px] font-medium tracking-[0.2em] text-sky-200 uppercase drop-shadow">
               BUILDING. LEARNING. EVOLVING.
             </div>
-            <div className="mt-0.5 text-[9px] tracking-[0.12em] text-sky-200/80 hidden sm:block">
+            <div className="mt-0.5 text-[9px] tracking-[0.12em] text-amber-200/85 hidden sm:block">
               {uiStrings[locale].sunRole}
             </div>
           </div>

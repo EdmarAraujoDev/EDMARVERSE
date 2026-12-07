@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Html, Line } from '@react-three/drei';
+import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Locale, PlanetConfig, PlanetId } from '../../types/portfolio';
-import { computeEllipticalOrbitPosition, generateOrbitPoints } from '../../lib/orbitMath';
-import { getPlanetaryRingTexture, getPlanetSurfaceTexture } from '../../lib/textures';
+import { computeEllipticalOrbitPosition } from '../../lib/orbitMath';
+import {
+  getPlanetaryRingTexture,
+  getPlanetBumpTexture,
+  getPlanetSurfaceTexture,
+} from '../../lib/textures';
 
 interface PlanetMeshProps {
   planet: PlanetConfig;
@@ -36,9 +40,9 @@ const atmosphereFragmentShader = `
   varying vec3 vNormal;
   varying vec3 vViewPos;
   void main() {
-    float rim = 1.0 - clamp(dot(normalize(vNormal), normalize(vViewPos)), 0.0, 1.0);
-    float glow = pow(rim, 2.8) * uIntensity;
-    gl_FragColor = vec4(uColor, glow);
+    float ndotv = clamp(dot(normalize(vNormal), normalize(vViewPos)), 0.0, 1.0);
+    float rim = pow(1.0 - ndotv, 2.8) * smoothstep(0.0, 0.25, ndotv);
+    gl_FragColor = vec4(uColor, rim * uIntensity);
   }
 `;
 
@@ -65,27 +69,26 @@ export function PlanetMesh({
     [planet.textureVariant, planet.primaryColor, planet.secondaryColor],
   );
 
+  const bumpTexture = useMemo(
+    () => getPlanetBumpTexture(planet.textureVariant),
+    [planet.textureVariant],
+  );
+
   const ringTexture = useMemo(
     () => (planet.hasRings ? getPlanetaryRingTexture() : null),
     [planet.hasRings],
   );
 
-  const orbitPoints = useMemo(
-    () =>
-      generateOrbitPoints(
-        planet.orbitRadius,
-        planet.eccentricity,
-        planet.orbitInclination,
-        128,
-        orbitScale,
-      ),
-    [planet.orbitRadius, planet.eccentricity, planet.orbitInclination, orbitScale],
+  // Match sculpted 3D orbital torus geometry with elliptical eccentricity & inclination
+  const orbitEllipseScaleZ = useMemo(
+    () => Math.sqrt(Math.max(0.1, 1 - planet.eccentricity * planet.eccentricity)),
+    [planet.eccentricity],
   );
 
   const atmosphereUniforms = useMemo(
     () => ({
       uColor: { value: new THREE.Color(planet.atmosphereColor) },
-      uIntensity: { value: 0.78 },
+      uIntensity: { value: 1.05 },
     }),
     [planet.atmosphereColor],
   );
@@ -144,23 +147,34 @@ export function PlanetMesh({
 
     atmosphereUniforms.uIntensity.value = THREE.MathUtils.lerp(
       atmosphereUniforms.uIntensity.value,
-      isSelected ? 1.35 : hovered ? 1.15 : 0.78,
+      isSelected ? 1.55 : hovered ? 1.35 : 1.02,
       0.1,
     );
   });
 
   const radius = planet.radius * (isMobile ? 0.85 : 1);
+  const scaledOrbitRadius = planet.orbitRadius * orbitScale;
 
   return (
     <group>
-      {/* Elliptical Orbit Path */}
-      <Line
-        points={orbitPoints}
-        color={isSelected || hovered ? planet.atmosphereColor : '#38bdf8'}
-        lineWidth={isSelected ? 1.6 : hovered ? 1.3 : 0.75}
-        transparent
-        opacity={isSelected ? 0.68 : hovered ? 0.48 : 0.2}
-      />
+      {/* 3D Sculpted Metallic & Luminous Orbital Band */}
+      <mesh
+        rotation={[Math.PI / 2 - planet.orbitInclination, 0, 0]}
+        scale={[1, orbitEllipseScaleZ, 0.35]}
+      >
+        <torusGeometry
+          args={[scaledOrbitRadius, isSelected ? 0.048 : hovered ? 0.04 : 0.028, 12, 160]}
+        />
+        <meshStandardMaterial
+          color={isSelected || hovered ? planet.atmosphereColor : '#38bdf8'}
+          emissive={isSelected || hovered ? planet.atmosphereColor : '#1d4ed8'}
+          emissiveIntensity={isSelected ? 0.85 : hovered ? 0.6 : 0.28}
+          metalness={0.86}
+          roughness={0.2}
+          transparent
+          opacity={isSelected ? 0.92 : hovered ? 0.82 : 0.62}
+        />
+      </mesh>
 
       {/* Orbiting Planet Assembly */}
       <group ref={groupRef}>
@@ -182,24 +196,27 @@ export function PlanetMesh({
             document.body.style.cursor = 'auto';
           }}
         >
-          <meshStandardMaterial
+          <meshPhysicalMaterial
             map={surfaceTexture}
-            roughness={0.58}
-            metalness={0.14}
+            bumpMap={bumpTexture}
+            bumpScale={0.14}
+            roughness={0.46}
+            metalness={0.2}
+            clearcoat={0.45}
+            clearcoatRoughness={0.22}
             emissive={planet.primaryColor}
-            emissiveIntensity={isSelected ? 0.28 : hovered ? 0.22 : 0.12}
+            emissiveIntensity={isSelected ? 0.14 : hovered ? 0.12 : 0.05}
           />
         </mesh>
 
-        {/* Atmospheric Fresnel Glow */}
-        <mesh geometry={sharedSphereGeometry} scale={radius * 1.18}>
+        {/* Soft Feathered Atmospheric Fresnel Rim (FrontSide limb glow) */}
+        <mesh geometry={sharedSphereGeometry} scale={radius * 1.025}>
           <shaderMaterial
             vertexShader={atmosphereVertexShader}
             fragmentShader={atmosphereFragmentShader}
             uniforms={atmosphereUniforms}
             transparent
             depthWrite={false}
-            side={THREE.BackSide}
             blending={THREE.AdditiveBlending}
           />
         </mesh>
@@ -218,8 +235,8 @@ export function PlanetMesh({
           </mesh>
         )}
 
-        {/* Holographic Planet Callout Label */}
-        {(isOverview || isSelected) && (
+        {/* Holographic Planet Callout Label (Overview only, hidden during close-up drawer) */}
+        {isOverview && (
           <Html
             position={[radius * 1.15, radius * 0.4, 0]}
             distanceFactor={isMobile ? 20 : 17}
