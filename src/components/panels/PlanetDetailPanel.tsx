@@ -83,7 +83,7 @@ export function PlanetDetailPanel({
       exit={{ opacity: 0, x: 42 }}
       transition={{ duration: 0.28, ease: 'easeOut' }}
       aria-label={planet.name[locale]}
-      className="fixed right-3 top-20 bottom-20 md:bottom-28 z-30 w-[calc(100vw-1.5rem)] sm:w-[460px] lg:w-[520px] flex flex-col rounded-3xl hud-glass overflow-hidden"
+      className="fixed right-3 top-20 bottom-24 md:bottom-[146px] z-30 w-[calc(100vw-1.5rem)] sm:w-[460px] lg:w-[520px] flex flex-col rounded-3xl hud-glass overflow-hidden"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
@@ -115,7 +115,7 @@ export function PlanetDetailPanel({
       </div>
 
       {/* Quick Planet Switcher */}
-      <div className="flex gap-1.5 overflow-x-auto border-b border-white/10 px-5 py-2.5">
+      <div className="flex flex-wrap gap-1.5 border-b border-white/10 px-5 py-2.5">
         {planetsData.map((item) => {
           const active = item.id === planetId;
           return (

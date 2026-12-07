@@ -57,7 +57,7 @@ export function TechnologiesPanel({
       exit={{ opacity: 0, x: -36 }}
       transition={{ duration: 0.26 }}
       aria-label={strings.constellationsLabel}
-      className="fixed left-3 top-20 bottom-20 md:bottom-28 z-30 w-[calc(100vw-1.5rem)] sm:w-[490px] lg:w-[560px] flex flex-col rounded-3xl hud-glass overflow-hidden"
+      className="fixed left-3 top-20 bottom-24 md:bottom-[146px] z-30 w-[calc(100vw-1.5rem)] sm:w-[490px] lg:w-[560px] flex flex-col rounded-3xl hud-glass overflow-hidden"
     >
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
         <div className="flex items-center gap-3">

@@ -216,7 +216,8 @@ export function Sun({ locale, isAnimating, isOverview, isMobile, onSelectSun }: 
         <Html
           center
           position={[0, 0, 0]}
-          distanceFactor={isMobile ? 22 : 18}
+          distanceFactor={isMobile ? 22 : 19}
+          zIndexRange={[5, 0]}
           style={{ pointerEvents: 'none' }}
         >
           <div className="select-none text-center whitespace-nowrap px-4 py-2 rounded-2xl bg-slate-950/35 backdrop-blur-[2px] border border-amber-300/20 shadow-[0_0_30px_rgba(249,115,22,0.35)]">

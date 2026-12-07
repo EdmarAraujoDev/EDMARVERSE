@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
 import { Compass, Layers, Sparkles } from 'lucide-react';
 import { TopNavbar } from './components/navigation/TopNavbar';
 import { SolarSystemCanvas } from './components/solar-system/SolarSystemCanvas';
@@ -200,7 +199,7 @@ export function App() {
 
         {/* Subtle Cosmic Overview Whisper & Quick Access Strip */}
         {isOverview && (
-          <div className="pointer-events-none fixed inset-x-0 bottom-[70px] md:bottom-[104px] z-20 flex flex-col items-center gap-2 px-4">
+          <div className="pointer-events-none fixed inset-x-0 bottom-[78px] md:bottom-[146px] z-20 flex flex-col items-center gap-2 px-4">
             <p className="hidden sm:block text-center text-xs tracking-wide text-slate-300/85 drop-shadow">
               “{profileData.subTagline[locale]}”
             </p>
@@ -248,45 +247,43 @@ export function App() {
 
         {/* Contextual Holographic Panels */}
         <Suspense fallback={null}>
-          <AnimatePresence>
-            {activePanel?.kind === 'planet' && (
-              <PlanetDetailPanel
-                key={`planet-${activePanel.planetId}`}
-                planetId={activePanel.planetId}
-                locale={locale}
-                onClose={handleResetOverview}
-                onNavigateSection={handleSelectNav}
-                onSelectPlanet={handleSelectPlanet}
-              />
-            )}
-            {activePanel?.kind === 'projects' && (
-              <ProjectsPanel key="projects" locale={locale} onClose={handleResetOverview} />
-            )}
-            {activePanel?.kind === 'technologies' && (
-              <TechnologiesPanel
-                key="technologies"
-                locale={locale}
-                selectedTechId={selectedTechId}
-                onSelectTechId={setSelectedTechId}
-                onClose={handleResetOverview}
-              />
-            )}
-            {activePanel?.kind === 'journey' && (
-              <JourneyPanel key="journey" locale={locale} onClose={handleResetOverview} />
-            )}
-            {activePanel?.kind === 'contact' && (
-              <ContactPanel key="contact" locale={locale} onClose={handleResetOverview} />
-            )}
-            {activePanel?.kind === 'sun' && (
-              <SunIdentityPanel
-                key="sun"
-                locale={locale}
-                onClose={handleResetOverview}
-                onSelectPlanet={handleSelectPlanet}
-                onNavigateSection={handleSelectNav}
-              />
-            )}
-          </AnimatePresence>
+          {activePanel?.kind === 'planet' && (
+            <PlanetDetailPanel
+              key={`planet-${activePanel.planetId}`}
+              planetId={activePanel.planetId}
+              locale={locale}
+              onClose={handleResetOverview}
+              onNavigateSection={handleSelectNav}
+              onSelectPlanet={handleSelectPlanet}
+            />
+          )}
+          {activePanel?.kind === 'projects' && (
+            <ProjectsPanel key="projects" locale={locale} onClose={handleResetOverview} />
+          )}
+          {activePanel?.kind === 'technologies' && (
+            <TechnologiesPanel
+              key="technologies"
+              locale={locale}
+              selectedTechId={selectedTechId}
+              onSelectTechId={setSelectedTechId}
+              onClose={handleResetOverview}
+            />
+          )}
+          {activePanel?.kind === 'journey' && (
+            <JourneyPanel key="journey" locale={locale} onClose={handleResetOverview} />
+          )}
+          {activePanel?.kind === 'contact' && (
+            <ContactPanel key="contact" locale={locale} onClose={handleResetOverview} />
+          )}
+          {activePanel?.kind === 'sun' && (
+            <SunIdentityPanel
+              key="sun"
+              locale={locale}
+              onClose={handleResetOverview}
+              onSelectPlanet={handleSelectPlanet}
+              onNavigateSection={handleSelectNav}
+            />
+          )}
         </Suspense>
       </main>
 

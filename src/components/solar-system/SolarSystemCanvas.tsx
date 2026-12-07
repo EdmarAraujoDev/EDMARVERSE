@@ -82,12 +82,15 @@ export function SolarSystemCanvas({
 
   return (
     <CanvasErrorBoundary fallback={fallback}>
-      <div className="absolute inset-0 h-full w-full" aria-label="Interactive 3D Solar System">
+      <div
+        className="absolute inset-0 z-0 isolate h-full w-full"
+        aria-label="Interactive 3D Solar System"
+      >
         <Canvas
           dpr={perf.dpr}
           frameloop={perf.isPageVisible ? 'always' : 'demand'}
           camera={{
-            position: [0, perf.isMobile ? 11.5 : 8.5, perf.isMobile ? 31.5 : 24.5],
+            position: [0, perf.isMobile ? 11.5 : 8.8, perf.isMobile ? 32 : 28.5],
             fov: perf.isMobile ? 52 : 45,
             near: 0.1,
             far: 240,

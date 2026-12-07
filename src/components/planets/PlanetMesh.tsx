@@ -118,7 +118,7 @@ export function PlanetMesh({
   }, []);
 
   useFrame((_, delta) => {
-    if (isAnimating && !isSelected) {
+    if (isAnimating && !isSelected && !hovered) {
       angleRef.current += delta * planet.orbitSpeed;
     }
 
@@ -221,13 +221,17 @@ export function PlanetMesh({
         {/* Holographic Planet Callout Label */}
         {(isOverview || isSelected) && (
           <Html
-            position={[radius * 1.25, radius * 0.45, 0]}
-            distanceFactor={isMobile ? 20 : 16}
-            zIndexRange={[10, 0]}
+            position={[radius * 1.15, radius * 0.4, 0]}
+            distanceFactor={isMobile ? 20 : 17}
+            zIndexRange={[8, 0]}
           >
             <button
               type="button"
-              onClick={() => onSelect(planet.id)}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect(planet.id);
+              }}
               onMouseEnter={() => setHovered(true)}
               onMouseLeave={() => setHovered(false)}
               className={`group text-left transition-all duration-300 rounded-xl px-3 py-2 backdrop-blur-md border shadow-lg whitespace-nowrap ${

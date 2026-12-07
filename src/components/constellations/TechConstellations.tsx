@@ -157,7 +157,12 @@ export function TechConstellations({
 
             {/* Compact Constellation Star Label in Overview */}
             {showCompactLabel && !isHovered && !isSelected && (
-              <Html position={[0.32, 0.1, 0]} distanceFactor={20} style={{ pointerEvents: 'none' }}>
+              <Html
+                position={[0.32, 0.1, 0]}
+                distanceFactor={20}
+                zIndexRange={[4, 0]}
+                style={{ pointerEvents: 'none' }}
+              >
                 <div className="flex items-center gap-1.5 select-none whitespace-nowrap text-[11px] font-medium text-slate-200/85 drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]">
                   <span
                     className="inline-flex items-center justify-center rounded px-1 py-0.5 text-[9px] font-mono font-bold border border-white/15 bg-slate-950/75"
@@ -172,7 +177,7 @@ export function TechConstellations({
 
             {/* Hover / Selected Detailed Tooltip */}
             {(isHovered || isSelected) && (
-              <Html position={[0, 0.55, 0]} center zIndexRange={[30, 0]}>
+              <Html position={[0, 0.55, 0]} center zIndexRange={[12, 0]}>
                 <div className="w-60 rounded-xl p-3 hud-glass text-left pointer-events-none">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-sm font-semibold text-white">

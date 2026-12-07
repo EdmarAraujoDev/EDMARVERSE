@@ -24,7 +24,7 @@ export function CameraRig({
   const { camera, pointer } = useThree();
 
   const targetLookAt = useRef(new THREE.Vector3(0, -0.5, 0));
-  const targetCameraPos = useRef(new THREE.Vector3(0, isMobile ? 11.5 : 8.5, isMobile ? 32 : 25.5));
+  const targetCameraPos = useRef(new THREE.Vector3(0, isMobile ? 11.5 : 8.8, isMobile ? 32 : 28.5));
   const isUserDragging = useRef(false);
 
   // Reset user drag override whenever selection changes
@@ -60,8 +60,8 @@ export function CameraRig({
         focusedTechAnchor.z + (isMobile ? 14 : 11),
       );
     } else {
-      const baseY = isMobile ? 11.5 : 8.2;
-      const baseZ = isMobile ? 31.5 : 24.5;
+      const baseY = isMobile ? 11.5 : 8.8;
+      const baseZ = isMobile ? 32 : 28.5;
       const parallaxX = prefersReducedMotion || isMobile ? 0 : pointer.x * 1.4;
       const parallaxY = prefersReducedMotion || isMobile ? 0 : pointer.y * 0.9;
 
