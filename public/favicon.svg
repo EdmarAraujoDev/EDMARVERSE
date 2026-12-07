@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#02040a" />
+  <rect x="2" y="2" width="60" height="60" rx="12" stroke="url(#borderGrad)" stroke-width="1.5" stroke-opacity="0.6" />
+  <path
+    d="M12 18H31V24H19V29H29V35H19V40H31V46H12V18Z"
+    fill="url(#eaGrad)"
+  />
+  <path
+    d="M34 46L43.5 18H49.5L59 46H52.5L50.5 39.5H42.5L40.5 46H34ZM44.1 34H48.9L46.5 25.8L44.1 34Z"
+    fill="url(#eaGrad)"
+  />
+  <circle cx="52" cy="14" r="2.2" fill="#fbbf24" />
+  <defs>
+    <linearGradient id="eaGrad" x1="12" y1="18" x2="59" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="55%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#a855f7" />
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#a855f7" />
+    </linearGradient>
+  </defs>
+</svg>

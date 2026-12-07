@@ -1,0 +1,115 @@
+import { motion } from 'framer-motion';
+import { ExternalLink, Github, Linkedin, Mail, MapPin, Radio, X } from 'lucide-react';
+import { profileData } from '../../data/profile';
+import { uiStrings } from '../../data/i18n';
+import type { Locale } from '../../types/portfolio';
+
+interface ContactPanelProps {
+  locale: Locale;
+  onClose: () => void;
+}
+
+export function ContactPanel({ locale, onClose }: ContactPanelProps) {
+  const strings = uiStrings[locale];
+
+  return (
+    <motion.section
+      initial={{ opacity: 0, scale: 0.96, y: 16 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96, y: 12 }}
+      transition={{ duration: 0.25 }}
+      aria-label={strings.contactLabel}
+      className="fixed inset-x-3 top-24 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-[min(92vw,540px)] z-30 rounded-3xl hud-glass overflow-hidden"
+    >
+      <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-300">
+            <Radio className="h-5 w-5" />
+          </span>
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300">
+              {profileData.name}
+            </div>
+            <h2 className="font-display text-lg font-bold text-white">{strings.contactLabel}</h2>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-xl p-2 text-slate-400 hover:bg-white/10 hover:text-white transition-colors"
+          aria-label={strings.backToOverview}
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div className="p-5 space-y-4">
+        <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-3.5 text-xs sm:text-sm text-emerald-100">
+          {strings.openToWork}
+        </div>
+
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+            <MapPin className="h-4 w-4 text-sky-400 shrink-0" />
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                {strings.locationLabel}
+              </div>
+              <div className="text-sm font-medium text-white">{profileData.location}</div>
+            </div>
+          </div>
+
+          <a
+            href={profileData.links.linkedin}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 hover:border-sky-400/50 hover:bg-sky-500/10 transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <Linkedin className="h-5 w-5 text-sky-400" />
+              <div>
+                <div className="text-sm font-semibold text-white">LinkedIn</div>
+                <div className="text-xs text-slate-300">/in/edmarasajunior</div>
+              </div>
+            </div>
+            <ExternalLink className="h-4 w-4 text-slate-400" />
+          </a>
+
+          <a
+            href={profileData.links.github}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 hover:border-purple-400/50 hover:bg-purple-500/10 transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <Github className="h-5 w-5 text-purple-300" />
+              <div>
+                <div className="text-sm font-semibold text-white">GitHub</div>
+                <div className="text-xs text-slate-300">@EdmarAraujoDev</div>
+              </div>
+            </div>
+            <ExternalLink className="h-4 w-4 text-slate-400" />
+          </a>
+
+          {profileData.links.email ? (
+            <a
+              href={`mailto:${profileData.links.email}`}
+              className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 hover:border-sky-400/50 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <Mail className="h-5 w-5 text-amber-300" />
+                <div className="text-sm font-medium text-white">{profileData.links.email}</div>
+              </div>
+              <ExternalLink className="h-4 w-4 text-slate-400" />
+            </a>
+          ) : (
+            <div className="flex items-center gap-3 rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-3 text-xs text-slate-400">
+              <Mail className="h-4 w-4 shrink-0 text-slate-500" />
+              <span>{strings.emailNotConfigured}</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </motion.section>
+  );
+}

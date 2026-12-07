@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App } from '../App';
+import { coursesData } from '../data/courses';
+import { planetsData } from '../data/planets';
+import { projectsData } from '../data/projects';
+import { technologiesData } from '../data/technologies';
+import { timelineData } from '../data/timeline';
+import { computeEllipticalOrbitPosition, generateOrbitPoints } from '../lib/orbitMath';
+
+describe('Portfolio Data Integrity', () => {
+  it('defines the 4 core planets in the solar system', () => {
+    expect(planetsData.map((p) => p.id)).toEqual(['about', 'experience', 'objectives', 'courses']);
+  });
+
+  it('includes all required verified projects with accurate URLs', () => {
+    const strong = projectsData.find((p) => p.id === 'strong-performance');
+    const maralex = projectsData.find((p) => p.id === 'oficina-maralex');
+    const onfly = projectsData.find((p) => p.id === 'onfly-tech-challenge');
+
+    expect(strong?.liveUrl).toBe('https://strongperformance.com.br');
+    expect(strong?.repoUrl).toBe('https://github.com/EdmarAraujoDev/strong-performance-site');
+    expect(maralex?.liveUrl).toBe('https://oficinamaralex.com.br');
+    expect(onfly?.repoUrl).toBe('https://github.com/EdmarAraujoDev/Onfly-Teste-T-cnico');
+  });
+
+  it('classifies courses without inventing certificates or completion dates', () => {
+    expect(coursesData.length).toBeGreaterThanOrEqual(5);
+    for (const course of coursesData) {
+      expect(['completed', 'in_progress', 'planned']).toContain(course.status);
+      expect(course.certificateUrl).toBeUndefined();
+    }
+  });
+
+  it('keeps future timeline milestones distinctly marked as future', () => {
+    const futureIds = ['2027-graduation', '2028-2029-ai', '2030-future'];
+    for (const id of futureIds) {
+      const milestone = timelineData.find((m) => m.id === id);
+      expect(milestone?.status).toBe('future');
+    }
+    const current = timelineData.find((m) => m.id === '2026-present');
+    expect(current?.status).toBe('current');
+  });
+
+  it('classifies technologies across the three realistic familiarity levels', () => {
+    const levels = new Set(technologiesData.map((t) => t.level));
+    expect(levels).toEqual(new Set(['used', 'fundamentals', 'learning']));
+  });
+});
+
+describe('Orbital Math', () => {
+  it('computes elliptical positions and closed orbit point loops', () => {
+    const p0 = computeEllipticalOrbitPosition(10, 0.2, 0, 0.1, 1);
+    expect(p0.x).toBeCloseTo(10, 5);
+    expect(p0.z).toBeCloseTo(0, 5);
+
+    const points = generateOrbitPoints(10, 0.2, 0.1, 64, 1);
+    expect(points).toHaveLength(65);
+    expect(points[0]!.distanceTo(points[64]!)).toBeLessThan(1e-5);
+  });
+});
+
+describe('Digital Universe UI Integration', () => {
+  it('renders identity, 2D fallback when WebGL is unavailable, and opens panels on click', async () => {
+    render(<App />);
+
+    expect(screen.getAllByText(/EDMAR ARAÚJO/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/BUILDING\. LEARNING\. EVOLVING\./i)).toBeInTheDocument();
+
+    // Open Projects panel
+    const projectButtons = screen.getAllByRole('button', { name: /Projetos/i });
+    fireEvent.click(projectButtons[0]!);
+
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { name: 'Strong Performance' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Oficina Maralex' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Desafio Técnico Onfly' })).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+
+    // Switch to Contact panel
+    const contactButtons = screen.getAllByRole('button', { name: /Contato/i });
+    fireEvent.click(contactButtons[0]!);
+
+    await waitFor(
+      () => {
+        expect(screen.getByText('Contagem, Minas Gerais, Brasil')).toBeInTheDocument();
+        expect(screen.getByText('/in/edmarasajunior')).toBeInTheDocument();
+        expect(screen.getByText('@EdmarAraujoDev')).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+  });
+
+  it('toggles language between PT and EN', () => {
+    render(<App />);
+    const toggleBtn = screen.getByRole('button', { name: /Alternar idioma/i });
+    fireEvent.click(toggleBtn);
+    expect(screen.getByText('Projects')).toBeInTheDocument();
+  });
+});

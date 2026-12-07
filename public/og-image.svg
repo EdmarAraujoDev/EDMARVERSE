@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#02040a" />
+  <radialGradient id="nebulaA" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(260 150) rotate(25) scale(460 320)">
+    <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.28" />
+    <stop offset="100%" stop-color="#02040a" stop-opacity="0" />
+  </radialGradient>
+  <radialGradient id="nebulaB" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(960 480) rotate(-15) scale(480 340)">
+    <stop offset="0%" stop-color="#a855f7" stop-opacity="0.25" />
+    <stop offset="100%" stop-color="#02040a" stop-opacity="0" />
+  </radialGradient>
+  <radialGradient id="sunGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(600 315) scale(180)">
+    <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.95" />
+    <stop offset="45%" stop-color="#f97316" stop-opacity="0.7" />
+    <stop offset="100%" stop-color="#f97316" stop-opacity="0" />
+  </radialGradient>
+  <rect width="1200" height="630" fill="url(#nebulaA)" />
+  <rect width="1200" height="630" fill="url(#nebulaB)" />
+  <ellipse cx="600" cy="315" rx="440" ry="150" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="1.5" />
+  <ellipse cx="600" cy="315" rx="310" ry="105" stroke="#a855f7" stroke-opacity="0.25" stroke-width="1.5" />
+  <circle cx="600" cy="315" r="180" fill="url(#sunGlow)" />
+  <circle cx="600" cy="315" r="76" fill="#f97316" />
+  <circle cx="310" cy="245" r="24" fill="#38bdf8" />
+  <circle cx="885" cy="230" r="26" fill="#a855f7" />
+  <circle cx="860" cy="405" r="22" fill="#3b82f6" />
+  <circle cx="340" cy="400" r="20" fill="#fb923c" />
+  <text x="600" y="110" text-anchor="middle" fill="#e2e8f0" font-family="Inter, Arial, sans-serif" font-size="22" letter-spacing="8" font-weight="600">
+    DIGITAL UNIVERSE
+  </text>
+  <text x="600" y="510" text-anchor="middle" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="48" letter-spacing="4" font-weight="700">
+    EDMAR ARAÚJO
+  </text>
+  <text x="600" y="555" text-anchor="middle" fill="#38bdf8" font-family="Inter, Arial, sans-serif" font-size="22" letter-spacing="5" font-weight="500">
+    SOFTWARE ENGINEER · BUILDING. LEARNING. EVOLVING.
+  </text>
+</svg>

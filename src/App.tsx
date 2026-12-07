@@ -1,0 +1,304 @@
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import { Compass, Layers, Sparkles } from 'lucide-react';
+import { TopNavbar } from './components/navigation/TopNavbar';
+import { SolarSystemCanvas } from './components/solar-system/SolarSystemCanvas';
+import { Universe2DFallback } from './components/solar-system/Universe2DFallback';
+import { JourneyTimeline } from './components/timeline/JourneyTimeline';
+import { planetsData } from './data/planets';
+import { profileData } from './data/profile';
+import { uiStrings } from './data/i18n';
+import { useUniversePerformance } from './hooks/useUniversePerformance';
+import type {
+  Locale,
+  NavSection,
+  PlanetId,
+  TechnologyNode,
+  TimelineMilestone,
+} from './types/portfolio';
+
+const PlanetDetailPanel = lazy(() =>
+  import('./components/panels/PlanetDetailPanel').then((m) => ({
+    default: m.PlanetDetailPanel,
+  })),
+);
+const ProjectsPanel = lazy(() =>
+  import('./components/projects/ProjectsPanel').then((m) => ({
+    default: m.ProjectsPanel,
+  })),
+);
+const TechnologiesPanel = lazy(() =>
+  import('./components/panels/TechnologiesPanel').then((m) => ({
+    default: m.TechnologiesPanel,
+  })),
+);
+const JourneyPanel = lazy(() =>
+  import('./components/panels/JourneyPanel').then((m) => ({
+    default: m.JourneyPanel,
+  })),
+);
+const ContactPanel = lazy(() =>
+  import('./components/panels/ContactPanel').then((m) => ({
+    default: m.ContactPanel,
+  })),
+);
+const SunIdentityPanel = lazy(() =>
+  import('./components/panels/SunIdentityPanel').then((m) => ({
+    default: m.SunIdentityPanel,
+  })),
+);
+
+type ActivePanel =
+  | null
+  | { kind: 'sun' }
+  | { kind: 'planet'; planetId: PlanetId }
+  | { kind: 'projects' }
+  | { kind: 'technologies' }
+  | { kind: 'journey' }
+  | { kind: 'contact' };
+
+export function App() {
+  const [locale, setLocale] = useState<Locale>('pt');
+  const [activePanel, setActivePanel] = useState<ActivePanel>(null);
+  const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
+  const [selectedMilestoneId, setSelectedMilestoneId] = useState<string | null>(null);
+  const [isOrbitPaused, setIsOrbitPaused] = useState(false);
+
+  const perf = useUniversePerformance();
+  const strings = uiStrings[locale];
+
+  const selectedPlanet: PlanetId | null =
+    activePanel?.kind === 'planet' ? activePanel.planetId : null;
+
+  const isOverview = activePanel === null && selectedMilestoneId === null;
+
+  const activeNav: NavSection = (() => {
+    if (!activePanel) return 'home';
+    if (activePanel.kind === 'projects') return 'projects';
+    if (activePanel.kind === 'technologies') return 'technologies';
+    if (activePanel.kind === 'journey') return 'journey';
+    if (activePanel.kind === 'contact') return 'contact';
+    if (activePanel.kind === 'planet') {
+      if (activePanel.planetId === 'about') return 'about';
+      if (activePanel.planetId === 'courses') return 'education';
+      return 'about';
+    }
+    return 'home';
+  })();
+
+  const handleResetOverview = useCallback(() => {
+    setActivePanel(null);
+    setSelectedTechId(null);
+    setSelectedMilestoneId(null);
+  }, []);
+
+  const handleSelectNav = useCallback(
+    (section: NavSection) => {
+      setSelectedMilestoneId(null);
+      if (section === 'home') {
+        handleResetOverview();
+        return;
+      }
+      if (section === 'journey') {
+        setActivePanel({ kind: 'journey' });
+        return;
+      }
+      if (section === 'projects') {
+        setActivePanel({ kind: 'projects' });
+        return;
+      }
+      if (section === 'technologies') {
+        setActivePanel({ kind: 'technologies' });
+        return;
+      }
+      if (section === 'education') {
+        setActivePanel({ kind: 'planet', planetId: 'courses' });
+        return;
+      }
+      if (section === 'about') {
+        setActivePanel({ kind: 'planet', planetId: 'about' });
+        return;
+      }
+      if (section === 'contact') {
+        setActivePanel({ kind: 'contact' });
+      }
+    },
+    [handleResetOverview],
+  );
+
+  const handleSelectPlanet = useCallback((planetId: PlanetId) => {
+    setSelectedMilestoneId(null);
+    setSelectedTechId(null);
+    setActivePanel({ kind: 'planet', planetId });
+  }, []);
+
+  const handleSelectTech = useCallback((tech: TechnologyNode) => {
+    setSelectedMilestoneId(null);
+    setSelectedTechId(tech.id);
+    setActivePanel({ kind: 'technologies' });
+  }, []);
+
+  const handleSelectMilestone = useCallback((milestone: TimelineMilestone | null) => {
+    if (milestone) {
+      setActivePanel(null);
+      setSelectedMilestoneId(milestone.id);
+    } else {
+      setSelectedMilestoneId(null);
+    }
+  }, []);
+
+  // Keyboard Escape returns to universe overview
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        handleResetOverview();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleResetOverview]);
+
+  return (
+    <div className="relative h-screen w-screen overflow-hidden bg-[#02040a] text-slate-100">
+      {/* Top HUD Navigation */}
+      <TopNavbar
+        locale={locale}
+        activeNav={activeNav}
+        isOverview={isOverview}
+        isOrbitPaused={isOrbitPaused}
+        onSelectNav={handleSelectNav}
+        onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
+        onToggleOrbitPause={() => setIsOrbitPaused((prev) => !prev)}
+        onResetOverview={handleResetOverview}
+      />
+
+      {/* Main 3D Solar System & Constellations Stage */}
+      <main className="relative h-full w-full">
+        <SolarSystemCanvas
+          locale={locale}
+          perf={perf}
+          selectedPlanet={selectedPlanet}
+          selectedTechId={selectedTechId}
+          isOverview={isOverview}
+          isOrbitPaused={isOrbitPaused}
+          onSelectSun={() => {
+            setSelectedMilestoneId(null);
+            setActivePanel({ kind: 'sun' });
+          }}
+          onSelectPlanet={handleSelectPlanet}
+          onSelectTech={handleSelectTech}
+          onClearSelection={handleResetOverview}
+          fallback={
+            <Universe2DFallback
+              locale={locale}
+              selectedPlanet={selectedPlanet}
+              onSelectPlanet={handleSelectPlanet}
+              onSelectSun={() => setActivePanel({ kind: 'sun' })}
+            />
+          }
+        />
+
+        {/* Subtle Cosmic Overview Whisper & Quick Access Strip */}
+        {isOverview && (
+          <div className="pointer-events-none fixed inset-x-0 bottom-[70px] md:bottom-[104px] z-20 flex flex-col items-center gap-2 px-4">
+            <p className="hidden sm:block text-center text-xs tracking-wide text-slate-300/85 drop-shadow">
+              “{profileData.subTagline[locale]}”
+            </p>
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5">
+              {perf.isMobile &&
+                planetsData.map((planet) => (
+                  <button
+                    key={planet.id}
+                    type="button"
+                    onClick={() => handleSelectPlanet(planet.id)}
+                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-slate-200 hud-glass-subtle"
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: planet.primaryColor }}
+                    />
+                    <span>{planet.name[locale]}</span>
+                  </button>
+                ))}
+              <button
+                type="button"
+                onClick={() => handleSelectNav('projects')}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium text-sky-200 hud-glass-subtle hover:border-sky-400/50 hover:text-white transition-colors"
+              >
+                <Layers className="h-3 w-3 text-sky-400" />
+                <span>{strings.projectsLabel}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectNav('technologies')}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium text-purple-200 hud-glass-subtle hover:border-purple-400/50 hover:text-white transition-colors"
+              >
+                <Sparkles className="h-3 w-3 text-purple-400" />
+                <span>{strings.constellationsLabel}</span>
+              </button>
+              {!perf.isMobile && (
+                <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] text-slate-300/80 hud-glass-subtle">
+                  <Compass className="h-3 w-3 text-amber-300" />
+                  <span>{strings.exploreHint}</span>
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Contextual Holographic Panels */}
+        <Suspense fallback={null}>
+          <AnimatePresence>
+            {activePanel?.kind === 'planet' && (
+              <PlanetDetailPanel
+                key={`planet-${activePanel.planetId}`}
+                planetId={activePanel.planetId}
+                locale={locale}
+                onClose={handleResetOverview}
+                onNavigateSection={handleSelectNav}
+                onSelectPlanet={handleSelectPlanet}
+              />
+            )}
+            {activePanel?.kind === 'projects' && (
+              <ProjectsPanel key="projects" locale={locale} onClose={handleResetOverview} />
+            )}
+            {activePanel?.kind === 'technologies' && (
+              <TechnologiesPanel
+                key="technologies"
+                locale={locale}
+                selectedTechId={selectedTechId}
+                onSelectTechId={setSelectedTechId}
+                onClose={handleResetOverview}
+              />
+            )}
+            {activePanel?.kind === 'journey' && (
+              <JourneyPanel key="journey" locale={locale} onClose={handleResetOverview} />
+            )}
+            {activePanel?.kind === 'contact' && (
+              <ContactPanel key="contact" locale={locale} onClose={handleResetOverview} />
+            )}
+            {activePanel?.kind === 'sun' && (
+              <SunIdentityPanel
+                key="sun"
+                locale={locale}
+                onClose={handleResetOverview}
+                onSelectPlanet={handleSelectPlanet}
+                onNavigateSection={handleSelectNav}
+              />
+            )}
+          </AnimatePresence>
+        </Suspense>
+      </main>
+
+      {/* Bottom Interactive Timeline */}
+      <JourneyTimeline
+        locale={locale}
+        selectedMilestoneId={selectedMilestoneId}
+        onSelectMilestone={handleSelectMilestone}
+        onOpenFullJourney={() => handleSelectNav('journey')}
+      />
+    </div>
+  );
+}
+
+export default App;
