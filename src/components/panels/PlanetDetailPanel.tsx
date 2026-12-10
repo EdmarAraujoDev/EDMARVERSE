@@ -302,8 +302,8 @@ export function PlanetDetailPanel({
               ) : (
                 <div className="text-[11px] text-slate-400 italic">
                   {locale === 'pt'
-                    ? 'Instituição não informada'
-                    : 'Institution not specified'}
+                    ? 'Instituição: campo preparado para edição em src/data/profile.ts'
+                    : 'Institution: field prepared for editing in src/data/profile.ts'}
                 </div>
               )}
               <div className="flex flex-wrap gap-1.5 pt-1">
@@ -356,8 +356,8 @@ export function PlanetDetailPanel({
             {filteredCourses.length === 0 ? (
               <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 text-center text-xs text-slate-400">
                 {locale === 'pt'
-                  ? 'Nenhum curso nesta categoria no momento.'
-                  : 'No courses in this category at the moment.'}
+                  ? 'Nenhum curso classificado nesta categoria no momento. Status editável em src/data/courses.ts.'
+                  : 'No courses currently tagged with this status. Editable in src/data/courses.ts.'}
               </div>
             ) : (
               <div className="space-y-3">
@@ -404,6 +404,12 @@ export function PlanetDetailPanel({
                 })}
               </div>
             )}
+
+            <p className="text-[11px] text-slate-400">
+              {locale === 'pt'
+                ? 'Nota: Status, períodos e links de certificado são editáveis em src/data/courses.ts, preservando apenas informações confirmadas.'
+                : 'Note: Course statuses, dates, and certificate links are editable in src/data/courses.ts without invented completions.'}
+            </p>
           </div>
         )}
       </div>

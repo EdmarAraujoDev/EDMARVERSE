@@ -31,6 +31,7 @@ export const uiStrings = {
     timelineCompleted: 'Etapa concluída',
     timelineCurrent: 'Momento atual',
     timelineFuture: 'Objetivo futuro',
+    editableNotice: 'Campo preparado para edição em src/data',
     webglFallbackTitle: 'Modo Espacial 2D Ativado',
     webglFallbackDesc:
       'Seu navegador ou dispositivo optou pelo modo leve sem WebGL. Toda a navegação, constelações, planetas e linha do tempo continuam 100% interativos.',
@@ -46,7 +47,7 @@ export const uiStrings = {
     techStackLabel: 'Tecnologias',
     locationLabel: 'Localização',
     openToWork: 'Aberto a oportunidades em Engenharia de Software e Desenvolvimento',
-    emailNotConfigured: 'E-mail profissional não publicado',
+    emailNotConfigured: 'E-mail profissional não publicado (campo editável em src/data/profile.ts)',
     sendMessageLinkedIn: 'Conectar via LinkedIn',
     viewGithubProfile: 'Explorar GitHub',
     keyboardHint: 'ESC para voltar à visão geral',
@@ -71,6 +72,7 @@ export const uiStrings = {
     timelineCompleted: 'Completed milestone',
     timelineCurrent: 'Current stage',
     timelineFuture: 'Future goal',
+    editableNotice: 'Field prepared for editing in src/data',
     webglFallbackTitle: '2D Space Mode Enabled',
     webglFallbackDesc:
       'Your browser or device is using the lightweight non-WebGL mode. All navigation, constellations, planets, and the timeline remain fully interactive.',
@@ -86,7 +88,7 @@ export const uiStrings = {
     techStackLabel: 'Technologies',
     locationLabel: 'Location',
     openToWork: 'Open to opportunities in Software Engineering and Development',
-    emailNotConfigured: 'Professional email not published',
+    emailNotConfigured: 'Professional email not published (editable in src/data/profile.ts)',
     sendMessageLinkedIn: 'Connect on LinkedIn',
     viewGithubProfile: 'Explore GitHub',
     keyboardHint: 'ESC to return to overview',

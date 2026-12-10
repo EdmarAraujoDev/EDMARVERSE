@@ -77,8 +77,8 @@ export const planetsData: PlanetConfig[] = [
       en: 'Degree & continuous training',
     },
     description: {
-      pt: 'Graduação em Engenharia de Software e trilhas de capacitação técnica, organizadas por conclusão, andamento e planejamento.',
-      en: 'Software Engineering degree and technical training tracks organized by completed, in progress, and planned status.',
+      pt: 'Graduação em Engenharia de Software e trilhas de capacitação técnica, organizadas por status editável de conclusão, andamento e planejamento.',
+      en: 'Software Engineering degree and technical training tracks organized by editable status: completed, in progress, and planned.',
     },
     orbitRadius: 12.8,
     eccentricity: 0.15,
