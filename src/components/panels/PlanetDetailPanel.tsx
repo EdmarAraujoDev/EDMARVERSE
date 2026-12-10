@@ -404,12 +404,6 @@ export function PlanetDetailPanel({
                 })}
               </div>
             )}
-
-            <p className="text-[11px] text-slate-400">
-              {locale === 'pt'
-                ? 'Nota: Status, períodos e links de certificado são editáveis em src/data/courses.ts, preservando apenas informações confirmadas.'
-                : 'Note: Course statuses, dates, and certificate links are editable in src/data/courses.ts without invented completions.'}
-            </p>
           </div>
         )}
       </div>
