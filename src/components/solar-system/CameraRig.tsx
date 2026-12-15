@@ -11,6 +11,8 @@ interface CameraRigProps {
   planetPositionsRef: React.MutableRefObject<Record<PlanetId, THREE.Vector3>>;
   isMobile: boolean;
   prefersReducedMotion: boolean;
+  resetTrigger: number;
+  onCameraMovedChange?: (moved: boolean) => void;
 }
 
 export function CameraRig({
@@ -19,6 +21,8 @@ export function CameraRig({
   planetPositionsRef,
   isMobile,
   prefersReducedMotion,
+  resetTrigger,
+  onCameraMovedChange,
 }: CameraRigProps) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera } = useThree();
@@ -43,11 +47,12 @@ export function CameraRig({
     [],
   );
 
-  // Reset user drag & settled flags only when intentional selection changes
+  // Reset user drag & settled flags when intentional selection or recenter trigger changes
   useEffect(() => {
     isUserDragging.current = false;
     overviewSettled.current = false;
-  }, [selectedPlanet, focusedTechAnchor, isMobile]);
+    onCameraMovedChange?.(false);
+  }, [selectedPlanet, focusedTechAnchor, isMobile, resetTrigger, onCameraMovedChange]);
 
   useFrame((_, delta) => {
     const damp = prefersReducedMotion ? 1 : 1 - Math.exp(-4.8 * delta);
@@ -146,6 +151,7 @@ export function CameraRig({
         if (!selectedPlanet && !focusedTechAnchor) {
           isUserDragging.current = true;
           overviewSettled.current = true;
+          onCameraMovedChange?.(true);
         }
       }}
     />

@@ -51,6 +51,10 @@ export const uiStrings = {
     sendMessageLinkedIn: 'Conectar via LinkedIn',
     viewGithubProfile: 'Explorar GitHub',
     keyboardHint: 'ESC para voltar à visão geral',
+    recenterCamera: 'Recentralizar',
+    nextPlanet: 'Próximo planeta',
+    exploreProjectsCta: 'Explorar Projetos',
+    downloadResume: 'Baixar Currículo (PDF)',
   },
   en: {
     subtitleRole: 'SOFTWARE ENGINEER',
@@ -92,5 +96,9 @@ export const uiStrings = {
     sendMessageLinkedIn: 'Connect on LinkedIn',
     viewGithubProfile: 'Explore GitHub',
     keyboardHint: 'ESC to return to overview',
+    recenterCamera: 'Recenter',
+    nextPlanet: 'Next planet',
+    exploreProjectsCta: 'Explore Projects',
+    downloadResume: 'Download Resume (PDF)',
   },
 } as const;

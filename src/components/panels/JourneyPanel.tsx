@@ -38,7 +38,7 @@ export function JourneyPanel({ locale, onClose }: JourneyPanelProps) {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-3 top-20 bottom-24 md:inset-x-6 md:bottom-[146px] z-30 flex items-center justify-center">
+    <div className="pointer-events-none fixed inset-x-3 top-20 bottom-24 md:inset-x-6 md:bottom-[120px] z-30 flex items-center justify-center">
       <motion.section
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}

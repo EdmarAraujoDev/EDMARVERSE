@@ -76,6 +76,12 @@ export function PlanetDetailPanel({
       ? coursesData
       : coursesData.filter((course) => course.status === courseFilter);
 
+  const currentIndex = planetsData.findIndex((p) => p.id === planetId);
+  const nextPlanet =
+    currentIndex >= 0 && currentIndex < planetsData.length - 1
+      ? planetsData[currentIndex + 1]
+      : null;
+
   return (
     <motion.aside
       initial={{ opacity: 0, x: 42 }}
@@ -83,7 +89,7 @@ export function PlanetDetailPanel({
       exit={{ opacity: 0, x: 42 }}
       transition={{ duration: 0.28, ease: 'easeOut' }}
       aria-label={planet.name[locale]}
-      className="fixed right-3 top-20 bottom-24 md:bottom-[146px] z-30 w-[calc(100vw-1.5rem)] sm:w-[460px] lg:w-[520px] flex flex-col rounded-3xl hud-glass overflow-hidden"
+      className="fixed right-3 top-20 bottom-24 md:bottom-[120px] z-30 w-[calc(100vw-1.5rem)] sm:w-[460px] lg:w-[520px] flex flex-col rounded-3xl hud-glass overflow-hidden"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
@@ -129,7 +135,7 @@ export function PlanetDetailPanel({
                   : 'text-slate-300 hover:bg-white/5 hover:text-white border border-transparent'
               }`}
             >
-              {item.name[locale]}
+              {item.shortName[locale]}
             </button>
           );
         })}
@@ -297,14 +303,8 @@ export function PlanetDetailPanel({
               <h3 className="font-display text-base font-bold text-white">
                 {profileData.education.degree[locale]}
               </h3>
-              {profileData.education.institution ? (
+              {profileData.education.institution && (
                 <div className="text-xs text-slate-300">{profileData.education.institution}</div>
-              ) : (
-                <div className="text-[11px] text-slate-400 italic">
-                  {locale === 'pt'
-                    ? 'Instituição: campo preparado para edição em src/data/profile.ts'
-                    : 'Institution: field prepared for editing in src/data/profile.ts'}
-                </div>
               )}
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {profileData.education.focusAreas.map((area, idx) => (
@@ -354,10 +354,10 @@ export function PlanetDetailPanel({
 
             {/* Course List */}
             {filteredCourses.length === 0 ? (
-              <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 text-center text-xs text-slate-400">
+              <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 text-center text-xs text-slate-300">
                 {locale === 'pt'
-                  ? 'Nenhum curso classificado nesta categoria no momento. Status editável em src/data/courses.ts.'
-                  : 'No courses currently tagged with this status. Editable in src/data/courses.ts.'}
+                  ? 'Nenhum item classificado nesta categoria no momento.'
+                  : 'No items currently listed under this status.'}
               </div>
             ) : (
               <div className="space-y-3">
@@ -385,7 +385,7 @@ export function PlanetDetailPanel({
                         </span>
                       </div>
                       {course.notes && (
-                        <p className="text-xs leading-relaxed text-slate-300">
+                        <p className="text-xs leading-relaxed text-slate-200">
                           {course.notes[locale]}
                         </p>
                       )}
@@ -404,13 +404,39 @@ export function PlanetDetailPanel({
                 })}
               </div>
             )}
-
-            <p className="text-[11px] text-slate-400">
-              {locale === 'pt'
-                ? 'Nota: Status, períodos e links de certificado são editáveis em src/data/courses.ts, preservando apenas informações confirmadas.'
-                : 'Note: Course statuses, dates, and certificate links are editable in src/data/courses.ts without invented completions.'}
-            </p>
           </div>
+        )}
+      </div>
+
+      {/* Guided Sequential Tour Footer */}
+      <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-slate-950/60 px-5 py-3">
+        <button
+          type="button"
+          onClick={() => onNavigateSection('projects')}
+          className="text-xs font-medium text-sky-300 hover:text-white transition-colors"
+        >
+          {strings.exploreProjectsCta}
+        </button>
+        {nextPlanet ? (
+          <button
+            type="button"
+            onClick={() => onSelectPlanet(nextPlanet.id)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3.5 py-1.5 text-xs font-semibold text-sky-100 hover:bg-sky-500/25 transition-colors"
+          >
+            <span>
+              {strings.nextPlanet}: {nextPlanet.shortName[locale]}
+            </span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onNavigateSection('projects')}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-400/40 bg-purple-500/20 px-3.5 py-1.5 text-xs font-semibold text-purple-100 hover:bg-purple-500/30 transition-colors"
+          >
+            <span>{strings.projectsLabel}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
         )}
       </div>
     </motion.aside>

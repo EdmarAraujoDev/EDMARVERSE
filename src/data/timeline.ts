@@ -27,6 +27,11 @@ export const timelineData: TimelineMilestone[] = [
       },
     ],
     status: 'completed',
+    targetLink: {
+      kind: 'planet',
+      planetId: 'experience',
+      label: { pt: 'Ver em Experiência', en: 'View in Experience' },
+    },
   },
   {
     id: '2022-swe',
@@ -54,6 +59,11 @@ export const timelineData: TimelineMilestone[] = [
       },
     ],
     status: 'completed',
+    targetLink: {
+      kind: 'planet',
+      planetId: 'courses',
+      label: { pt: 'Ver Formação', en: 'View Education' },
+    },
   },
   {
     id: '2024-2026-practice',
@@ -81,6 +91,10 @@ export const timelineData: TimelineMilestone[] = [
       },
     ],
     status: 'completed',
+    targetLink: {
+      kind: 'projects',
+      label: { pt: 'Explorar Projetos', en: 'Explore Projects' },
+    },
   },
   {
     id: '2026-present',
@@ -108,6 +122,11 @@ export const timelineData: TimelineMilestone[] = [
       },
     ],
     status: 'current',
+    targetLink: {
+      kind: 'planet',
+      planetId: 'about',
+      label: { pt: 'Ver Sobre Mim', en: 'View About Me' },
+    },
   },
   {
     id: '2027-graduation',
@@ -131,6 +150,11 @@ export const timelineData: TimelineMilestone[] = [
       },
     ],
     status: 'future',
+    targetLink: {
+      kind: 'planet',
+      planetId: 'objectives',
+      label: { pt: 'Ver Objetivos', en: 'View Objectives' },
+    },
   },
   {
     id: '2028-2029-ai',
@@ -158,6 +182,11 @@ export const timelineData: TimelineMilestone[] = [
       },
     ],
     status: 'future',
+    targetLink: {
+      kind: 'planet',
+      planetId: 'objectives',
+      label: { pt: 'Ver Objetivos', en: 'View Objectives' },
+    },
   },
   {
     id: '2030-future',
@@ -181,5 +210,10 @@ export const timelineData: TimelineMilestone[] = [
       },
     ],
     status: 'future',
+    targetLink: {
+      kind: 'planet',
+      planetId: 'objectives',
+      label: { pt: 'Ver Objetivos', en: 'View Objectives' },
+    },
   },
 ];

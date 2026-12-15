@@ -21,7 +21,7 @@ export function SunIdentityPanel({
   const strings = uiStrings[locale];
 
   return (
-    <div className="pointer-events-none fixed inset-x-3 top-20 bottom-24 md:inset-x-6 md:bottom-[146px] z-30 flex items-center justify-center">
+    <div className="pointer-events-none fixed inset-x-3 top-20 bottom-24 md:inset-x-6 md:bottom-[120px] z-30 flex items-center justify-center">
       <motion.section
         initial={{ opacity: 0, scale: 0.96, y: 14 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, Pause, Play, RotateCcw, X } from 'lucide-react';
+import { Compass, Menu, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { navLabels, uiStrings } from '../../data/i18n';
 import type { Locale, NavSection } from '../../types/portfolio';
 
@@ -7,11 +7,13 @@ interface TopNavbarProps {
   locale: Locale;
   activeNav: NavSection;
   isOverview: boolean;
+  isCameraMoved: boolean;
   isOrbitPaused: boolean;
   onSelectNav: (section: NavSection) => void;
   onToggleLocale: () => void;
   onToggleOrbitPause: () => void;
   onResetOverview: () => void;
+  onRecenterCamera: () => void;
 }
 
 const NAV_ITEMS: NavSection[] = [
@@ -28,11 +30,13 @@ export function TopNavbar({
   locale,
   activeNav,
   isOverview,
+  isCameraMoved,
   isOrbitPaused,
   onSelectNav,
   onToggleLocale,
   onToggleOrbitPause,
   onResetOverview,
+  onRecenterCamera,
 }: TopNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const strings = uiStrings[locale];
@@ -112,6 +116,16 @@ export function TopNavbar({
 
         {/* Right Utility Controls */}
         <div className="pointer-events-auto flex items-center gap-2">
+          {isOverview && isCameraMoved && (
+            <button
+              type="button"
+              onClick={onRecenterCamera}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-sky-200 hud-glass-subtle hover:border-sky-400/50 hover:text-white transition-colors"
+            >
+              <Compass className="h-3.5 w-3.5 text-sky-400" />
+              <span>{strings.recenterCamera}</span>
+            </button>
+          )}
           {!isOverview && (
             <button
               type="button"

@@ -15,9 +15,10 @@ export const profileData: ProfileData = {
   links: {
     github: 'https://github.com/EdmarAraujoDev',
     linkedin: 'https://linkedin.com/in/edmarasajunior',
-    // Campo preparado para edição futura pelo titular
+    // Campos preparados para edição futura pelo titular
     email: undefined,
     website: undefined,
+    resumeUrl: undefined,
   },
   about: {
     headline: {

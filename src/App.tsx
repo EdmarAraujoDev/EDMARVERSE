@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Compass, Layers, Sparkles } from 'lucide-react';
+import { Layers, Sparkles } from 'lucide-react';
 import { TopNavbar } from './components/navigation/TopNavbar';
 import { Universe2DFallback } from './components/solar-system/Universe2DFallback';
 import { JourneyTimeline } from './components/timeline/JourneyTimeline';
@@ -67,6 +67,8 @@ export function App() {
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [selectedMilestoneId, setSelectedMilestoneId] = useState<string | null>(null);
   const [isOrbitPaused, setIsOrbitPaused] = useState(false);
+  const [isCameraMoved, setIsCameraMoved] = useState(false);
+  const [resetTrigger, setResetTrigger] = useState(0);
 
   const perf = useUniversePerformance();
   const strings = uiStrings[locale];
@@ -94,7 +96,24 @@ export function App() {
     setActivePanel(null);
     setSelectedTechId(null);
     setSelectedMilestoneId(null);
+    setResetTrigger((prev) => prev + 1);
   }, []);
+
+  const handleRecenterCamera = useCallback(() => {
+    setResetTrigger((prev) => prev + 1);
+  }, []);
+
+  const handleNavigateTimelineTarget = useCallback(
+    (target: NonNullable<TimelineMilestone['targetLink']>) => {
+      setSelectedMilestoneId(null);
+      if (target.kind === 'projects') {
+        setActivePanel({ kind: 'projects' });
+      } else {
+        setActivePanel({ kind: 'planet', planetId: target.planetId });
+      }
+    },
+    [],
+  );
 
   const handleSelectNav = useCallback(
     (section: NavSection) => {
@@ -169,11 +188,13 @@ export function App() {
         locale={locale}
         activeNav={activeNav}
         isOverview={isOverview}
+        isCameraMoved={isCameraMoved}
         isOrbitPaused={isOrbitPaused}
         onSelectNav={handleSelectNav}
         onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
         onToggleOrbitPause={() => setIsOrbitPaused((prev) => !prev)}
         onResetOverview={handleResetOverview}
+        onRecenterCamera={handleRecenterCamera}
       />
 
       {/* Main 3D Solar System & Constellations Stage */}
@@ -195,6 +216,8 @@ export function App() {
             selectedTechId={selectedTechId}
             isOverview={isOverview}
             isOrbitPaused={isOrbitPaused}
+            resetTrigger={resetTrigger}
+            onCameraMovedChange={setIsCameraMoved}
             onSelectSun={() => {
               setSelectedMilestoneId(null);
               setActivePanel({ kind: 'sun' });
@@ -213,12 +236,24 @@ export function App() {
           />
         </Suspense>
 
-        {/* Subtle Cosmic Overview Whisper & Quick Access Strip */}
+        {/* Clean Centered Hero Identity (below navbar, clear of Sun & orbits) */}
         {isOverview && (
-          <div className="pointer-events-none fixed inset-x-0 bottom-[78px] md:bottom-[146px] z-20 flex flex-col items-center gap-2 px-4">
-            <p className="hidden sm:block text-center text-xs tracking-wide text-slate-300/85 drop-shadow">
+          <div className="pointer-events-none fixed inset-x-0 top-[70px] sm:top-[76px] z-20 flex flex-col items-center px-4 text-center">
+            <div className="font-display text-lg sm:text-2xl font-bold tracking-[0.24em] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+              EDMAR ARAÚJO
+            </div>
+            <div className="mt-0.5 text-[10px] sm:text-xs font-semibold tracking-[0.22em] text-amber-200/95 uppercase drop-shadow">
+              {profileData.tagline}
+            </div>
+            <p className="mt-1 hidden sm:block text-xs tracking-wide text-slate-200/85 drop-shadow">
               “{profileData.subTagline[locale]}”
             </p>
+          </div>
+        )}
+
+        {/* Clean Quick Access Strip */}
+        {isOverview && (
+          <div className="pointer-events-none fixed inset-x-0 bottom-[74px] md:bottom-[118px] z-20 flex flex-col items-center px-4">
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5">
               {perf.isMobile &&
                 planetsData.map((planet) => (
@@ -226,37 +261,31 @@ export function App() {
                     key={planet.id}
                     type="button"
                     onClick={() => handleSelectPlanet(planet.id)}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-slate-200 hud-glass-subtle"
+                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-slate-100 hud-glass-subtle"
                   >
                     <span
                       className="h-2 w-2 rounded-full"
                       style={{ backgroundColor: planet.primaryColor }}
                     />
-                    <span>{planet.name[locale]}</span>
+                    <span>{planet.shortName[locale]}</span>
                   </button>
                 ))}
               <button
                 type="button"
                 onClick={() => handleSelectNav('projects')}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium text-sky-200 hud-glass-subtle hover:border-sky-400/50 hover:text-white transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-medium text-sky-100 hud-glass-subtle hover:border-sky-400/50 hover:text-white transition-colors"
               >
-                <Layers className="h-3 w-3 text-sky-400" />
+                <Layers className="h-3.5 w-3.5 text-sky-400" />
                 <span>{strings.projectsLabel}</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleSelectNav('technologies')}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium text-purple-200 hud-glass-subtle hover:border-purple-400/50 hover:text-white transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-medium text-purple-100 hud-glass-subtle hover:border-purple-400/50 hover:text-white transition-colors"
               >
-                <Sparkles className="h-3 w-3 text-purple-400" />
+                <Sparkles className="h-3.5 w-3.5 text-purple-400" />
                 <span>{strings.constellationsLabel}</span>
               </button>
-              {!perf.isMobile && (
-                <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] text-slate-300/80 hud-glass-subtle">
-                  <Compass className="h-3 w-3 text-amber-300" />
-                  <span>{strings.exploreHint}</span>
-                </span>
-              )}
             </div>
           </div>
         )}
@@ -309,6 +338,7 @@ export function App() {
         selectedMilestoneId={selectedMilestoneId}
         onSelectMilestone={handleSelectMilestone}
         onOpenFullJourney={() => handleSelectNav('journey')}
+        onNavigateTarget={handleNavigateTimelineTarget}
       />
     </div>
   );

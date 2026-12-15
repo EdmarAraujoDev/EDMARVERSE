@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronUp, Compass, Rocket, Star, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronUp, Compass, Rocket, Star, X } from 'lucide-react';
 import { timelineData } from '../../data/timeline';
 import { uiStrings } from '../../data/i18n';
 import type { Locale, TimelineMilestone, TimelineStatus } from '../../types/portfolio';
@@ -10,6 +10,7 @@ interface JourneyTimelineProps {
   selectedMilestoneId: string | null;
   onSelectMilestone: (milestone: TimelineMilestone | null) => void;
   onOpenFullJourney: () => void;
+  onNavigateTarget?: (target: NonNullable<TimelineMilestone['targetLink']>) => void;
 }
 
 const STATUS_STYLES: Record<
@@ -52,6 +53,7 @@ export function JourneyTimeline({
   selectedMilestoneId,
   onSelectMilestone,
   onOpenFullJourney,
+  onNavigateTarget,
 }: JourneyTimelineProps) {
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const strings = uiStrings[locale];
@@ -112,18 +114,30 @@ export function JourneyTimeline({
               </p>
               <ul className="mt-2.5 space-y-1">
                 {activeMilestone.details.map((detail, idx) => (
-                  <li key={idx} className="flex items-start gap-2 text-xs text-slate-300">
+                  <li key={idx} className="flex items-start gap-2 text-xs text-slate-200">
                     <Star className="mt-0.5 h-3 w-3 shrink-0 text-sky-400" />
                     <span>{detail[locale]}</span>
                   </li>
                 ))}
               </ul>
+              {activeMilestone.targetLink && onNavigateTarget && (
+                <div className="mt-3 pt-2.5 border-t border-white/10 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTarget(activeMilestone.targetLink!)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-100 hover:bg-sky-500/25 transition-colors"
+                  >
+                    <span>{activeMilestone.targetLink.label[locale]}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* Desktop / Tablet Straight Horizontal Timeline */}
-        <div className="pointer-events-auto hidden md:block rounded-2xl px-5 py-3.5 hud-glass-subtle">
+        <div className="pointer-events-auto hidden md:block rounded-2xl px-5 py-3 hud-glass-subtle">
           <div className="relative">
             {/* Base Track Line */}
             <div
@@ -151,6 +165,7 @@ export function JourneyTimeline({
                     type="button"
                     onClick={() => onSelectMilestone(isSelected ? null : milestone)}
                     className="group flex flex-col items-center text-center focus:outline-none"
+                    title={milestone.shortLabel[locale]}
                   >
                     <span
                       className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 transition-transform duration-200 group-hover:scale-110 ${
@@ -164,11 +179,8 @@ export function JourneyTimeline({
                     <span className="mt-1.5 font-mono text-[11px] font-bold tracking-wide text-white group-hover:text-sky-300 transition-colors">
                       {milestone.year}
                     </span>
-                    <span className="mt-0.5 line-clamp-1 text-[11px] font-medium text-slate-200">
+                    <span className="mt-0.5 line-clamp-1 text-[11px] font-medium text-slate-200 group-hover:text-white">
                       {milestone.title[locale]}
-                    </span>
-                    <span className="line-clamp-1 text-[10px] text-slate-400">
-                      {milestone.shortLabel[locale]}
                     </span>
                   </button>
                 );

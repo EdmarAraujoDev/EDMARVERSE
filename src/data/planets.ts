@@ -4,6 +4,7 @@ export const planetsData: PlanetConfig[] = [
   {
     id: 'about',
     name: { pt: 'Sobre Mim', en: 'About Me' },
+    shortName: { pt: 'Sobre Mim', en: 'About Me' },
     subtitle: { pt: 'Minha trajetória e perfil', en: 'My journey and profile' },
     description: {
       pt: 'Identidade profissional, transição para a tecnologia, visão de Engenharia de Software e busca por evolução contínua.',
@@ -25,6 +26,7 @@ export const planetsData: PlanetConfig[] = [
   {
     id: 'experience',
     name: { pt: 'Experiência', en: 'Experience' },
+    shortName: { pt: 'Experiência', en: 'Experience' },
     subtitle: { pt: 'Trajetória e atuação prática', en: 'Career & practical background' },
     description: {
       pt: 'Vivência multidisciplinar unindo mercado imobiliário, construção civil e desenvolvimento de soluções digitais.',
@@ -46,6 +48,7 @@ export const planetsData: PlanetConfig[] = [
   {
     id: 'objectives',
     name: { pt: 'Objetivos', en: 'Objectives' },
+    shortName: { pt: 'Objetivos', en: 'Objectives' },
     subtitle: { pt: 'Metas e próximos passos', en: 'Goals and next steps' },
     description: {
       pt: 'Plano de evolução técnica em Engenharia de Software, Inteligência Artificial, Machine Learning, LLMs, RAG e inglês avançado.',
@@ -71,6 +74,10 @@ export const planetsData: PlanetConfig[] = [
     name: {
       pt: 'Formação Acadêmica e Profissional',
       en: 'Academic & Professional Education',
+    },
+    shortName: {
+      pt: 'Formação',
+      en: 'Education',
     },
     subtitle: {
       pt: 'Graduação e capacitação contínua',

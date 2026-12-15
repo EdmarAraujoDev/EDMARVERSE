@@ -207,7 +207,7 @@ export const TechConstellations = memo(function TechConstellations({
                   e.stopPropagation();
                   if (cat.firstTech) onSelectTech(cat.firstTech);
                 }}
-                className="select-none whitespace-nowrap rounded-full border px-2.5 py-0.5 font-display text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.18em] bg-slate-950/75 backdrop-blur-sm transition-transform hover:scale-105"
+                className="select-none whitespace-nowrap rounded-full border px-3 py-1 font-display text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] bg-slate-950/90 backdrop-blur-md transition-transform hover:scale-105"
                 style={{
                   borderColor: `${cat.color}66`,
                   color: cat.color,
@@ -333,17 +333,17 @@ export const TechConstellations = memo(function TechConstellations({
             {/* Hover Tooltip: Star Brightness Boost + Detailed Technology Card */}
             {isHovered && !isSelected && (
               <Html position={[0, 0.55, 0]} center zIndexRange={[12, 0]}>
-                <div className="w-56 rounded-xl p-3 hud-glass text-left pointer-events-none">
+                <div className="w-56 rounded-xl p-3 bg-slate-950/95 backdrop-blur-md border border-sky-400/35 shadow-2xl text-left pointer-events-none">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-sm font-semibold text-white">
                       {tech.name}
                     </span>
                     <TechStarLogo tech={tech} size="md" />
                   </div>
-                  <div className="mt-1 text-[10px] font-medium uppercase tracking-wider text-sky-300">
+                  <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-sky-300">
                     {getLevelLabel(tech.level)}
                   </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-200">
                     {tech.description[locale]}
                   </p>
                 </div>

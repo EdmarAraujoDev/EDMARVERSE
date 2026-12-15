@@ -1,15 +1,10 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
-import { Html } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getSoftGlowTexture } from '../../lib/textures';
-import { uiStrings } from '../../data/i18n';
-import type { Locale } from '../../types/portfolio';
 
 interface SunProps {
-  locale: Locale;
   isAnimating: boolean;
-  isOverview: boolean;
   isMobile: boolean;
   onSelectSun: () => void;
 }
@@ -127,13 +122,7 @@ const godRaysFragmentShader = `
   }
 `;
 
-export const Sun = memo(function Sun({
-  locale,
-  isAnimating,
-  isOverview,
-  isMobile,
-  onSelectSun,
-}: SunProps) {
+export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: SunProps) {
   const coreRef = useRef<THREE.Mesh>(null);
   const flaresGroupRef = useRef<THREE.Group>(null);
   const raysPlaneRef = useRef<THREE.Mesh>(null);
@@ -307,29 +296,6 @@ export const Sun = memo(function Sun({
           blending={THREE.AdditiveBlending}
         />
       </points>
-
-      {/* Central Sun Identity Badge */}
-      {isOverview && (
-        <Html
-          center
-          position={[0, 0, 0]}
-          distanceFactor={isMobile ? 22 : 19}
-          zIndexRange={[5, 0]}
-          style={{ pointerEvents: 'none' }}
-        >
-          <div className="select-none text-center whitespace-nowrap px-4 py-2 rounded-2xl bg-slate-950/60 backdrop-blur-sm border border-amber-300/35 shadow-[0_0_34px_rgba(249,115,22,0.45)]">
-            <div className="font-display text-xl sm:text-2xl font-bold tracking-[0.22em] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
-              EDMAR ARAÚJO
-            </div>
-            <div className="mt-0.5 text-[10px] sm:text-[11px] font-medium tracking-[0.2em] text-amber-200 uppercase drop-shadow">
-              BUILDING. LEARNING. EVOLVING.
-            </div>
-            <div className="mt-0.5 text-[9px] tracking-[0.12em] text-sky-200/90 hidden sm:block">
-              {uiStrings[locale].sunRole}
-            </div>
-          </div>
-        </Html>
-      )}
     </group>
   );
 });

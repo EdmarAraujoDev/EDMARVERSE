@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { ExternalLink, Github, Linkedin, Mail, MapPin, Radio, X } from 'lucide-react';
+import { ExternalLink, FileText, Github, Linkedin, Mail, MapPin, Radio, X } from 'lucide-react';
 import { profileData } from '../../data/profile';
 import { uiStrings } from '../../data/i18n';
 import type { Locale } from '../../types/portfolio';
@@ -52,7 +52,7 @@ export function ContactPanel({ locale, onClose }: ContactPanelProps) {
             <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
               <MapPin className="h-4 w-4 text-sky-400 shrink-0" />
               <div>
-                <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                <div className="text-[10px] uppercase tracking-wider text-slate-300">
                   {strings.locationLabel}
                 </div>
                 <div className="text-sm font-medium text-white">{profileData.location}</div>
@@ -91,7 +91,7 @@ export function ContactPanel({ locale, onClose }: ContactPanelProps) {
               <ExternalLink className="h-4 w-4 text-slate-400" />
             </a>
 
-            {profileData.links.email ? (
+            {profileData.links.email && (
               <a
                 href={`mailto:${profileData.links.email}`}
                 className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 hover:border-sky-400/50 transition-colors"
@@ -100,13 +100,23 @@ export function ContactPanel({ locale, onClose }: ContactPanelProps) {
                   <Mail className="h-5 w-5 text-amber-300" />
                   <div className="text-sm font-medium text-white">{profileData.links.email}</div>
                 </div>
-                <ExternalLink className="h-4 w-4 text-slate-400" />
+                <ExternalLink className="h-4 w-4 text-slate-300" />
               </a>
-            ) : (
-              <div className="flex items-center gap-3 rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-3 text-xs text-slate-400">
-                <Mail className="h-4 w-4 shrink-0 text-slate-500" />
-                <span>{strings.emailNotConfigured}</span>
-              </div>
+            )}
+
+            {profileData.links.resumeUrl && (
+              <a
+                href={profileData.links.resumeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between rounded-xl border border-sky-400/35 bg-sky-500/15 px-4 py-3 hover:bg-sky-500/25 transition-colors"
+              >
+                <div className="flex items-center gap-3">
+                  <FileText className="h-5 w-5 text-sky-300" />
+                  <div className="text-sm font-semibold text-white">{strings.downloadResume}</div>
+                </div>
+                <ExternalLink className="h-4 w-4 text-sky-200" />
+              </a>
             )}
           </div>
         </div>

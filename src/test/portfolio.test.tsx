@@ -79,7 +79,7 @@ describe('Digital Universe UI Integration', () => {
     render(<App />);
 
     expect(screen.getAllByText(/EDMAR ARAÚJO/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/BUILDING\. LEARNING\. EVOLVING\./i)).toBeInTheDocument();
+    expect(screen.getAllByText(/BUILDING\. LEARNING\. EVOLVING\./i).length).toBeGreaterThan(0);
 
     // Open Projects panel
     const projectButtons = screen.getAllByRole('button', { name: /Projetos/i });

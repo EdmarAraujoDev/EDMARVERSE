@@ -437,11 +437,12 @@ export const PlanetMesh = memo(function PlanetMesh({
           ))}
         </group>
 
-        {/* Holographic Planet Callout Label (Overview only) */}
+        {/* Clean Concise Planet Label Centered Below Sphere (full name + subtitle on hover) */}
         {isOverview && (
           <Html
-            position={[radius * 1.15, radius * 0.4, 0]}
-            distanceFactor={isMobile ? 20 : 17}
+            center
+            position={[0, -radius * 1.48, 0]}
+            distanceFactor={isMobile ? 20 : 18}
             zIndexRange={[8, 0]}
           >
             <button
@@ -453,29 +454,27 @@ export const PlanetMesh = memo(function PlanetMesh({
               }}
               onMouseEnter={() => setHovered(true)}
               onMouseLeave={() => setHovered(false)}
-              className={`group text-left transition-all duration-300 rounded-xl px-3 py-2 backdrop-blur-md border shadow-lg whitespace-nowrap ${
+              className={`group text-center transition-all duration-200 rounded-full px-3 py-1 backdrop-blur-md border shadow-lg whitespace-nowrap ${
                 hovered
-                  ? 'bg-slate-900/85 border-sky-300/50 shadow-glow'
-                  : 'bg-slate-950/65 border-white/15 hover:border-sky-400/45'
+                  ? 'bg-slate-950/95 border-sky-300/70 shadow-glow scale-105 rounded-xl px-3.5 py-2'
+                  : 'bg-slate-950/88 border-white/20 hover:border-sky-400/50'
               }`}
               aria-label={`${planet.name[locale]} — ${planet.subtitle[locale]}`}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-center gap-1.5">
                 <span
-                  className="h-2.5 w-2.5 rounded-full shrink-0"
+                  className="h-2 w-2 rounded-full shrink-0"
                   style={{
                     backgroundColor: planet.primaryColor,
-                    boxShadow: `0 0 10px ${planet.atmosphereColor}`,
+                    boxShadow: `0 0 8px ${planet.atmosphereColor}`,
                   }}
                 />
                 <span className="font-display text-xs font-semibold text-white tracking-wide">
-                  {planet.name[locale]}
+                  {hovered ? planet.name[locale] : planet.shortName[locale]}
                 </span>
               </div>
-              {!isMobile && (
-                <div className="mt-0.5 pl-4 text-[11px] text-slate-300/85">
-                  {planet.subtitle[locale]}
-                </div>
+              {hovered && !isMobile && (
+                <div className="mt-0.5 text-[11px] text-slate-200">{planet.subtitle[locale]}</div>
               )}
             </button>
           </Html>

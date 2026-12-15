@@ -18,6 +18,8 @@ interface SolarSystemCanvasProps {
   selectedTechId: string | null;
   isOverview: boolean;
   isOrbitPaused: boolean;
+  resetTrigger: number;
+  onCameraMovedChange?: (moved: boolean) => void;
   onSelectSun: () => void;
   onSelectPlanet: (id: PlanetId) => void;
   onSelectTech: (tech: TechnologyNode) => void;
@@ -53,6 +55,8 @@ export function SolarSystemCanvas({
   selectedTechId,
   isOverview,
   isOrbitPaused,
+  resetTrigger,
+  onCameraMovedChange,
   onSelectSun,
   onSelectPlanet,
   onSelectTech,
@@ -131,13 +135,7 @@ export function SolarSystemCanvas({
               prefersReducedMotion={perf.prefersReducedMotion}
             />
 
-            <Sun
-              locale={locale}
-              isAnimating={isAnimating}
-              isOverview={isOverview}
-              isMobile={perf.isMobile}
-              onSelectSun={onSelectSun}
-            />
+            <Sun isAnimating={isAnimating} isMobile={perf.isMobile} onSelectSun={onSelectSun} />
 
             {planetsData.map((planet) => (
               <PlanetMesh
@@ -171,6 +169,8 @@ export function SolarSystemCanvas({
               planetPositionsRef={planetPositionsRef}
               isMobile={perf.isMobile}
               prefersReducedMotion={perf.prefersReducedMotion}
+              resetTrigger={resetTrigger}
+              onCameraMovedChange={onCameraMovedChange}
             />
           </Suspense>
         </Canvas>

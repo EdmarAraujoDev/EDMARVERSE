@@ -31,6 +31,8 @@ export interface ProfileData {
     email?: string;
     /** Campo preparado para edição futura */
     website?: string;
+    /** Caminho opcional para currículo em PDF em public/ */
+    resumeUrl?: string;
   };
   about: {
     headline: LocalizedText;
@@ -56,6 +58,8 @@ export interface ProfileData {
 export interface PlanetConfig {
   id: PlanetId;
   name: LocalizedText;
+  /** Rótulo curto exibido na cena 3D para evitar poluição visual */
+  shortName: LocalizedText;
   subtitle: LocalizedText;
   description: LocalizedText;
   orbitRadius: number;
@@ -149,4 +153,7 @@ export interface TimelineMilestone {
   description: LocalizedText;
   details: LocalizedText[];
   status: TimelineStatus;
+  targetLink?:
+    | { kind: 'planet'; planetId: PlanetId; label: LocalizedText }
+    | { kind: 'projects'; label: LocalizedText };
 }
