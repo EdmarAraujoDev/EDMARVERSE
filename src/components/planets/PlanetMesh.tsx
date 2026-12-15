@@ -70,9 +70,6 @@ export const PlanetMesh = memo(function PlanetMesh({
   const angleRef = useRef<number>(planet.initialAngle);
   const [hovered, setHovered] = useState(false);
 
-  // Scratch Vector3 reused across frames (zero GC allocations)
-  const scratchOrbitPos = useMemo(() => new THREE.Vector3(), []);
-
   const pbr = useMemo(
     () =>
       getPlanetTextureBundle(
@@ -113,18 +110,23 @@ export const PlanetMesh = memo(function PlanetMesh({
   const radius = planet.radius * (isMobile ? 0.85 : 1);
   const scaledOrbitRadius = planet.orbitRadius * orbitScale;
 
-  const orbitParticleCount = isMobile ? 6 : 12;
+  // Bake orbit stream particles once in local XY ring; rotated smoothly on GPU via rotation.z
   const orbitParticlesGeo = useMemo(() => {
+    const count = isMobile ? 6 : 12;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      const a = (i / count) * Math.PI * 2;
+      positions[i * 3] = Math.cos(a) * scaledOrbitRadius;
+      positions[i * 3 + 1] = Math.sin(a) * scaledOrbitRadius;
+      positions[i * 3 + 2] = 0;
+    }
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute(
-      'position',
-      new THREE.BufferAttribute(new Float32Array(orbitParticleCount * 3), 3),
-    );
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     return geo;
-  }, [orbitParticleCount]);
+  }, [isMobile, scaledOrbitRadius]);
 
   const localParticlesGeo = useMemo(() => {
-    const count = planet.hasRings ? (isMobile ? 32 : 70) : isMobile ? 12 : 26;
+    const count = planet.hasRings ? (isMobile ? 32 : 68) : isMobile ? 12 : 24;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
       const a = (i / count) * Math.PI * 2 + ((i * 7) % 11) * 0.1;
@@ -151,7 +153,6 @@ export const PlanetMesh = memo(function PlanetMesh({
     }));
   }, [planet.moonCount, radius]);
 
-  // Initialize planet & orbit particle positions once on mount/scale change
   useEffect(() => {
     const target = planetPositionsRef.current[planet.id];
     computeEllipticalOrbitPositionInto(
@@ -165,31 +166,13 @@ export const PlanetMesh = memo(function PlanetMesh({
     if (groupRef.current) {
       groupRef.current.position.copy(target);
     }
-
-    const posAttr = orbitParticlesGeo.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < orbitParticleCount; i += 1) {
-      const a = (i / orbitParticleCount) * Math.PI * 2;
-      computeEllipticalOrbitPositionInto(
-        scratchOrbitPos,
-        planet.orbitRadius,
-        planet.eccentricity,
-        a,
-        planet.orbitInclination,
-        orbitScale,
-      );
-      posAttr.setXYZ(i, scratchOrbitPos.x, scratchOrbitPos.y, scratchOrbitPos.z);
-    }
-    posAttr.needsUpdate = true;
   }, [
     planet.id,
     planet.orbitRadius,
     planet.eccentricity,
     planet.orbitInclination,
     orbitScale,
-    orbitParticleCount,
-    orbitParticlesGeo,
     planetPositionsRef,
-    scratchOrbitPos,
   ]);
 
   useEffect(() => {
@@ -200,7 +183,7 @@ export const PlanetMesh = memo(function PlanetMesh({
     };
   }, [orbitParticlesGeo, localParticlesGeo]);
 
-  useFrame((state, delta) => {
+  useFrame((_, delta) => {
     const damp = 1 - Math.exp(-8 * delta);
 
     if (groupRef.current) {
@@ -222,7 +205,6 @@ export const PlanetMesh = memo(function PlanetMesh({
 
     if (!isAnimating) return;
 
-    const t = state.clock.elapsedTime;
     if (!isSelected && !hovered) {
       angleRef.current += delta * planet.orbitSpeed;
       const target = planetPositionsRef.current[planet.id];
@@ -239,70 +221,50 @@ export const PlanetMesh = memo(function PlanetMesh({
       }
     }
 
-    if (meshRef.current) {
-      meshRef.current.rotation.y += delta * planet.rotationSpeed;
-    }
-    if (cloudsRef.current) {
-      cloudsRef.current.rotation.y += delta * (planet.rotationSpeed * 1.28);
-    }
-    if (moonsGroupRef.current) {
+    if (meshRef.current) meshRef.current.rotation.y += delta * planet.rotationSpeed;
+    if (cloudsRef.current) cloudsRef.current.rotation.y += delta * (planet.rotationSpeed * 1.28);
+    if (moonsGroupRef.current)
       moonsGroupRef.current.rotation.y += delta * (planet.rotationSpeed * 2.2);
-    }
-    if (ringParticlesRef.current) {
-      ringParticlesRef.current.rotation.y -= delta * 0.28;
-    }
-
+    if (ringParticlesRef.current) ringParticlesRef.current.rotation.y -= delta * 0.28;
     if (orbitParticlesRef.current) {
-      const posAttr = orbitParticlesGeo.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < orbitParticleCount; i += 1) {
-        const a = (i / orbitParticleCount) * Math.PI * 2 + t * (planet.orbitSpeed * 1.45);
-        computeEllipticalOrbitPositionInto(
-          scratchOrbitPos,
-          planet.orbitRadius,
-          planet.eccentricity,
-          a,
-          planet.orbitInclination,
-          orbitScale,
-        );
-        posAttr.setXYZ(i, scratchOrbitPos.x, scratchOrbitPos.y, scratchOrbitPos.z);
-      }
-      posAttr.needsUpdate = true;
+      orbitParticlesRef.current.rotation.z += delta * (planet.orbitSpeed * 1.45);
     }
   });
 
   return (
     <group>
-      {/* 3D Sculpted Metallic & Luminous Orbital Band */}
-      <mesh
+      {/* 3D Sculpted Metallic Orbit + GPU-Rotated Stream Particles */}
+      <group
         rotation={[Math.PI / 2 - planet.orbitInclination, 0, 0]}
-        scale={[1, orbitEllipseScaleZ, 0.35]}
+        scale={[1, orbitEllipseScaleZ, 1]}
       >
-        <torusGeometry
-          args={[scaledOrbitRadius, isSelected ? 0.048 : hovered ? 0.04 : 0.026, 10, 112]}
-        />
-        <meshStandardMaterial
-          color={isSelected || hovered ? planet.atmosphereColor : '#38bdf8'}
-          emissive={isSelected || hovered ? planet.atmosphereColor : '#1d4ed8'}
-          emissiveIntensity={isSelected ? 0.95 : hovered ? 0.68 : 0.34}
-          metalness={0.86}
-          roughness={0.18}
-          transparent
-          opacity={isSelected ? 0.94 : hovered ? 0.85 : 0.64}
-        />
-      </mesh>
+        <mesh scale={[1, 1, 0.35]}>
+          <torusGeometry
+            args={[scaledOrbitRadius, isSelected ? 0.048 : hovered ? 0.04 : 0.026, 10, 112]}
+          />
+          <meshStandardMaterial
+            color={isSelected || hovered ? planet.atmosphereColor : '#38bdf8'}
+            emissive={isSelected || hovered ? planet.atmosphereColor : '#1d4ed8'}
+            emissiveIntensity={isSelected ? 0.95 : hovered ? 0.68 : 0.34}
+            metalness={0.86}
+            roughness={0.18}
+            transparent
+            opacity={isSelected ? 0.94 : hovered ? 0.85 : 0.64}
+          />
+        </mesh>
 
-      {/* Luminous Orbit Stream Particles */}
-      <points ref={orbitParticlesRef} geometry={orbitParticlesGeo}>
-        <pointsMaterial
-          map={glowTexture}
-          color={planet.atmosphereColor}
-          size={isMobile ? 0.16 : 0.22}
-          transparent
-          opacity={hovered || isSelected ? 0.95 : 0.68}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </points>
+        <points ref={orbitParticlesRef} geometry={orbitParticlesGeo}>
+          <pointsMaterial
+            map={glowTexture}
+            color={planet.atmosphereColor}
+            size={isMobile ? 0.16 : 0.22}
+            transparent
+            opacity={hovered || isSelected ? 0.95 : 0.68}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </points>
+      </group>
 
       {/* Orbiting Planet Assembly */}
       <group ref={groupRef}>
@@ -437,7 +399,7 @@ export const PlanetMesh = memo(function PlanetMesh({
           ))}
         </group>
 
-        {/* Clean Concise Planet Label Centered Below Sphere (full name + subtitle on hover) */}
+        {/* Clean Concise Planet Label Centered Below Sphere (no backdrop-blur over WebGL) */}
         {isOverview && (
           <Html
             center
@@ -454,10 +416,10 @@ export const PlanetMesh = memo(function PlanetMesh({
               }}
               onMouseEnter={() => setHovered(true)}
               onMouseLeave={() => setHovered(false)}
-              className={`group text-center transition-all duration-200 rounded-full px-3 py-1 backdrop-blur-md border shadow-lg whitespace-nowrap ${
+              className={`group text-center transition-transform duration-200 rounded-full px-3 py-1 border shadow-lg whitespace-nowrap ${
                 hovered
                   ? 'bg-slate-950/95 border-sky-300/70 shadow-glow scale-105 rounded-xl px-3.5 py-2'
-                  : 'bg-slate-950/88 border-white/20 hover:border-sky-400/50'
+                  : 'bg-slate-950/90 border-white/20 hover:border-sky-400/50'
               }`}
               aria-label={`${planet.name[locale]} — ${planet.subtitle[locale]}`}
             >

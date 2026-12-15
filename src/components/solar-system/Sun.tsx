@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getSoftGlowTexture } from '../../lib/textures';
+import { getSoftGlowTexture, getSunCoronaTexture } from '../../lib/textures';
 
 interface SunProps {
   isAnimating: boolean;
@@ -47,7 +47,7 @@ const plasmaFragmentShader = `
   float fbm(vec2 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 3; i++) {
       v += a * noise(p);
       p *= 2.08;
       a *= 0.5;
@@ -95,19 +95,13 @@ const godRaysFragmentShader = `
     float r = length(p);
     float angle = atan(p.y, p.x);
 
-    // Organic asymmetric radial light shafts
-    float raysA = pow(0.5 + 0.5 * sin(angle * 6.0 + uTime * 0.22 + sin(angle * 2.0) * 1.3), 2.6);
-    float raysB = pow(0.5 + 0.5 * cos(angle * 11.0 - uTime * 0.30 + cos(angle * 4.0) * 1.1), 4.2);
-    float raysFine = pow(0.5 + 0.5 * sin(angle * 19.0 + uTime * 0.16), 5.5);
+    float sA = 0.5 + 0.5 * sin(angle * 6.0 + uTime * 0.22 + sin(angle * 2.0) * 1.3);
+    float sB = 0.5 + 0.5 * cos(angle * 11.0 - uTime * 0.30);
+    float rayPattern = (sA * sA) * 0.52 + (sB * sB * sB) * 0.44;
 
-    float rayPattern = raysA * 0.48 + raysB * 0.36 + raysFine * 0.22;
-
-    // Smooth radial attenuation (zero hard edges)
     float coreGlow = exp(-r * 4.6);
-    float midGlow = exp(-r * 2.5) * (0.35 + rayPattern * 0.85);
+    float midGlow = exp(-r * 2.6) * (0.35 + rayPattern * 0.85);
     float outerEdgeMask = smoothstep(1.0, 0.22, r);
-
-    // Delicate anamorphic horizontal solar flare
     float anamorphic = exp(-abs(p.y) * 18.0) * exp(-abs(p.x) * 2.8) * 0.42;
 
     vec3 whiteCore = vec3(1.0, 0.96, 0.86);
@@ -117,7 +111,7 @@ const godRaysFragmentShader = `
     vec3 color = mix(goldenRay, whiteCore, clamp(coreGlow * 1.4, 0.0, 1.0));
     color = mix(color, cosmicHint, smoothstep(0.28, 0.78, r) * 0.32);
 
-    float intensity = (coreGlow * 0.78 + midGlow * 0.72 + anamorphic) * outerEdgeMask;
+    float intensity = (coreGlow * 0.75 + midGlow * 0.72 + anamorphic) * outerEdgeMask;
     gl_FragColor = vec4(color, clamp(intensity, 0.0, 0.92));
   }
 `;
@@ -130,13 +124,13 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
   const { camera } = useThree();
 
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
+  const coronaTexture = useMemo(() => getSunCoronaTexture(), []);
 
   const plasmaUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
   const godRaysUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
 
-  // Orbiting solar eruption sparks & flares
   const emberData = useMemo(() => {
-    const count = isMobile ? 65 : 140;
+    const count = isMobile ? 45 : 95;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
       const phi = Math.acos(2 * ((i * 0.6180339) % 1) - 1);
@@ -166,16 +160,13 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
     plasmaUniforms.uTime.value += delta;
     godRaysUniforms.uTime.value += delta;
 
-    if (coreRef.current) {
-      coreRef.current.rotation.y += delta * 0.085;
-    }
+    if (coreRef.current) coreRef.current.rotation.y += delta * 0.085;
     if (flaresGroupRef.current) {
       flaresGroupRef.current.rotation.y -= delta * 0.11;
       flaresGroupRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 0.35) * 0.18;
     }
     if (particlesRef.current) {
       particlesRef.current.rotation.y -= delta * 0.075;
-      particlesRef.current.rotation.x += delta * 0.025;
     }
   });
 
@@ -183,12 +174,11 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
 
   return (
     <group scale={sunScale}>
-      {/* Intense Solar Radiance & Dynamic Planetary Illumination (single consolidated point light) */}
       <pointLight color="#ffd089" intensity={9.2} distance={105} decay={1.04} />
 
-      {/* Volumetric Radial God-Rays & Anamorphic Starburst Billboard */}
+      {/* Volumetric Radial God-Rays Billboard */}
       <mesh ref={raysPlaneRef} renderOrder={-1}>
-        <planeGeometry args={[28, 28]} />
+        <planeGeometry args={[20, 20]} />
         <shaderMaterial
           vertexShader={godRaysVertexShader}
           fragmentShader={godRaysFragmentShader}
@@ -213,7 +203,7 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
           document.body.style.cursor = 'auto';
         }}
       >
-        <sphereGeometry args={[2.42, 40, 40]} />
+        <sphereGeometry args={[2.42, 36, 36]} />
         <shaderMaterial
           vertexShader={plasmaVertexShader}
           fragmentShader={plasmaFragmentShader}
@@ -224,7 +214,7 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
       {/* 3D Solar Prominence & Plasma Eruption Loops */}
       <group ref={flaresGroupRef}>
         <mesh position={[2.22, 0.52, 0]} rotation={[0.4, 0.2, -0.6]}>
-          <torusGeometry args={[0.62, 0.034, 12, 48, Math.PI * 1.15]} />
+          <torusGeometry args={[0.62, 0.034, 10, 36, Math.PI * 1.15]} />
           <meshBasicMaterial
             color="#fb923c"
             transparent
@@ -233,7 +223,7 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
           />
         </mesh>
         <mesh position={[-2.12, -0.62, 0.55]} rotation={[-0.5, 0.7, 2.2]}>
-          <torusGeometry args={[0.52, 0.03, 12, 48, Math.PI * 1.1]} />
+          <torusGeometry args={[0.52, 0.03, 10, 36, Math.PI * 1.1]} />
           <meshBasicMaterial
             color="#fbbf24"
             transparent
@@ -242,7 +232,7 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
           />
         </mesh>
         <mesh position={[0.4, 2.18, -0.6]} rotation={[0.9, -0.3, 0.8]}>
-          <torusGeometry args={[0.46, 0.026, 12, 40, Math.PI * 1.05]} />
+          <torusGeometry args={[0.46, 0.026, 10, 32, Math.PI * 1.05]} />
           <meshBasicMaterial
             color="#f97316"
             transparent
@@ -252,33 +242,12 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
         </mesh>
       </group>
 
-      {/* Multi-Layered Volumetric Bloom & Corona Halos */}
-      <sprite scale={[7.2, 7.2, 1]}>
+      {/* Single Consolidated Multi-Band Corona Halo (replaces 3 overlapping sprites) */}
+      <sprite scale={[16.5, 16.5, 1]}>
         <spriteMaterial
-          map={glowTexture}
-          color="#fef08a"
+          map={coronaTexture}
           transparent
-          opacity={0.44}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </sprite>
-      <sprite scale={[11.2, 11.2, 1]}>
-        <spriteMaterial
-          map={glowTexture}
-          color="#f97316"
-          transparent
-          opacity={0.34}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </sprite>
-      <sprite scale={[17.5, 17.5, 1]}>
-        <spriteMaterial
-          map={glowTexture}
-          color="#6366f1"
-          transparent
-          opacity={0.16}
+          opacity={0.85}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />

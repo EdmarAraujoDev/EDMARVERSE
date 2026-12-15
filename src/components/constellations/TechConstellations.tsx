@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { constellationCategories, technologiesData } from '../../data/technologies';
 import { uiStrings } from '../../data/i18n';
-import { getSoftGlowTexture, getStarFlareTexture } from '../../lib/textures';
+import { getSoftGlowTexture, getStarFlareTexture, getTechLogoTexture } from '../../lib/textures';
 import type { Locale, TechnologyCategoryId, TechnologyNode } from '../../types/portfolio';
 import { TechStarLogo } from './TechStarLogo';
 
@@ -25,6 +25,36 @@ interface EdgeSegment {
   speed: number;
 }
 
+const edgeParticleVertexShader = `
+  attribute vec3 aFrom;
+  attribute vec3 aTo;
+  attribute float aPhase;
+  attribute float aSpeed;
+  attribute vec3 aColor;
+  uniform float uTime;
+  uniform float uPointSize;
+  varying vec3 vColor;
+
+  void main() {
+    float t = fract(aPhase + uTime * aSpeed);
+    vec3 pos = mix(aFrom, aTo, t);
+    vColor = aColor;
+    vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+    gl_PointSize = uPointSize * (28.0 / max(1.0, -mvPos.z));
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const edgeParticleFragmentShader = `
+  uniform sampler2D uMap;
+  varying vec3 vColor;
+
+  void main() {
+    vec4 tex = texture2D(uMap, gl_PointCoord);
+    gl_FragColor = vec4(vColor, tex.a * 0.92);
+  }
+`;
+
 export const TechConstellations = memo(function TechConstellations({
   locale,
   isAnimating,
@@ -34,11 +64,11 @@ export const TechConstellations = memo(function TechConstellations({
   onSelectTech,
 }: TechConstellationsProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const edgeParticlesRef = useRef<THREE.Points>(null);
+  const edgeShaderRef = useRef<THREE.ShaderMaterial>(null);
 
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
   const flareTexture = useMemo(() => getStarFlareTexture(), []);
-  const sharedStarGeo = useMemo(() => new THREE.SphereGeometry(0.14, 16, 16), []);
+  const sharedStarGeo = useMemo(() => new THREE.SphereGeometry(0.14, 12, 12), []);
 
   useEffect(() => {
     return () => {
@@ -52,7 +82,7 @@ export const TechConstellations = memo(function TechConstellations({
   const { techPositionMap, edges, categoryAnchors } = useMemo(() => {
     const posMap = new Map<
       string,
-      { pos: THREE.Vector3; tech: TechnologyNode; catColor: string }
+      { pos: THREE.Vector3; tech: TechnologyNode; catColor: string; logoTex: THREE.CanvasTexture }
     >();
     const catMap = new Map<
       TechnologyCategoryId,
@@ -97,7 +127,12 @@ export const TechConstellations = memo(function TechConstellations({
         cat.anchor[1] * (isMobile ? 0.85 : 1) + tech.offset[1] * localSpread,
         cat.anchor[2] * anchorScale + tech.offset[2] * localSpread,
       );
-      posMap.set(tech.id, { pos, tech, catColor: cat.color });
+      posMap.set(tech.id, {
+        pos,
+        tech,
+        catColor: cat.color,
+        logoTex: getTechLogoTexture(tech),
+      });
     }
 
     const edgeList: EdgeSegment[] = [];
@@ -121,20 +156,50 @@ export const TechConstellations = memo(function TechConstellations({
     return { techPositionMap: posMap, edges: edgeList, categoryAnchors: catAnchors };
   }, [anchorScale, isMobile, localSpread]);
 
+  // GPU-animated edge particle attributes (zero CPU loop or buffer uploads per frame)
   const edgeParticlesGeo = useMemo(() => {
-    const positions = new Float32Array(edges.length * 3);
-    const colors = new Float32Array(edges.length * 3);
+    const n = edges.length;
+    const positions = new Float32Array(n * 3);
+    const fromArr = new Float32Array(n * 3);
+    const toArr = new Float32Array(n * 3);
+    const phaseArr = new Float32Array(n);
+    const speedArr = new Float32Array(n);
+    const colorArr = new Float32Array(n * 3);
+
     edges.forEach((edge, i) => {
+      fromArr[i * 3] = edge.from.x;
+      fromArr[i * 3 + 1] = edge.from.y;
+      fromArr[i * 3 + 2] = edge.from.z;
+      toArr[i * 3] = edge.to.x;
+      toArr[i * 3 + 1] = edge.to.y;
+      toArr[i * 3 + 2] = edge.to.z;
+      phaseArr[i] = edge.phase;
+      speedArr[i] = edge.speed;
+
       const c = new THREE.Color(edge.color).lerp(new THREE.Color('#ffffff'), 0.45);
-      colors[i * 3] = c.r;
-      colors[i * 3 + 1] = c.g;
-      colors[i * 3 + 2] = c.b;
+      colorArr[i * 3] = c.r;
+      colorArr[i * 3 + 1] = c.g;
+      colorArr[i * 3 + 2] = c.b;
     });
+
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aFrom', new THREE.BufferAttribute(fromArr, 3));
+    geo.setAttribute('aTo', new THREE.BufferAttribute(toArr, 3));
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phaseArr, 1));
+    geo.setAttribute('aSpeed', new THREE.BufferAttribute(speedArr, 1));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(colorArr, 3));
     return geo;
   }, [edges]);
+
+  const edgeUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uPointSize: { value: isMobile ? 14 : 18 },
+      uMap: { value: glowTexture },
+    }),
+    [glowTexture, isMobile],
+  );
 
   useEffect(() => {
     return () => {
@@ -142,32 +207,9 @@ export const TechConstellations = memo(function TechConstellations({
     };
   }, [edgeParticlesGeo]);
 
-  const tempVec = useMemo(() => new THREE.Vector3(), []);
-
-  // Initialize edge particle positions once on mount/layout change
-  useEffect(() => {
-    const posAttr = edgeParticlesGeo.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < edges.length; i += 1) {
-      const edge = edges[i];
-      if (!edge) continue;
-      tempVec.lerpVectors(edge.from, edge.to, edge.phase);
-      posAttr.setXYZ(i, tempVec.x, tempVec.y, tempVec.z);
-    }
-    posAttr.needsUpdate = true;
-  }, [edges, edgeParticlesGeo, tempVec]);
-
-  useFrame((state) => {
-    if (!isAnimating || !edgeParticlesRef.current) return;
-    const t = state.clock.elapsedTime;
-    const posAttr = edgeParticlesGeo.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < edges.length; i += 1) {
-      const edge = edges[i];
-      if (!edge) continue;
-      const progress = (edge.phase + t * edge.speed) % 1;
-      tempVec.lerpVectors(edge.from, edge.to, progress);
-      posAttr.setXYZ(i, tempVec.x, tempVec.y, tempVec.z);
-    }
-    posAttr.needsUpdate = true;
+  useFrame((_, delta) => {
+    if (!isAnimating || !edgeShaderRef.current) return;
+    edgeShaderRef.current.uniforms.uTime!.value += delta;
   });
 
   const getLevelLabel = (level: TechnologyNode['level']) => {
@@ -207,7 +249,7 @@ export const TechConstellations = memo(function TechConstellations({
                   e.stopPropagation();
                   if (cat.firstTech) onSelectTech(cat.firstTech);
                 }}
-                className="select-none whitespace-nowrap rounded-full border px-3 py-1 font-display text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] bg-slate-950/90 backdrop-blur-md transition-transform hover:scale-105"
+                className="select-none whitespace-nowrap rounded-full border px-3 py-1 font-display text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] bg-slate-950/92 transition-transform hover:scale-105"
                 style={{
                   borderColor: `${cat.color}66`,
                   color: cat.color,
@@ -246,20 +288,20 @@ export const TechConstellations = memo(function TechConstellations({
         </group>
       ))}
 
-      {/* Energy Pulses Flowing Across Connections */}
-      <points ref={edgeParticlesRef} geometry={edgeParticlesGeo}>
-        <pointsMaterial
-          map={glowTexture}
-          size={isMobile ? 0.14 : 0.19}
-          vertexColors
+      {/* GPU-Animated Energy Pulses Flowing Across Connections */}
+      <points geometry={edgeParticlesGeo}>
+        <shaderMaterial
+          ref={edgeShaderRef}
+          vertexShader={edgeParticleVertexShader}
+          fragmentShader={edgeParticleFragmentShader}
+          uniforms={edgeUniforms}
           transparent
-          opacity={0.9}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
       </points>
 
-      {/* Luminous Technology Stars + Clean Astronomical Star Names */}
+      {/* Luminous Technology Stars + Native WebGL Logo Sprites (zero idle HTML portals) */}
       {technologiesData.map((tech, idx) => {
         const entry = techPositionMap.get(tech.id);
         if (!entry) return null;
@@ -317,23 +359,17 @@ export const TechConstellations = memo(function TechConstellations({
               />
             </sprite>
 
-            {/* Clean Star Logo Only in Overview (name appears on hover) */}
+            {/* Native WebGL Star Logo Sprite (zero DOM overhead; hover displays full HTML card) */}
             {isOverview && !isMobile && !isHovered && !isSelected && (
-              <Html
-                position={[0.24, 0.04, 0]}
-                zIndexRange={[4, 0]}
-                style={{ pointerEvents: 'none' }}
-              >
-                <div className="select-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
-                  <TechStarLogo tech={tech} size="sm" />
-                </div>
-              </Html>
+              <sprite position={[0.42, 0.04, 0.05]} scale={[0.58, 0.58, 1]}>
+                <spriteMaterial map={entry.logoTex} transparent depthWrite={false} />
+              </sprite>
             )}
 
             {/* Hover Tooltip: Star Brightness Boost + Detailed Technology Card */}
             {isHovered && !isSelected && (
               <Html position={[0, 0.55, 0]} center zIndexRange={[12, 0]}>
-                <div className="w-56 rounded-xl p-3 bg-slate-950/95 backdrop-blur-md border border-sky-400/35 shadow-2xl text-left pointer-events-none">
+                <div className="w-56 rounded-xl p-3 bg-slate-950/95 border border-sky-400/35 shadow-2xl text-left pointer-events-none">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-sm font-semibold text-white">
                       {tech.name}
