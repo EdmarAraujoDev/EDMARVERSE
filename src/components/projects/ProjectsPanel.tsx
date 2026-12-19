@@ -70,6 +70,8 @@ export function ProjectsPanel({ locale, onClose }: ProjectsPanelProps) {
         initial={{ opacity: 0, scale: 0.96, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.25 }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
         aria-label={strings.projectsLabel}
         className="pointer-events-auto flex h-full max-h-full w-full max-w-[980px] flex-col rounded-3xl hud-glass overflow-hidden"
       >

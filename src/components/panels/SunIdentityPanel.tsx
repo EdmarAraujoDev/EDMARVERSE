@@ -26,6 +26,8 @@ export function SunIdentityPanel({
         initial={{ opacity: 0, scale: 0.96, y: 14 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.24 }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
         aria-label="Edmar Araújo"
         className="pointer-events-auto w-full max-w-[580px] max-h-full overflow-y-auto rounded-3xl hud-glass"
       >

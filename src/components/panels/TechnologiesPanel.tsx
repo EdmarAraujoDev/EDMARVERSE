@@ -57,6 +57,8 @@ export function TechnologiesPanel({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -36 }}
       transition={{ duration: 0.26 }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onWheel={(e) => e.stopPropagation()}
       aria-label={strings.constellationsLabel}
       className="fixed left-3 top-20 bottom-24 md:bottom-[120px] z-30 w-[calc(100vw-1.5rem)] sm:w-[490px] lg:w-[560px] flex flex-col rounded-3xl hud-glass overflow-hidden"
     >

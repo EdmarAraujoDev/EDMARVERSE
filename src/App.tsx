@@ -9,11 +9,13 @@ const SolarSystemCanvas = lazy(() =>
     default: m.SolarSystemCanvas,
   })),
 );
+import { celestialBodiesData, celestialBodiesMap } from './data/celestialBodies';
 import { planetsData } from './data/planets';
 import { profileData } from './data/profile';
 import { uiStrings } from './data/i18n';
 import { useUniversePerformance } from './hooks/useUniversePerformance';
 import type {
+  CameraInteractionState,
   CelestialBodyId,
   Locale,
   NavSection,
@@ -68,6 +70,8 @@ export function App() {
   const [selectedMilestoneId, setSelectedMilestoneId] = useState<string | null>(null);
   const [isOrbitPaused, setIsOrbitPaused] = useState(false);
   const [isCameraMoved, setIsCameraMoved] = useState(false);
+  const [hoveredBody, setHoveredBody] = useState<CelestialBodyId | null>(null);
+  const [cameraState, setCameraState] = useState<CameraInteractionState>('overview');
   const [resetTrigger, setResetTrigger] = useState(0);
 
   const perf = useUniversePerformance();
@@ -108,6 +112,7 @@ export function App() {
     setActivePanel(null);
     setSelectedTechId(null);
     setSelectedMilestoneId(null);
+    setHoveredBody(null);
     setResetTrigger((prev) => prev + 1);
   }, []);
 
@@ -197,16 +202,43 @@ export function App() {
     }
   }, []);
 
-  // Keyboard Escape returns to universe overview
+  // Reset cursor when panels change & support Escape + ArrowLeft/ArrowRight celestial keyboard navigation
+  useEffect(() => {
+    document.body.style.cursor = 'auto';
+  }, [activePanel]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isEditable =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement;
+      if (isEditable) return;
+
       if (event.key === 'Escape') {
         handleResetOverview();
+        return;
+      }
+
+      if (selectedBody && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+        const currentIdx = celestialBodiesData.findIndex((b) => b.id === selectedBody);
+        if (currentIdx === -1) return;
+        event.preventDefault();
+        const delta = event.key === 'ArrowRight' ? 1 : -1;
+        const nextIdx =
+          (currentIdx + delta + celestialBodiesData.length) % celestialBodiesData.length;
+        const nextBody = celestialBodiesData[nextIdx];
+        if (nextBody) {
+          handleSelectBody(nextBody.id);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleResetOverview]);
+  }, [handleResetOverview, handleSelectBody, selectedBody]);
+
+  const hoveredBodyConfig = hoveredBody ? celestialBodiesMap.get(hoveredBody) : undefined;
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#02040a] text-slate-100">
@@ -214,10 +246,12 @@ export function App() {
       <TopNavbar
         locale={locale}
         activeNav={activeNav}
+        selectedBody={selectedBody}
         isOverview={isOverview}
         isCameraMoved={isCameraMoved}
         isOrbitPaused={isOrbitPaused}
         onSelectNav={handleSelectNav}
+        onSelectBody={handleSelectBody}
         onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
         onToggleOrbitPause={() => setIsOrbitPaused((prev) => !prev)}
         onResetOverview={handleResetOverview}
@@ -240,12 +274,15 @@ export function App() {
             locale={locale}
             perf={perf}
             selectedBody={selectedBody}
+            hoveredBody={hoveredBody}
             selectedTechId={selectedTechId}
             isOverview={isOverview}
             isOrbitPaused={isOrbitPaused}
             resetTrigger={resetTrigger}
             onCameraMovedChange={setIsCameraMoved}
+            onCameraStateChange={setCameraState}
             onSelectBody={handleSelectBody}
+            onHoverBodyChange={setHoveredBody}
             onSelectTech={handleSelectTech}
             onClearSelection={handleResetOverview}
             fallback={
@@ -274,9 +311,31 @@ export function App() {
           </div>
         )}
 
+        {/* Discrete Hover Preview Pill in Overview */}
+        {isOverview && cameraState === 'hovered' && hoveredBodyConfig && (
+          <div
+            aria-live="polite"
+            className="pointer-events-none fixed left-1/2 top-[134px] sm:top-[146px] -translate-x-1/2 z-20 flex items-center gap-2 rounded-full px-3.5 py-1 text-xs hud-glass-subtle"
+          >
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{
+                backgroundColor: hoveredBodyConfig.primaryColor,
+                boxShadow: `0 0 8px ${hoveredBodyConfig.atmosphereColor}`,
+              }}
+            />
+            <span className="font-semibold text-white">{hoveredBodyConfig.name[locale]}</span>
+            <span className="text-sky-300">· {hoveredBodyConfig.sectionTitle[locale]}</span>
+          </div>
+        )}
+
         {/* Clean Quick Access Strip */}
         {isOverview && (
-          <div className="pointer-events-none fixed inset-x-0 bottom-[74px] md:bottom-[118px] z-20 flex flex-col items-center px-4">
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            onWheel={(e) => e.stopPropagation()}
+            className="pointer-events-none fixed inset-x-0 bottom-[74px] md:bottom-[118px] z-20 flex flex-col items-center px-4"
+          >
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5">
               {perf.isMobile &&
                 planetsData.map((planet) => (

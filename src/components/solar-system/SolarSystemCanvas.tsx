@@ -7,6 +7,7 @@ import { computeEllipticalOrbitPositionInto } from '../../lib/orbitMath';
 import { disposeSolarModelsCache, useSolarSystemModels } from '../../lib/solarModels';
 import { disposeCachedTextures } from '../../lib/textures';
 import type {
+  CameraInteractionState,
   CelestialBodyId,
   Locale,
   OrbitingBodyId,
@@ -22,11 +23,13 @@ interface SolarSystemCanvasProps {
   locale: Locale;
   perf: UniversePerformanceProfile;
   selectedBody: CelestialBodyId | null;
+  hoveredBody: CelestialBodyId | null;
   selectedTechId: string | null;
   isOverview: boolean;
   isOrbitPaused: boolean;
   resetTrigger: number;
   onCameraMovedChange?: (moved: boolean) => void;
+  onCameraStateChange?: (state: CameraInteractionState) => void;
   onSelectBody: (id: CelestialBodyId) => void;
   onHoverBodyChange?: (id: CelestialBodyId | null) => void;
   onSelectTech: (tech: TechnologyNode) => void;
@@ -59,11 +62,13 @@ interface SolarSystemStageProps {
   locale: Locale;
   perf: UniversePerformanceProfile;
   selectedBody: CelestialBodyId | null;
+  hoveredBody: CelestialBodyId | null;
   selectedTechId: string | null;
   isOverview: boolean;
   isAnimating: boolean;
   resetTrigger: number;
   onCameraMovedChange?: (moved: boolean) => void;
+  onCameraStateChange?: (state: CameraInteractionState) => void;
   onSelectBody: (id: CelestialBodyId) => void;
   onHoverBodyChange?: (id: CelestialBodyId | null) => void;
   onSelectTech: (tech: TechnologyNode) => void;
@@ -73,11 +78,13 @@ function SolarSystemStage({
   locale,
   perf,
   selectedBody,
+  hoveredBody,
   selectedTechId,
   isOverview,
   isAnimating,
   resetTrigger,
   onCameraMovedChange,
+  onCameraStateChange,
   onSelectBody,
   onHoverBodyChange,
   onSelectTech,
@@ -263,6 +270,7 @@ function SolarSystemStage({
         isMobile={perf.isMobile}
         isSelected={selectedBody === 'sun'}
         onSelectSun={() => onSelectBody('sun')}
+        onHoverChange={(hovered) => onHoverBodyChange?.(hovered ? 'sun' : null)}
       />
 
       {orbitingBodiesData.map((body) => (
@@ -294,12 +302,14 @@ function SolarSystemStage({
       <CameraRig
         selectedBody={selectedBody}
         selectedBodyRadius={selectedBodyRadius}
+        hoveredBody={hoveredBody}
         focusedTechAnchor={null}
         bodyPositionsRef={bodyPositionsRef}
         isMobile={perf.isMobile}
         prefersReducedMotion={perf.prefersReducedMotion}
         resetTrigger={resetTrigger}
         onCameraMovedChange={onCameraMovedChange}
+        onCameraStateChange={onCameraStateChange}
       />
     </>
   );
@@ -309,11 +319,13 @@ export function SolarSystemCanvas({
   locale,
   perf,
   selectedBody,
+  hoveredBody,
   selectedTechId,
   isOverview,
   isOrbitPaused,
   resetTrigger,
   onCameraMovedChange,
+  onCameraStateChange,
   onSelectBody,
   onHoverBodyChange,
   onSelectTech,
@@ -381,11 +393,13 @@ export function SolarSystemCanvas({
               locale={locale}
               perf={perf}
               selectedBody={selectedBody}
+              hoveredBody={hoveredBody}
               selectedTechId={selectedTechId}
               isOverview={isOverview}
               isAnimating={isAnimating}
               resetTrigger={resetTrigger}
               onCameraMovedChange={onCameraMovedChange}
+              onCameraStateChange={onCameraStateChange}
               onSelectBody={onSelectBody}
               onHoverBodyChange={onHoverBodyChange}
               onSelectTech={onSelectTech}

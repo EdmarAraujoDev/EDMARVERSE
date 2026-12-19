@@ -11,6 +11,7 @@ interface SunProps {
   isMobile: boolean;
   isSelected: boolean;
   onSelectSun: () => void;
+  onHoverChange?: (hovered: boolean) => void;
 }
 
 const godRaysVertexShader = `
@@ -58,6 +59,7 @@ export const Sun = memo(function Sun({
   isMobile,
   isSelected,
   onSelectSun,
+  onHoverChange,
 }: SunProps) {
   const coreRef = useRef<THREE.Mesh>(null);
   const flaresGroupRef = useRef<THREE.Group>(null);
@@ -151,9 +153,11 @@ export const Sun = memo(function Sun({
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
+          onHoverChange?.(true);
           document.body.style.cursor = 'pointer';
         }}
         onPointerOut={() => {
+          onHoverChange?.(false);
           document.body.style.cursor = 'auto';
         }}
       >

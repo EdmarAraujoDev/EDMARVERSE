@@ -108,6 +108,7 @@ export function PlanetDetailPanel({
   );
 
   const currentIndex = planetsData.findIndex((p) => p.id === planetId);
+  const prevPlanet = currentIndex > 0 ? planetsData[currentIndex - 1] : null;
   const nextPlanet =
     currentIndex >= 0 && currentIndex < planetsData.length - 1
       ? planetsData[currentIndex + 1]
@@ -119,6 +120,8 @@ export function PlanetDetailPanel({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 42 }}
       transition={{ duration: 0.28, ease: 'easeOut' }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onWheel={(e) => e.stopPropagation()}
       aria-label={`${planet.name[locale]} — ${planet.sectionTitle[locale]}`}
       className="fixed right-3 top-20 bottom-24 md:bottom-[120px] z-30 w-[calc(100vw-1.5rem)] sm:w-[460px] lg:w-[540px] flex flex-col rounded-3xl hud-glass overflow-hidden"
     >
@@ -591,15 +594,27 @@ export function PlanetDetailPanel({
       </div>
 
       {/* Guided Sequential Tour Footer */}
-      <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-slate-950/60 px-5 py-3">
-        <button
-          type="button"
-          onClick={() => onNavigateSection('journey')}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-300 hover:text-white transition-colors"
-        >
-          <Compass className="h-3.5 w-3.5" />
-          <span>{strings.timelineLabel}</span>
-        </button>
+      <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-slate-950/60 px-5 py-3">
+        <div className="flex items-center gap-2">
+          {prevPlanet && (
+            <button
+              type="button"
+              onClick={() => onSelectPlanet(prevPlanet.id)}
+              className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 transition-colors"
+              aria-label={`${prevPlanet.shortName[locale]}`}
+            >
+              <span>← {prevPlanet.shortName[locale]}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onNavigateSection('journey')}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-300 hover:text-white transition-colors"
+          >
+            <Compass className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{strings.timelineLabel}</span>
+          </button>
+        </div>
         {nextPlanet ? (
           <button
             type="button"

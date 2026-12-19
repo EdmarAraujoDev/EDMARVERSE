@@ -3,28 +3,32 @@ import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import type { CelestialBodyId } from '../../types/portfolio';
+import type { CameraInteractionState, CelestialBodyId } from '../../types/portfolio';
 
 interface CameraRigProps {
   selectedBody: CelestialBodyId | null;
   selectedBodyRadius: number;
+  hoveredBody: CelestialBodyId | null;
   focusedTechAnchor: THREE.Vector3 | null;
   bodyPositionsRef: React.MutableRefObject<Record<CelestialBodyId, THREE.Vector3>>;
   isMobile: boolean;
   prefersReducedMotion: boolean;
   resetTrigger: number;
   onCameraMovedChange?: (moved: boolean) => void;
+  onCameraStateChange?: (state: CameraInteractionState) => void;
 }
 
 export function CameraRig({
   selectedBody,
   selectedBodyRadius,
+  hoveredBody,
   focusedTechAnchor,
   bodyPositionsRef,
   isMobile,
   prefersReducedMotion,
   resetTrigger,
   onCameraMovedChange,
+  onCameraStateChange,
 }: CameraRigProps) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera } = useThree();
@@ -33,6 +37,7 @@ export function CameraRig({
   const targetCameraPos = useRef(new THREE.Vector3(0, isMobile ? 15.2 : 12.6, isMobile ? 46 : 42));
   const isUserDragging = useRef(false);
   const overviewSettled = useRef(false);
+  const cameraStateRef = useRef<CameraInteractionState>('overview');
 
   // Pre-allocated scratch vectors to avoid per-frame GC allocations
   const scratch = useMemo(
@@ -42,21 +47,48 @@ export function CameraRig({
       radialView: new THREE.Vector3(),
       forward: new THREE.Vector3(),
       screenRight: new THREE.Vector3(),
+      guardOffset: new THREE.Vector3(),
       up: new THREE.Vector3(0, 1, 0),
     }),
     [],
   );
+
+  const emitState = (next: CameraInteractionState) => {
+    if (cameraStateRef.current !== next) {
+      cameraStateRef.current = next;
+      onCameraStateChange?.(next);
+    }
+  };
 
   // Reset user drag & settled flags when intentional selection or recenter trigger changes
   useEffect(() => {
     isUserDragging.current = false;
     overviewSettled.current = false;
     onCameraMovedChange?.(false);
-  }, [selectedBody, focusedTechAnchor, isMobile, resetTrigger, onCameraMovedChange]);
+    if (selectedBody) {
+      emitState('transitioning');
+    } else if (hoveredBody) {
+      emitState('hovered');
+    } else {
+      emitState('transitioning');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedBody, focusedTechAnchor, isMobile, resetTrigger]);
+
+  // Reflect hover changes immediately while keeping camera steady in overview
+  useEffect(() => {
+    if (selectedBody || focusedTechAnchor) return;
+    if (hoveredBody) {
+      emitState('hovered');
+    } else if (overviewSettled.current || isUserDragging.current) {
+      emitState('overview');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hoveredBody, selectedBody, focusedTechAnchor]);
 
   useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
-    const damp = prefersReducedMotion ? 1 : 1 - Math.exp(-4.8 * delta);
+    const damp = prefersReducedMotion ? 1 : 1 - Math.exp(-5.0 * delta);
 
     if (selectedBody) {
       const bodyPos = bodyPositionsRef.current[selectedBody];
@@ -90,12 +122,26 @@ export function CameraRig({
           targetLookAt.current.copy(bodyPos).addScaledVector(scratch.screenRight, rightShift);
           targetLookAt.current.y -= Math.max(0.25, selectedBodyRadius * 0.45);
         }
+
+        // Anti-clipping guard against selected body surface
+        scratch.guardOffset.copy(camera.position).sub(bodyPos);
+        const minSafeBodyRadius = Math.max(1.25, selectedBodyRadius * 1.75);
+        if (scratch.guardOffset.lengthSq() < minSafeBodyRadius * minSafeBodyRadius) {
+          if (scratch.guardOffset.lengthSq() < 0.0001) scratch.guardOffset.set(0, 0.4, 1);
+          scratch.guardOffset.normalize().multiplyScalar(minSafeBodyRadius);
+          camera.position.copy(bodyPos).add(scratch.guardOffset);
+        }
       }
 
       camera.position.lerp(targetCameraPos.current, damp);
       if (controlsRef.current) {
         controlsRef.current.target.lerp(targetLookAt.current, damp);
         controlsRef.current.update();
+
+        const settled =
+          camera.position.distanceToSquared(targetCameraPos.current) < 0.015 &&
+          controlsRef.current.target.distanceToSquared(targetLookAt.current) < 0.015;
+        emitState(settled ? 'selected' : 'transitioning');
       }
       return;
     }
@@ -112,7 +158,15 @@ export function CameraRig({
         controlsRef.current.target.lerp(targetLookAt.current, damp);
         controlsRef.current.update();
       }
+      emitState('transitioning');
       return;
+    }
+
+    // Overview mode: anti-clipping guard against central Sun sphere
+    const sunSafeRadius = isMobile ? 3.1 : 3.5;
+    if (camera.position.lengthSq() < sunSafeRadius * sunSafeRadius) {
+      if (camera.position.lengthSq() < 0.0001) camera.position.set(0, 1, sunSafeRadius);
+      camera.position.normalize().multiplyScalar(sunSafeRadius);
     }
 
     if (!isUserDragging.current && !overviewSettled.current) {
@@ -127,17 +181,21 @@ export function CameraRig({
         controlsRef.current.update();
 
         if (
-          camera.position.distanceToSquared(targetCameraPos.current) < 0.0004 &&
-          controlsRef.current.target.distanceToSquared(targetLookAt.current) < 0.0004
+          camera.position.distanceToSquared(targetCameraPos.current) < 0.002 &&
+          controlsRef.current.target.distanceToSquared(targetLookAt.current) < 0.002
         ) {
           camera.position.copy(targetCameraPos.current);
           controlsRef.current.target.copy(targetLookAt.current);
           controlsRef.current.update();
           overviewSettled.current = true;
+          emitState(hoveredBody ? 'hovered' : 'overview');
+        } else {
+          emitState('transitioning');
         }
       }
     } else if (controlsRef.current) {
       controlsRef.current.update();
+      emitState(hoveredBody ? 'hovered' : 'overview');
     }
   });
 

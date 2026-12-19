@@ -43,6 +43,8 @@ export function JourneyPanel({ locale, onClose }: JourneyPanelProps) {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
         aria-label={strings.timelineLabel}
         className="pointer-events-auto flex h-full max-h-full w-full max-w-[760px] flex-col rounded-3xl hud-glass overflow-hidden"
       >
