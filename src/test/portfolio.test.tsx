@@ -14,7 +14,7 @@ import {
 } from '../lib/orbitMath';
 import * as THREE from 'three';
 
-describe('Portfolio Data Integrity', () => {
+describe('Portfolio Data Integrity (Digital Universe 2.0)', () => {
   it('defines the exact 10 celestial bodies (1 Sun, 8 planets, 1 Moon)', () => {
     expect(celestialBodiesData.map((b) => b.id)).toEqual([
       'sun',
@@ -56,7 +56,19 @@ describe('Portfolio Data Integrity', () => {
     }
   });
 
-  it('keeps future timeline milestones distinctly marked as future', () => {
+  it('keeps Timeline 2.0 milestones accurately marked across completed, current, and future', () => {
+    expect(timelineData.map((m) => m.id)).toEqual([
+      '2014-visualcom',
+      '2018-senai',
+      '2019-start',
+      '2022-swe-freelance',
+      '2024-2026-practice',
+      '2026-present',
+      '2027-graduation',
+      '2028-2029-ai',
+      '2030-future',
+    ]);
+
     const futureIds = ['2027-graduation', '2028-2029-ai', '2030-future'];
     for (const id of futureIds) {
       const milestone = timelineData.find((m) => m.id === id);
@@ -93,38 +105,65 @@ describe('Orbital Math', () => {
   });
 });
 
-describe('Digital Universe UI Integration', () => {
-  it('renders identity, 2D fallback when WebGL is unavailable, and opens panels on click', async () => {
+describe('Digital Universe 2.0 UI Integration', () => {
+  it('renders identity, 2D fallback when WebGL is unavailable, and navigates 10 bodies, panels, Timeline 2.0 & Technical Overview', async () => {
     render(<App />);
 
     expect(screen.getAllByText(/EDMAR ARAÚJO/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/BUILDING\. LEARNING\. EVOLVING\./i).length).toBeGreaterThan(0);
 
-    // Open Projects panel
-    const projectButtons = screen.getAllByRole('button', { name: /Projetos/i });
-    fireEvent.click(projectButtons[0]!);
+    // Open 10-body selector dropdown and choose Júpiter (Formação Acadêmica)
+    const bodiesBtn = screen.getByRole('button', { name: /Navegar entre astros/i });
+    fireEvent.click(bodiesBtn);
+    const jupiterMenuItem = screen.getByRole('menuitem', { name: /Júpiter/i });
+    fireEvent.click(jupiterMenuItem);
 
     await waitFor(
       () => {
-        expect(screen.getByRole('heading', { name: 'Strong Performance' })).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'Oficina Maralex' })).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'Desafio Técnico Onfly' })).toBeInTheDocument();
+        expect(screen.getByText('Faculdade Pitágoras')).toBeInTheDocument();
+        expect(screen.getByText('SENAI')).toBeInTheDocument();
+        expect(screen.getByText('Visual.com')).toBeInTheDocument();
       },
       { timeout: 4000 },
     );
 
-    // Switch to Contact panel
-    const contactButtons = screen.getAllByRole('button', { name: /Contato/i });
-    fireEvent.click(contactButtons[0]!);
+    // Open Technologies + Knowledge Constellation
+    const techButtons = screen.getAllByRole('button', { name: /Tecnologias/i });
+    fireEvent.click(techButtons[0]!);
 
     await waitFor(
       () => {
-        expect(screen.getByText('Contagem, Minas Gerais, Brasil')).toBeInTheDocument();
-        expect(screen.getByText('/in/edmarasajunior')).toBeInTheDocument();
-        expect(screen.getByText('@EdmarAraujoDev')).toBeInTheDocument();
+        expect(screen.getByText('Knowledge Constellation')).toBeInTheDocument();
       },
       { timeout: 4000 },
     );
+
+    // Open Technical Overview panel
+    const techOverviewBtn = screen.getByRole('button', { name: 'Arquitetura' });
+    fireEvent.click(techOverviewBtn);
+
+    await waitFor(
+      () => {
+        expect(screen.getByText('Technical Overview')).toBeInTheDocument();
+        expect(screen.getByText('EdmarAraujoDev/EDMARVERSE')).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+
+    // Escape returns cleanly to overview
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByText('Technical Overview')).not.toBeInTheDocument();
+    });
+
+    // Click Timeline 2.0 milestone (2018 SENAI)
+    const senaiMilestoneBtn = screen.getByRole('button', { name: /Fev 2018/i });
+    fireEvent.click(senaiMilestoneBtn);
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Conclusão do curso Técnico em Eletrotécnica pelo SENAI/i),
+      ).toBeInTheDocument();
+    });
   });
 
   it('toggles language between PT and EN', () => {

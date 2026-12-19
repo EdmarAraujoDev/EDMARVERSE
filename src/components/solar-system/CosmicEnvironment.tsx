@@ -243,8 +243,9 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
     meteorTailGeo,
   ]);
 
-  useFrame((state, delta) => {
+  useFrame((state, rawDelta) => {
     if (!isAnimating) return;
+    const delta = Math.min(rawDelta, 0.05);
 
     const t = state.clock.elapsedTime;
     if (skyMeshRef.current) skyMeshRef.current.rotation.y += delta * 0.003;

@@ -10,7 +10,6 @@ const SolarSystemCanvas = lazy(() =>
   })),
 );
 import { celestialBodiesData, celestialBodiesMap } from './data/celestialBodies';
-import { planetsData } from './data/planets';
 import { profileData } from './data/profile';
 import { uiStrings } from './data/i18n';
 import { useUniversePerformance } from './hooks/useUniversePerformance';
@@ -348,21 +347,16 @@ export function App() {
             className="pointer-events-none fixed inset-x-0 bottom-[74px] md:bottom-[118px] z-20 flex flex-col items-center px-4"
           >
             <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5">
-              {perf.isMobile &&
-                planetsData.map((planet) => (
-                  <button
-                    key={planet.id}
-                    type="button"
-                    onClick={() => handleSelectPlanet(planet.id)}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-slate-100 hud-glass-subtle"
-                  >
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: planet.primaryColor }}
-                    />
-                    <span>{planet.shortName[locale]}</span>
-                  </button>
-                ))}
+              {perf.isMobile && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectBody('sun')}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-amber-100 hud-glass-subtle"
+                >
+                  <span className="h-2 w-2 rounded-full bg-amber-400" />
+                  <span>{locale === 'pt' ? 'Sistema Solar (10)' : 'Solar System (10)'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => handleSelectNav('projects')}
