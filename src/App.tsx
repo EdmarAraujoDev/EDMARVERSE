@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Rocket } from 'lucide-react';
 import { TopNavbar } from './components/navigation/TopNavbar';
 import { CelestialContextCard } from './components/panels/CelestialContextCard';
 import { UniverseBottomRightControls } from './components/controls/UniverseBottomRightControls';
 import type { CameraRigHandle } from './components/solar-system/CameraRig';
 import { Universe2DFallback } from './components/solar-system/Universe2DFallback';
 import { JourneyTimeline } from './components/timeline/JourneyTimeline';
-import { celestialBodiesData } from './data/celestialBodies';
+import { celestialBodiesData, celestialBodiesMap } from './data/celestialBodies';
 import { useUniversePerformance } from './hooks/useUniversePerformance';
 import type {
   CelestialBodyId,
@@ -79,9 +80,21 @@ export function App() {
   const [loadedBodiesCount, setLoadedBodiesCount] = useState<number>(celestialBodiesData.length);
   const [webglVersion, setWebglVersion] = useState<'WebGL2' | 'WebGL' | '2D'>('WebGL2');
   const [resetTrigger, setResetTrigger] = useState(0);
+  const [isFlightMode, setIsFlightMode] = useState(false);
+  const [hasActivatedFlight, setHasActivatedFlight] = useState(false);
+  const [resetFlightTrigger, setResetFlightTrigger] = useState(0);
+  const [flightNearestBody, setFlightNearestBody] = useState<CelestialBodyId | null>(null);
+  const [flightAtBoundary, setFlightAtBoundary] = useState(false);
 
   const cameraRigRef = useRef<CameraRigHandle>(null);
   const perf = useUniversePerformance();
+
+  const isTouchOnlyDevice =
+    perf.isMobile ||
+    (typeof window !== 'undefined' &&
+      window.matchMedia('(pointer: coarse)').matches &&
+      !window.matchMedia('(pointer: fine)').matches);
+  const canUseFlightMode = perf.webglSupported && !isTouchOnlyDevice;
 
   const selectedPlanet: OrbitingBodyId | null =
     selectedBody && selectedBody !== 'sun' ? selectedBody : null;
@@ -110,6 +123,9 @@ export function App() {
   })();
 
   const handleResetOverview = useCallback(() => {
+    setIsFlightMode(false);
+    setFlightNearestBody(null);
+    setFlightAtBoundary(false);
     setSelectedBody(null);
     setActivePanel(null);
     setSelectedTechId(null);
@@ -118,7 +134,37 @@ export function App() {
     setResetTrigger((prev) => prev + 1);
   }, []);
 
+  const handleExitFlight = useCallback(() => {
+    setIsFlightMode(false);
+    setFlightNearestBody(null);
+    setFlightAtBoundary(false);
+    setResetTrigger((prev) => prev + 1);
+  }, []);
+
+  const handleToggleFlightMode = useCallback(() => {
+    setIsFlightMode((prev) => {
+      if (!prev) {
+        setHasActivatedFlight(true);
+        setActivePanel(null);
+        setSelectedBody(null);
+        setSelectedMilestoneId(null);
+        setSelectedTechId(null);
+        setHoveredBody(null);
+        setFlightNearestBody(null);
+        setFlightAtBoundary(false);
+        return true;
+      }
+      setFlightNearestBody(null);
+      setFlightAtBoundary(false);
+      setResetTrigger((r) => r + 1);
+      return false;
+    });
+  }, []);
+
   const openBodyDetailDrawer = useCallback((bodyId: CelestialBodyId) => {
+    setIsFlightMode(false);
+    setFlightNearestBody(null);
+    setFlightAtBoundary(false);
     setSelectedMilestoneId(null);
     setSelectedTechId(null);
     setSelectedBody(bodyId);
@@ -148,6 +194,9 @@ export function App() {
 
   const handleSelectNav = useCallback(
     (section: NavSection) => {
+      setIsFlightMode(false);
+      setFlightNearestBody(null);
+      setFlightAtBoundary(false);
       setSelectedMilestoneId(null);
       if (section === 'home') {
         handleResetOverview();
@@ -219,6 +268,7 @@ export function App() {
   }, [activePanel, selectedBody]);
 
   useEffect(() => {
+    if (isFlightMode) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const isEditable =
@@ -251,9 +301,12 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleResetOverview, isDetailDrawerOpen, openBodyDetailDrawer, selectedBody]);
+  }, [handleResetOverview, isDetailDrawerOpen, isFlightMode, openBodyDetailDrawer, selectedBody]);
 
   const effectiveWebgl = perf.webglSupported ? webglVersion : '2D';
+  const nearestFlightBodyConfig = flightNearestBody
+    ? celestialBodiesMap.get(flightNearestBody)
+    : undefined;
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#030712] text-slate-100">
@@ -265,10 +318,13 @@ export function App() {
         loadedBodiesCount={loadedBodiesCount}
         isOverview={isOverview}
         isOrbitPaused={isOrbitPaused}
+        isFlightMode={isFlightMode}
+        canUseFlightMode={canUseFlightMode}
         onSelectNav={handleSelectNav}
         onSelectBody={openBodyDetailDrawer}
         onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
         onToggleOrbitPause={() => setIsOrbitPaused((prev) => !prev)}
+        onToggleFlightMode={handleToggleFlightMode}
         onResetOverview={handleResetOverview}
       />
 
@@ -291,6 +347,9 @@ export function App() {
             activeContextBody={activeContextBody}
             hoveredBody={hoveredBody}
             isDetailDrawerOpen={isDetailDrawerOpen}
+            isFlightMode={isFlightMode}
+            hasActivatedFlight={hasActivatedFlight}
+            resetFlightTrigger={resetFlightTrigger}
             showConstellations={showConstellations}
             selectedTechId={selectedTechId}
             isOverview={isOverview}
@@ -303,6 +362,10 @@ export function App() {
             onHoverBodyChange={setHoveredBody}
             onSelectTech={handleSelectTech}
             onClearSelection={handleResetOverview}
+            onFlightNearestBodyChange={setFlightNearestBody}
+            onFlightBoundaryWarningChange={setFlightAtBoundary}
+            onFlightExploreNearest={openBodyDetailDrawer}
+            onExitFlight={handleExitFlight}
             fallback={
               <Universe2DFallback
                 locale={locale}
@@ -315,15 +378,75 @@ export function App() {
         </Suspense>
 
         {/* Top-Left Contextual Celestial Body Card */}
-        {(!isDetailDrawerOpen || activePanel?.kind === 'planet' || activePanel?.kind === 'sun') && (
-          <CelestialContextCard
-            locale={locale}
-            activeBodyId={activeContextBody}
-            isSelectedInScene={selectedBody !== null}
-            onExploreBody={openBodyDetailDrawer}
-            onNavigateSection={handleSelectNav}
-            onResetOverview={handleResetOverview}
-          />
+        {!isFlightMode &&
+          (!isDetailDrawerOpen ||
+            activePanel?.kind === 'planet' ||
+            activePanel?.kind === 'sun') && (
+            <CelestialContextCard
+              locale={locale}
+              activeBodyId={activeContextBody}
+              isSelectedInScene={selectedBody !== null}
+              onExploreBody={openBodyDetailDrawer}
+              onNavigateSection={handleSelectNav}
+              onResetOverview={handleResetOverview}
+            />
+          )}
+
+        {/* Flight Mode Minimal Key Guide + Proximity / Boundary Pills */}
+        {isFlightMode && (
+          <>
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              onWheel={(e) => e.stopPropagation()}
+              className="fixed bottom-4 left-3 sm:left-6 z-30 flex items-center gap-2.5 rounded-xl px-3.5 py-2 hud-glass text-[11px] text-slate-200"
+            >
+              <Rocket className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+              <span>
+                {locale === 'pt'
+                  ? 'WASD Mover • Espaço/Ctrl Altura • Shift Boost • F Explorar • R Reset • Esc Sair'
+                  : 'WASD Move • Space/Ctrl Altitude • Shift Boost • F Explore • R Reset • Esc Exit'}
+              </span>
+            </div>
+
+            {(nearestFlightBodyConfig || flightAtBoundary) && (
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                onWheel={(e) => e.stopPropagation()}
+                aria-live="polite"
+                className="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5"
+              >
+                {flightAtBoundary && (
+                  <button
+                    type="button"
+                    onClick={() => setResetFlightTrigger((prev) => prev + 1)}
+                    className="rounded-full border border-amber-400/50 bg-amber-950/80 px-4 py-1.5 text-xs font-medium text-amber-100 backdrop-blur-md hover:bg-amber-900/90 transition-colors"
+                  >
+                    {locale === 'pt'
+                      ? 'Limite do Sistema Solar — Pressione [R] para retornar'
+                      : 'Solar System Boundary — Press [R] to return'}
+                  </button>
+                )}
+
+                {nearestFlightBodyConfig && (
+                  <button
+                    type="button"
+                    onClick={() => openBodyDetailDrawer(nearestFlightBodyConfig.id)}
+                    className="rounded-full border border-sky-400/50 px-4 py-1.5 text-xs font-semibold text-white hud-glass hover:border-sky-300 transition-colors"
+                  >
+                    <span
+                      className="mr-2 inline-block h-2 w-2 rounded-full align-middle"
+                      style={{ backgroundColor: nearestFlightBodyConfig.primaryColor }}
+                    />
+                    <span>
+                      {locale === 'pt'
+                        ? `Perto de ${nearestFlightBodyConfig.name.pt} — Pressione [F] para explorar`
+                        : `Near ${nearestFlightBodyConfig.name.en} — Press [F] to explore`}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
 
         {/* Contextual Detailed Panels */}
@@ -377,20 +500,23 @@ export function App() {
       </main>
 
       {/* Bottom-Center Chronological Timeline */}
-      <JourneyTimeline
-        locale={locale}
-        selectedMilestoneId={selectedMilestoneId}
-        prefersReducedMotion={perf.prefersReducedMotion}
-        onSelectMilestone={handleSelectMilestone}
-        onOpenFullJourney={() => handleSelectNav('journey')}
-        onNavigateTarget={handleNavigateTimelineTarget}
-      />
+      {!isFlightMode && (
+        <JourneyTimeline
+          locale={locale}
+          selectedMilestoneId={selectedMilestoneId}
+          prefersReducedMotion={perf.prefersReducedMotion}
+          onSelectMilestone={handleSelectMilestone}
+          onOpenFullJourney={() => handleSelectNav('journey')}
+          onNavigateTarget={handleNavigateTimelineTarget}
+        />
+      )}
 
       {/* Bottom-Right Camera D-Pad, Knowledge Constellations Switch & Telemetry */}
       <UniverseBottomRightControls
         locale={locale}
         webglVersion={effectiveWebgl}
         showConstellations={showConstellations}
+        isFlightMode={isFlightMode}
         onNudgeCamera={(az, pol) => cameraRigRef.current?.nudgeOrbit(az, pol)}
         onFocusSun={() => setSelectedBody('sun')}
         onResetOverview={handleResetOverview}

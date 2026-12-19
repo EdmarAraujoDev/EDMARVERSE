@@ -163,6 +163,16 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
       expect(screen.queryByText('Technical Overview')).not.toBeInTheDocument();
     });
 
+    // Toggle Rocket Flight Mode on desktop and verify mini key guide + exit
+    const rocketBtn = screen.getByRole('button', { name: /Modo Foguete/i });
+    fireEvent.click(rocketBtn);
+    expect(screen.getByText(/WASD Mover • Espaço\/Ctrl Altura • Shift Boost/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sair do Voo/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Sair do Voo/i }));
+    expect(
+      screen.queryByText(/WASD Mover • Espaço\/Ctrl Altura • Shift Boost/i),
+    ).not.toBeInTheDocument();
+
     // Click chronological timeline milestone (Fev 2018 SENAI)
     const senaiMilestoneBtn = screen.getByRole('button', { name: /Fev 2018/i });
     fireEvent.click(senaiMilestoneBtn);

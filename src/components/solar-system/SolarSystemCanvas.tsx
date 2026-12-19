@@ -1,5 +1,6 @@
 import {
   Component,
+  lazy,
   Suspense,
   useEffect,
   useMemo,
@@ -27,6 +28,12 @@ import { CameraRig, type CameraRigHandle } from './CameraRig';
 import { CosmicEnvironment } from './CosmicEnvironment';
 import { Sun } from './Sun';
 
+const RocketFlightActor = lazy(() =>
+  import('./RocketFlightActor').then((m) => ({
+    default: m.RocketFlightActor,
+  })),
+);
+
 interface SolarSystemCanvasProps {
   locale: Locale;
   perf: UniversePerformanceProfile;
@@ -34,6 +41,9 @@ interface SolarSystemCanvasProps {
   activeContextBody: CelestialBodyId;
   hoveredBody: CelestialBodyId | null;
   isDetailDrawerOpen: boolean;
+  isFlightMode: boolean;
+  hasActivatedFlight: boolean;
+  resetFlightTrigger: number;
   showConstellations: boolean;
   selectedTechId: string | null;
   isOverview: boolean;
@@ -48,6 +58,10 @@ interface SolarSystemCanvasProps {
   onHoverBodyChange?: (id: CelestialBodyId | null) => void;
   onSelectTech: (tech: TechnologyNode) => void;
   onClearSelection: () => void;
+  onFlightNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
+  onFlightBoundaryWarningChange: (atBoundary: boolean) => void;
+  onFlightExploreNearest: (bodyId: CelestialBodyId) => void;
+  onExitFlight: () => void;
   fallback: ReactNode;
 }
 
@@ -79,6 +93,9 @@ interface SolarSystemStageProps {
   activeContextBody: CelestialBodyId;
   hoveredBody: CelestialBodyId | null;
   isDetailDrawerOpen: boolean;
+  isFlightMode: boolean;
+  hasActivatedFlight: boolean;
+  resetFlightTrigger: number;
   showConstellations: boolean;
   selectedTechId: string | null;
   isOverview: boolean;
@@ -91,6 +108,10 @@ interface SolarSystemStageProps {
   onSelectBody: (id: CelestialBodyId) => void;
   onHoverBodyChange?: (id: CelestialBodyId | null) => void;
   onSelectTech: (tech: TechnologyNode) => void;
+  onFlightNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
+  onFlightBoundaryWarningChange: (atBoundary: boolean) => void;
+  onFlightExploreNearest: (bodyId: CelestialBodyId) => void;
+  onExitFlight: () => void;
 }
 
 function SolarSystemStage({
@@ -100,6 +121,9 @@ function SolarSystemStage({
   activeContextBody,
   hoveredBody,
   isDetailDrawerOpen,
+  isFlightMode,
+  hasActivatedFlight,
+  resetFlightTrigger,
   showConstellations,
   selectedTechId,
   isOverview,
@@ -112,6 +136,10 @@ function SolarSystemStage({
   onSelectBody,
   onHoverBodyChange,
   onSelectTech,
+  onFlightNearestBodyChange,
+  onFlightBoundaryWarningChange,
+  onFlightExploreNearest,
+  onExitFlight,
 }: SolarSystemStageProps) {
   const models = useSolarSystemModels();
 
@@ -336,6 +364,7 @@ function SolarSystemStage({
         selectedBodyRadius={selectedBodyRadius}
         hoveredBody={hoveredBody}
         isDetailDrawerOpen={isDetailDrawerOpen}
+        isFlightMode={isFlightMode}
         bodyPositionsRef={bodyPositionsRef}
         isMobile={perf.isMobile}
         prefersReducedMotion={perf.prefersReducedMotion}
@@ -343,6 +372,22 @@ function SolarSystemStage({
         onCameraMovedChange={onCameraMovedChange}
         onCameraStateChange={onCameraStateChange}
       />
+
+      {hasActivatedFlight && (
+        <Suspense fallback={null}>
+          <RocketFlightActor
+            active={isFlightMode}
+            isMobile={perf.isMobile}
+            prefersReducedMotion={perf.prefersReducedMotion}
+            bodyPositionsRef={bodyPositionsRef}
+            resetFlightTrigger={resetFlightTrigger}
+            onNearestBodyChange={onFlightNearestBodyChange}
+            onBoundaryWarningChange={onFlightBoundaryWarningChange}
+            onExploreNearest={onFlightExploreNearest}
+            onExitFlight={onExitFlight}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -354,6 +399,9 @@ export function SolarSystemCanvas({
   activeContextBody,
   hoveredBody,
   isDetailDrawerOpen,
+  isFlightMode,
+  hasActivatedFlight,
+  resetFlightTrigger,
   showConstellations,
   selectedTechId,
   isOverview,
@@ -368,6 +416,10 @@ export function SolarSystemCanvas({
   onHoverBodyChange,
   onSelectTech,
   onClearSelection,
+  onFlightNearestBodyChange,
+  onFlightBoundaryWarningChange,
+  onFlightExploreNearest,
+  onExitFlight,
   fallback,
 }: SolarSystemCanvasProps) {
   useEffect(() => {
@@ -408,7 +460,7 @@ export function SolarSystemCanvas({
             onWebglContextDetected?.(gl.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL');
           }}
           onPointerMissed={() => {
-            if (selectedBody) {
+            if (!isFlightMode && selectedBody) {
               onClearSelection();
             }
           }}
@@ -436,6 +488,9 @@ export function SolarSystemCanvas({
               activeContextBody={activeContextBody}
               hoveredBody={hoveredBody}
               isDetailDrawerOpen={isDetailDrawerOpen}
+              isFlightMode={isFlightMode}
+              hasActivatedFlight={hasActivatedFlight}
+              resetFlightTrigger={resetFlightTrigger}
               showConstellations={showConstellations}
               selectedTechId={selectedTechId}
               isOverview={isOverview}
@@ -448,6 +503,10 @@ export function SolarSystemCanvas({
               onSelectBody={onSelectBody}
               onHoverBodyChange={onHoverBodyChange}
               onSelectTech={onSelectTech}
+              onFlightNearestBodyChange={onFlightNearestBodyChange}
+              onFlightBoundaryWarningChange={onFlightBoundaryWarningChange}
+              onFlightExploreNearest={onFlightExploreNearest}
+              onExitFlight={onExitFlight}
             />
           </Suspense>
         </Canvas>

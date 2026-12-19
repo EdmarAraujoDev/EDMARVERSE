@@ -14,6 +14,7 @@ interface CameraRigProps {
   selectedBodyRadius: number;
   hoveredBody: CelestialBodyId | null;
   isDetailDrawerOpen: boolean;
+  isFlightMode: boolean;
   bodyPositionsRef: React.MutableRefObject<Record<CelestialBodyId, THREE.Vector3>>;
   isMobile: boolean;
   prefersReducedMotion: boolean;
@@ -28,6 +29,7 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
     selectedBodyRadius,
     hoveredBody,
     isDetailDrawerOpen,
+    isFlightMode,
     bodyPositionsRef,
     isMobile,
     prefersReducedMotion,
@@ -105,7 +107,7 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
       emitState('transitioning');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBody, isDetailDrawerOpen, isMobile, resetTrigger]);
+  }, [selectedBody, isDetailDrawerOpen, isFlightMode, isMobile, resetTrigger]);
 
   useEffect(() => {
     if (selectedBody) return;
@@ -118,6 +120,7 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
   }, [hoveredBody, selectedBody]);
 
   useFrame((_, rawDelta) => {
+    if (isFlightMode) return;
     const delta = Math.min(rawDelta, 0.05);
     const damp = prefersReducedMotion ? 1 : 1 - Math.exp(-5.0 * delta);
 
@@ -223,6 +226,7 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={!isFlightMode}
       enablePan={false}
       enableDamping
       dampingFactor={0.06}

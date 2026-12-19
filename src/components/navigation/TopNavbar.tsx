@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, Menu, Orbit, Pause, Play, RotateCcw, X } from 'lucide-react';
+import { ChevronDown, Menu, Orbit, Pause, Play, Rocket, RotateCcw, X } from 'lucide-react';
 import { celestialBodiesData } from '../../data/celestialBodies';
 import { uiStrings } from '../../data/i18n';
 import type { CelestialBodyId, Locale, NavSection } from '../../types/portfolio';
@@ -11,10 +11,13 @@ interface TopNavbarProps {
   loadedBodiesCount: number;
   isOverview: boolean;
   isOrbitPaused: boolean;
+  isFlightMode: boolean;
+  canUseFlightMode: boolean;
   onSelectNav: (section: NavSection) => void;
   onSelectBody: (id: CelestialBodyId) => void;
   onToggleLocale: () => void;
   onToggleOrbitPause: () => void;
+  onToggleFlightMode: () => void;
   onResetOverview: () => void;
 }
 
@@ -25,10 +28,13 @@ export function TopNavbar({
   loadedBodiesCount,
   isOverview,
   isOrbitPaused,
+  isFlightMode,
+  canUseFlightMode,
   onSelectNav,
   onSelectBody,
   onToggleLocale,
   onToggleOrbitPause,
+  onToggleFlightMode,
   onResetOverview,
 }: TopNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -219,6 +225,40 @@ export function TopNavbar({
               {locale === 'pt' ? 'CONTATO' : 'CONTACT'}
             </button>
           </nav>
+
+          {/* Discrete Rocket Flight Mode Button (hidden on mobile/touch-only) */}
+          {canUseFlightMode && (
+            <button
+              type="button"
+              onClick={onToggleFlightMode}
+              aria-pressed={isFlightMode}
+              className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-semibold tracking-[0.08em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
+                isFlightMode
+                  ? 'border-sky-400/70 bg-sky-500/25 text-white shadow-[0_0_16px_rgba(56,189,248,0.45)]'
+                  : 'border-white/15 bg-white/[0.06] text-slate-200 hover:border-sky-400/45 hover:text-white'
+              }`}
+              title={
+                isFlightMode
+                  ? locale === 'pt'
+                    ? 'Sair do Modo Foguete (ESC)'
+                    : 'Exit Rocket Mode (ESC)'
+                  : locale === 'pt'
+                    ? 'Pilotar no Universo 3D'
+                    : 'Fly in 3D Universe'
+              }
+            >
+              <Rocket className={`h-3 w-3 ${isFlightMode ? 'text-sky-300' : 'text-slate-300'}`} />
+              <span>
+                {isFlightMode
+                  ? locale === 'pt'
+                    ? 'Sair do Voo'
+                    : 'Exit Flight'
+                  : locale === 'pt'
+                    ? 'Modo Foguete'
+                    : 'Rocket Mode'}
+              </span>
+            </button>
+          )}
 
           {/* 10/10 CORPOS Dynamic Pill Badge */}
           <button
