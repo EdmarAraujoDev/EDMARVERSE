@@ -1,0 +1,9 @@
+Model Information:
+* title: Simple Solar System (Background)
+* source: https://sketchfab.com/3d-models/simple-solar-system-background-e1448a9bebb449dea6c11f7e42021594
+* author: Edmar S A Junior
+
+Model License:
+* license type: CC0 1.0 Universal (Public Domain Dedication)
+* license URL: https://creativecommons.org/publicdomain/zero/1.0/
+* requirements: No restrictions. Anyone can use, copy, modify, distribute, share, and commercially exploit this model worldwide, in any media or format, without requiring permission or attribution.
