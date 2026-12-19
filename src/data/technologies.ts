@@ -5,7 +5,7 @@ export const constellationCategories: ConstellationCategory[] = [
     id: 'languages',
     name: { pt: 'Linguagens', en: 'Languages' },
     color: '#38bdf8',
-    anchor: [-17.4, 5.8, -2.8],
+    anchor: [-23.8, 6.8, -3.5],
     connections: [
       ['javascript', 'typescript'],
       ['javascript', 'python'],
@@ -18,7 +18,7 @@ export const constellationCategories: ConstellationCategory[] = [
     id: 'frontend',
     name: { pt: 'Front-end', en: 'Front-end' },
     color: '#22d3ee',
-    anchor: [-19.4, 0.4, -1.2],
+    anchor: [-26.2, 0.4, -1.5],
     connections: [
       ['html5', 'css3'],
       ['css3', 'tailwind'],
@@ -32,7 +32,7 @@ export const constellationCategories: ConstellationCategory[] = [
     id: 'backend',
     name: { pt: 'Back-end', en: 'Back-end' },
     color: '#60a5fa',
-    anchor: [-17.0, -4.6, -2.5],
+    anchor: [-23.4, -5.4, -3.0],
     connections: [
       ['nodejs', 'expressjs'],
       ['expressjs', 'rest-apis'],
@@ -45,7 +45,7 @@ export const constellationCategories: ConstellationCategory[] = [
     id: 'tools',
     name: { pt: 'Ferramentas', en: 'Tools' },
     color: '#818cf8',
-    anchor: [19.4, 0.4, -1.2],
+    anchor: [26.2, 0.4, -1.5],
     connections: [
       ['git', 'github'],
       ['github', 'github-actions'],
@@ -60,7 +60,7 @@ export const constellationCategories: ConstellationCategory[] = [
     id: 'ai',
     name: { pt: 'Inteligência Artificial', en: 'Artificial Intelligence' },
     color: '#c084fc',
-    anchor: [17.4, 5.8, -2.8],
+    anchor: [23.8, 6.8, -3.5],
     connections: [
       ['gen-ai', 'llms'],
       ['llms', 'ai-agents'],
@@ -77,7 +77,7 @@ export const constellationCategories: ConstellationCategory[] = [
     id: 'swe',
     name: { pt: 'Engenharia de Software', en: 'Software Engineering' },
     color: '#fbbf24',
-    anchor: [17.0, -4.6, -2.5],
+    anchor: [23.4, -5.4, -3.0],
     connections: [
       ['oop', 'clean-code'],
       ['algorithms', 'data-structures'],

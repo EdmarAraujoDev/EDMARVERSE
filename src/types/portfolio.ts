@@ -1,9 +1,47 @@
 export type Locale = 'pt' | 'en';
 
-export type PlanetId = 'about' | 'experience' | 'objectives' | 'courses';
+export type CelestialBodyId =
+  | 'sun'
+  | 'mercury'
+  | 'venus'
+  | 'earth'
+  | 'mars'
+  | 'jupiter'
+  | 'saturn'
+  | 'uranus'
+  | 'neptune'
+  | 'moon';
+
+export type OrbitingBodyId = Exclude<CelestialBodyId, 'sun'>;
+
+/** Mantido como alias para compatibilidade progressiva com painéis e timeline */
+export type PlanetId = OrbitingBodyId;
+
+export type CelestialBodyKind = 'star' | 'planet' | 'moon';
+
+export type CelestialContentSection =
+  | 'identity'
+  | 'about'
+  | 'values'
+  | 'experience'
+  | 'projects'
+  | 'education'
+  | 'technical-skills'
+  | 'tech-ai'
+  | 'courses'
+  | 'objectives';
+
+export type CameraInteractionState = 'overview' | 'hovered' | 'transitioning' | 'selected';
 
 export type NavSection =
-  'home' | 'journey' | 'projects' | 'technologies' | 'education' | 'about' | 'contact';
+  | 'home'
+  | 'journey'
+  | 'projects'
+  | 'technologies'
+  | 'education'
+  | 'about'
+  | 'contact'
+  | 'technical';
 
 export type CourseStatus = 'completed' | 'in_progress' | 'planned';
 
@@ -16,6 +54,22 @@ export type TimelineStatus = 'completed' | 'current' | 'future';
 export interface LocalizedText {
   pt: string;
   en: string;
+}
+
+export interface AcademicCredential {
+  id: string;
+  title: LocalizedText;
+  institution: string;
+  status: CourseStatus;
+  period: LocalizedText;
+  details: LocalizedText;
+}
+
+export interface ProfileValueItem {
+  id: string;
+  title: LocalizedText;
+  description: LocalizedText;
+  accentColor: string;
 }
 
 export interface ProfileData {
@@ -45,21 +99,30 @@ export interface ProfileData {
       value: LocalizedText;
     }>;
   };
+  values: ProfileValueItem[];
   education: {
     degree: LocalizedText;
     status: CourseStatus;
-    expectedGraduation: string;
-    /** Campo preparado para edição pelo titular */
-    institution?: string;
+    startDate: LocalizedText;
+    expectedGraduation: LocalizedText;
+    institution: string;
     focusAreas: LocalizedText[];
+    credentials: AcademicCredential[];
   };
 }
 
-export interface PlanetConfig {
-  id: PlanetId;
+export interface CelestialBodyConfig {
+  id: CelestialBodyId;
+  kind: CelestialBodyKind;
+  gltfNodeName: string;
+  gltfExtraNodeName?: string;
+  parentBodyId?: CelestialBodyId;
+  contentSection: CelestialContentSection;
   name: LocalizedText;
-  /** Rótulo curto exibido na cena 3D para evitar poluição visual */
+  /** Nome curto do corpo celeste exibido em cena */
   shortName: LocalizedText;
+  /** Tema do portfólio associado a este astro */
+  sectionTitle: LocalizedText;
   subtitle: LocalizedText;
   description: LocalizedText;
   orbitRadius: number;
@@ -74,16 +137,22 @@ export interface PlanetConfig {
   atmosphereColor: string;
   hasRings?: boolean;
   ringColor?: string;
-  moonCount?: number;
-  textureVariant: 'terrestrial' | 'volcanic' | 'nebula' | 'cryo';
+  visible: boolean;
 }
+
+export interface OrbitingBodyConfig extends CelestialBodyConfig {
+  id: OrbitingBodyId;
+}
+
+/** Alias de compatibilidade para componentes de astros orbitais */
+export type PlanetConfig = OrbitingBodyConfig;
 
 export interface ExperienceItem {
   id: string;
   sector: LocalizedText;
   organization?: string;
   role: LocalizedText;
-  period?: string;
+  period?: LocalizedText;
   summary: LocalizedText;
   responsibilities: LocalizedText[];
   accentColor: string;
@@ -103,7 +172,7 @@ export interface CourseItem {
   status: CourseStatus;
   topics: string[];
   /** Campos preparados para edição futura — não inventar datas ou certificados */
-  period?: string;
+  period?: LocalizedText;
   certificateUrl?: string;
   notes?: LocalizedText;
 }
@@ -120,6 +189,8 @@ export interface TechnologyNode {
   description: LocalizedText;
   /** Coordenadas relativas dentro da constelação 3D */
   offset: [number, number, number];
+  /** IDs de tecnologias diretamente conectadas (Knowledge Constellation) */
+  relatedIds?: string[];
 }
 
 export interface ConstellationCategory {
@@ -154,6 +225,7 @@ export interface TimelineMilestone {
   details: LocalizedText[];
   status: TimelineStatus;
   targetLink?:
-    | { kind: 'planet'; planetId: PlanetId; label: LocalizedText }
-    | { kind: 'projects'; label: LocalizedText };
+    | { kind: 'body'; bodyId: CelestialBodyId; label: LocalizedText }
+    | { kind: 'projects'; label: LocalizedText }
+    | { kind: 'technologies'; label: LocalizedText };
 }

@@ -1,82 +1,21 @@
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Html } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { NormalizedBodyAsset } from '../../lib/solarModels';
 import { getSoftGlowTexture, getSunCoronaTexture } from '../../lib/textures';
 
 interface SunProps {
+  asset?: NormalizedBodyAsset;
+  radius: number;
   isAnimating: boolean;
   isMobile: boolean;
+  isSelected: boolean;
+  showPill: boolean;
+  pillLabel: string;
   onSelectSun: () => void;
+  onHoverChange?: (hovered: boolean) => void;
 }
-
-const plasmaVertexShader = `
-  varying vec2 vUv;
-  varying vec3 vNormal;
-  varying vec3 vViewPos;
-
-  void main() {
-    vUv = uv;
-    vNormal = normalize(normalMatrix * normal);
-    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-    vViewPos = -mvPos.xyz;
-    gl_Position = projectionMatrix * mvPos;
-  }
-`;
-
-const plasmaFragmentShader = `
-  uniform float uTime;
-  varying vec2 vUv;
-  varying vec3 vNormal;
-  varying vec3 vViewPos;
-
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-  }
-
-  float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
-  }
-
-  float fbm(vec2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 3; i++) {
-      v += a * noise(p);
-      p *= 2.08;
-      a *= 0.5;
-    }
-    return v;
-  }
-
-  void main() {
-    vec2 uv = vUv * vec2(8.0, 4.5);
-    float n1 = fbm(uv + vec2(uTime * 0.14, -uTime * 0.08));
-    float n2 = fbm(uv * 2.1 - vec2(uTime * 0.22, uTime * 0.12) + n1 * 1.45);
-    float burst = pow(clamp(n1 * 0.45 + n2 * 0.72, 0.0, 1.0), 1.35);
-
-    vec3 deepEmber = vec3(0.58, 0.12, 0.02);
-    vec3 solarOrange = vec3(0.98, 0.44, 0.07);
-    vec3 solarGold = vec3(1.0, 0.80, 0.24);
-    vec3 whiteHot = vec3(1.0, 0.97, 0.86);
-
-    vec3 color = mix(deepEmber, solarOrange, smoothstep(0.14, 0.48, burst));
-    color = mix(color, solarGold, smoothstep(0.45, 0.76, burst));
-    color = mix(color, whiteHot, smoothstep(0.76, 0.96, burst));
-
-    float ndotv = clamp(dot(normalize(vNormal), normalize(vViewPos)), 0.0, 1.0);
-    float fresnel = pow(1.0 - ndotv, 2.5);
-    color += vec3(1.0, 0.62, 0.18) * fresnel * 0.95;
-
-    gl_FragColor = vec4(color, 1.0);
-  }
-`;
 
 const godRaysVertexShader = `
   varying vec2 vUv;
@@ -99,43 +38,48 @@ const godRaysFragmentShader = `
     float sB = 0.5 + 0.5 * cos(angle * 11.0 - uTime * 0.30);
     float rayPattern = (sA * sA) * 0.52 + (sB * sB * sB) * 0.44;
 
-    float coreGlow = exp(-r * 4.6);
-    float midGlow = exp(-r * 2.6) * (0.35 + rayPattern * 0.85);
-    float outerEdgeMask = smoothstep(1.0, 0.22, r);
-    float anamorphic = exp(-abs(p.y) * 18.0) * exp(-abs(p.x) * 2.8) * 0.42;
+    float coreGlow = exp(-r * 4.8);
+    float midGlow = exp(-r * 2.8) * (0.28 + rayPattern * 0.65);
+    float outerEdgeMask = smoothstep(1.0, 0.24, r);
 
     vec3 whiteCore = vec3(1.0, 0.96, 0.86);
-    vec3 goldenRay = vec3(1.0, 0.68, 0.22);
-    vec3 cosmicHint = vec3(0.45, 0.78, 1.0);
+    vec3 goldenRay = vec3(1.0, 0.64, 0.18);
 
-    vec3 color = mix(goldenRay, whiteCore, clamp(coreGlow * 1.4, 0.0, 1.0));
-    color = mix(color, cosmicHint, smoothstep(0.28, 0.78, r) * 0.32);
-
-    float intensity = (coreGlow * 0.75 + midGlow * 0.72 + anamorphic) * outerEdgeMask;
-    gl_FragColor = vec4(color, clamp(intensity, 0.0, 0.92));
+    vec3 color = mix(goldenRay, whiteCore, clamp(coreGlow * 1.3, 0.0, 1.0));
+    float intensity = (coreGlow * 0.62 + midGlow * 0.52) * outerEdgeMask;
+    gl_FragColor = vec4(color, clamp(intensity, 0.0, 0.78));
   }
 `;
 
-export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: SunProps) {
+export const Sun = memo(function Sun({
+  asset,
+  radius,
+  isAnimating,
+  isMobile,
+  isSelected,
+  showPill,
+  pillLabel,
+  onSelectSun,
+  onHoverChange,
+}: SunProps) {
   const coreRef = useRef<THREE.Mesh>(null);
-  const flaresGroupRef = useRef<THREE.Group>(null);
   const raysPlaneRef = useRef<THREE.Mesh>(null);
   const particlesRef = useRef<THREE.Points>(null);
+  const [hovered, setHovered] = useState(false);
   const { camera } = useThree();
 
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
   const coronaTexture = useMemo(() => getSunCoronaTexture(), []);
-
-  const plasmaUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
+  const hitboxGeometry = useMemo(() => new THREE.SphereGeometry(1.08, 14, 14), []);
   const godRaysUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
 
   const emberData = useMemo(() => {
-    const count = isMobile ? 45 : 95;
+    const count = isMobile ? 32 : 64;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
       const phi = Math.acos(2 * ((i * 0.6180339) % 1) - 1);
       const theta = i * 2.39996;
-      const r = 2.65 + ((i * 19) % 14) * 0.14;
+      const r = 1.12 + ((i * 19) % 14) * 0.05;
       positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       positions[i * 3 + 1] = r * Math.cos(phi) * 0.85;
       positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
@@ -148,37 +92,35 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
   useEffect(() => {
     return () => {
       emberData.dispose();
+      hitboxGeometry.dispose();
+      document.body.style.cursor = 'auto';
     };
-  }, [emberData]);
+  }, [emberData, hitboxGeometry]);
 
-  useFrame((state, delta) => {
+  useFrame((_, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
     if (raysPlaneRef.current) {
       raysPlaneRef.current.quaternion.copy(camera.quaternion);
     }
     if (!isAnimating) return;
 
-    plasmaUniforms.uTime.value += delta;
     godRaysUniforms.uTime.value += delta;
 
-    if (coreRef.current) coreRef.current.rotation.y += delta * 0.085;
-    if (flaresGroupRef.current) {
-      flaresGroupRef.current.rotation.y -= delta * 0.11;
-      flaresGroupRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 0.35) * 0.18;
-    }
+    if (coreRef.current) coreRef.current.rotation.y += delta * 0.06;
     if (particlesRef.current) {
-      particlesRef.current.rotation.y -= delta * 0.075;
+      particlesRef.current.rotation.y -= delta * 0.065;
     }
   });
 
-  const sunScale = isMobile ? 0.84 : 1;
+  const sunScale = (isMobile ? 0.86 : 1) * radius * (isSelected || hovered ? 1.03 : 1);
 
   return (
     <group scale={sunScale}>
-      <pointLight color="#ffd089" intensity={9.2} distance={105} decay={1.04} />
+      <pointLight color="#ffd89b" intensity={15.0} distance={150} decay={0.82} />
 
-      {/* Volumetric Radial God-Rays Billboard */}
+      {/* Subtle Radial Corona Rays Billboard */}
       <mesh ref={raysPlaneRef} renderOrder={-1}>
-        <planeGeometry args={[20, 20]} />
+        <planeGeometry args={[6.8, 6.8]} />
         <shaderMaterial
           vertexShader={godRaysVertexShader}
           fragmentShader={godRaysFragmentShader}
@@ -189,82 +131,78 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
         />
       </mesh>
 
-      {/* Turbulent Animated Solar Plasma Sphere */}
+      {/* Authentic Normalized GLTF Solar Mesh */}
+      {asset && (
+        <mesh
+          ref={coreRef}
+          geometry={asset.geometry}
+          material={asset.material}
+          raycast={() => null}
+        />
+      )}
+
+      {/* Lightweight Hitbox Sphere for Crisp Raycasting */}
       <mesh
-        ref={coreRef}
+        geometry={hitboxGeometry}
         onClick={(e) => {
           e.stopPropagation();
           onSelectSun();
         }}
-        onPointerOver={() => {
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          setHovered(true);
+          onHoverChange?.(true);
           document.body.style.cursor = 'pointer';
         }}
         onPointerOut={() => {
+          setHovered(false);
+          onHoverChange?.(false);
           document.body.style.cursor = 'auto';
         }}
       >
-        <sphereGeometry args={[2.42, 36, 36]} />
-        <shaderMaterial
-          vertexShader={plasmaVertexShader}
-          fragmentShader={plasmaFragmentShader}
-          uniforms={plasmaUniforms}
-        />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
-      {/* 3D Solar Prominence & Plasma Eruption Loops */}
-      <group ref={flaresGroupRef}>
-        <mesh position={[2.22, 0.52, 0]} rotation={[0.4, 0.2, -0.6]}>
-          <torusGeometry args={[0.62, 0.034, 10, 36, Math.PI * 1.15]} />
-          <meshBasicMaterial
-            color="#fb923c"
-            transparent
-            opacity={0.76}
-            blending={THREE.AdditiveBlending}
-          />
-        </mesh>
-        <mesh position={[-2.12, -0.62, 0.55]} rotation={[-0.5, 0.7, 2.2]}>
-          <torusGeometry args={[0.52, 0.03, 10, 36, Math.PI * 1.1]} />
-          <meshBasicMaterial
-            color="#fbbf24"
-            transparent
-            opacity={0.72}
-            blending={THREE.AdditiveBlending}
-          />
-        </mesh>
-        <mesh position={[0.4, 2.18, -0.6]} rotation={[0.9, -0.3, 0.8]}>
-          <torusGeometry args={[0.46, 0.026, 10, 32, Math.PI * 1.05]} />
-          <meshBasicMaterial
-            color="#f97316"
-            transparent
-            opacity={0.68}
-            blending={THREE.AdditiveBlending}
-          />
-        </mesh>
-      </group>
-
-      {/* Single Consolidated Multi-Band Corona Halo (replaces 3 overlapping sprites) */}
-      <sprite scale={[16.5, 16.5, 1]}>
+      {/* Soft Multi-Band Corona Halo */}
+      <sprite scale={[5.4, 5.4, 1]} raycast={() => null}>
         <spriteMaterial
           map={coronaTexture}
           transparent
-          opacity={0.85}
+          opacity={isSelected || hovered ? 0.88 : 0.72}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
       </sprite>
 
-      {/* Bursting Solar Eruption Particles */}
+      {/* Subtle Solar Particles */}
       <points ref={particlesRef} geometry={emberData}>
         <pointsMaterial
           map={glowTexture}
           color="#fde68a"
-          size={0.22}
+          size={0.11}
           transparent
-          opacity={0.86}
+          opacity={0.72}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
       </points>
+
+      {/* Floating Pill Badge when Active or Hovered */}
+      {(showPill || hovered) && (
+        <Html position={[1.28, 0, 0]} center zIndexRange={[10, 0]}>
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectSun();
+            }}
+            className="whitespace-nowrap rounded-full px-3.5 py-1 text-[11px] font-semibold tracking-wider text-slate-100 hud-glass-subtle hover:border-amber-300/60 transition-colors"
+          >
+            {pillLabel}
+          </button>
+        </Html>
+      )}
     </group>
   );
 });

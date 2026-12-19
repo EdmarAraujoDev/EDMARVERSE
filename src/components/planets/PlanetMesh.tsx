@@ -1,28 +1,34 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { Html } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { Locale, PlanetConfig, PlanetId } from '../../types/portfolio';
-import { computeEllipticalOrbitPositionInto } from '../../lib/orbitMath';
-import {
-  getEarthCloudTexture,
-  getPlanetaryRingTexture,
-  getPlanetTextureBundle,
-  getSoftGlowTexture,
-} from '../../lib/textures';
+import type { NormalizedBodyAsset } from '../../lib/solarModels';
+import { getSoftGlowTexture } from '../../lib/textures';
+import type {
+  CelestialBodyConfig,
+  CelestialBodyId,
+  Locale,
+  OrbitingBodyId,
+} from '../../types/portfolio';
+
+export interface OrbitingBodyHandles {
+  group: THREE.Group | null;
+  spin: THREE.Group | null;
+  moonOrbitRing: THREE.Group | null;
+  atmosphereUniforms: { uColor: { value: THREE.Color }; uIntensity: { value: number } };
+  hovered: boolean;
+}
 
 interface PlanetMeshProps {
-  planet: PlanetConfig;
+  planet: CelestialBodyConfig;
+  asset?: NormalizedBodyAsset;
   locale: Locale;
   isSelected: boolean;
-  isOverview: boolean;
-  isAnimating: boolean;
   isMobile: boolean;
-  textureScale: 'low' | 'standard';
   orbitScale: number;
-  sharedSphereGeometry: THREE.SphereGeometry;
-  planetPositionsRef: React.MutableRefObject<Record<PlanetId, THREE.Vector3>>;
-  onSelect: (id: PlanetId) => void;
+  sharedHitboxGeometry: THREE.SphereGeometry;
+  handlesMapRef: React.MutableRefObject<Partial<Record<OrbitingBodyId, OrbitingBodyHandles>>>;
+  onSelect: (id: CelestialBodyId) => void;
+  onHoverChange?: (id: CelestialBodyId | null) => void;
 }
 
 const atmosphereVertexShader = `
@@ -48,51 +54,23 @@ const atmosphereFragmentShader = `
   }
 `;
 
+const INNER_ORBIT_IDS = new Set<CelestialBodyId>(['mercury', 'venus', 'earth', 'mars']);
+
 export const PlanetMesh = memo(function PlanetMesh({
   planet,
+  asset,
   locale,
   isSelected,
-  isOverview,
-  isAnimating,
   isMobile,
-  textureScale,
   orbitScale,
-  sharedSphereGeometry,
-  planetPositionsRef,
+  sharedHitboxGeometry,
+  handlesMapRef,
   onSelect,
+  onHoverChange,
 }: PlanetMeshProps) {
-  const groupRef = useRef<THREE.Group>(null);
-  const meshRef = useRef<THREE.Mesh>(null);
-  const cloudsRef = useRef<THREE.Mesh>(null);
-  const moonsGroupRef = useRef<THREE.Group>(null);
-  const ringParticlesRef = useRef<THREE.Points>(null);
-  const orbitParticlesRef = useRef<THREE.Points>(null);
-  const angleRef = useRef<number>(planet.initialAngle);
   const [hovered, setHovered] = useState(false);
 
-  const pbr = useMemo(
-    () =>
-      getPlanetTextureBundle(
-        planet.textureVariant,
-        planet.primaryColor,
-        planet.secondaryColor,
-        textureScale,
-      ),
-    [planet.textureVariant, planet.primaryColor, planet.secondaryColor, textureScale],
-  );
-
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
-  const earthCloudTexture = useMemo(
-    () => (planet.textureVariant === 'terrestrial' ? getEarthCloudTexture(textureScale) : null),
-    [planet.textureVariant, textureScale],
-  );
-
-  const ringTexture = useMemo(
-    () => (planet.hasRings ? getPlanetaryRingTexture(planet.ringColor ?? '#d8b4fe') : null),
-    [planet.hasRings, planet.ringColor],
-  );
-
-  const normalScale = useMemo(() => new THREE.Vector2(1.2, 1.2), []);
 
   const orbitEllipseScaleZ = useMemo(
     () => Math.sqrt(Math.max(0.1, 1 - planet.eccentricity * planet.eccentricity)),
@@ -102,218 +80,131 @@ export const PlanetMesh = memo(function PlanetMesh({
   const atmosphereUniforms = useMemo(
     () => ({
       uColor: { value: new THREE.Color(planet.atmosphereColor) },
-      uIntensity: { value: 1.05 },
+      uIntensity: { value: 0.55 },
     }),
     [planet.atmosphereColor],
   );
 
-  const radius = planet.radius * (isMobile ? 0.85 : 1);
-  const scaledOrbitRadius = planet.orbitRadius * orbitScale;
+  const bodyId = planet.id as OrbitingBodyId;
+  const isMoon = planet.kind === 'moon';
+  const isInnerOrbit = INNER_ORBIT_IDS.has(planet.id);
+  const radius = planet.radius * (isMobile ? 0.84 : 1);
+  const effectiveOrbitScale = isMoon ? (isMobile ? 0.84 : 1) : orbitScale;
+  const scaledOrbitRadius = planet.orbitRadius * effectiveOrbitScale;
 
-  // Bake orbit stream particles once in local XY ring; rotated smoothly on GPU via rotation.z
-  const orbitParticlesGeo = useMemo(() => {
-    const count = isMobile ? 6 : 12;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i += 1) {
-      const a = (i / count) * Math.PI * 2;
-      positions[i * 3] = Math.cos(a) * scaledOrbitRadius;
-      positions[i * 3 + 1] = Math.sin(a) * scaledOrbitRadius;
-      positions[i * 3 + 2] = 0;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    return geo;
-  }, [isMobile, scaledOrbitRadius]);
-
-  const localParticlesGeo = useMemo(() => {
-    const count = planet.hasRings ? (isMobile ? 32 : 68) : isMobile ? 12 : 24;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i += 1) {
-      const a = (i / count) * Math.PI * 2 + ((i * 7) % 11) * 0.1;
-      const dist = planet.hasRings
-        ? radius * (1.36 + ((i * 13) % 10) * 0.082)
-        : radius * (1.42 + ((i * 17) % 10) * 0.065);
-      positions[i * 3] = Math.cos(a) * dist;
-      positions[i * 3 + 1] = (((i * 23) % 10) - 4.5) * (planet.hasRings ? 0.022 : 0.06);
-      positions[i * 3 + 2] = Math.sin(a) * dist;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    return geo;
-  }, [planet.hasRings, isMobile, radius]);
-
-  const moons = useMemo(() => {
-    const count = planet.moonCount ?? 1;
-    return Array.from({ length: count }, (_, idx) => ({
-      id: idx,
-      distance: radius * (1.65 + idx * 0.52),
-      size: radius * (0.14 - idx * 0.025),
-      tilt: idx === 0 ? 0.25 : -0.32,
-      phase: idx * 2.4,
-    }));
-  }, [planet.moonCount, radius]);
+  const handleEntry = useMemo<OrbitingBodyHandles>(
+    () => ({
+      group: null,
+      spin: null,
+      moonOrbitRing: null,
+      atmosphereUniforms,
+      hovered: false,
+    }),
+    [atmosphereUniforms],
+  );
 
   useEffect(() => {
-    const target = planetPositionsRef.current[planet.id];
-    computeEllipticalOrbitPositionInto(
-      target,
-      planet.orbitRadius,
-      planet.eccentricity,
-      angleRef.current,
-      planet.orbitInclination,
-      orbitScale,
-    );
-    if (groupRef.current) {
-      groupRef.current.position.copy(target);
-    }
-  }, [
-    planet.id,
-    planet.orbitRadius,
-    planet.eccentricity,
-    planet.orbitInclination,
-    orbitScale,
-    planetPositionsRef,
-  ]);
+    handleEntry.hovered = hovered;
+  }, [handleEntry, hovered]);
 
   useEffect(() => {
+    const handlesMap = handlesMapRef.current;
+    handlesMap[bodyId] = handleEntry;
     return () => {
+      delete handlesMap[bodyId];
       document.body.style.cursor = 'auto';
-      orbitParticlesGeo.dispose();
-      localParticlesGeo.dispose();
     };
-  }, [orbitParticlesGeo, localParticlesGeo]);
+  }, [bodyId, handleEntry, handlesMapRef]);
 
-  useFrame((_, delta) => {
-    const damp = 1 - Math.exp(-8 * delta);
+  const setBodyHovered = (next: boolean) => {
+    setHovered(next);
+    onHoverChange?.(next ? planet.id : null);
+    document.body.style.cursor = next ? 'pointer' : 'auto';
+  };
 
-    if (groupRef.current) {
-      const targetScale = hovered || isSelected ? 1.13 : 1.0;
-      if (Math.abs(groupRef.current.scale.x - targetScale) > 0.001) {
-        const nextScale = THREE.MathUtils.lerp(groupRef.current.scale.x, targetScale, damp);
-        groupRef.current.scale.setScalar(nextScale);
-      }
-    }
+  if (!planet.visible) return null;
 
-    const targetRim = isSelected ? 1.55 : hovered ? 1.38 : 1.04;
-    if (Math.abs(atmosphereUniforms.uIntensity.value - targetRim) > 0.005) {
-      atmosphereUniforms.uIntensity.value = THREE.MathUtils.lerp(
-        atmosphereUniforms.uIntensity.value,
-        targetRim,
-        damp,
-      );
-    }
-
-    if (!isAnimating) return;
-
-    if (!isSelected && !hovered) {
-      angleRef.current += delta * planet.orbitSpeed;
-      const target = planetPositionsRef.current[planet.id];
-      computeEllipticalOrbitPositionInto(
-        target,
-        planet.orbitRadius,
-        planet.eccentricity,
-        angleRef.current,
-        planet.orbitInclination,
-        orbitScale,
-      );
-      if (groupRef.current) {
-        groupRef.current.position.copy(target);
-      }
-    }
-
-    if (meshRef.current) meshRef.current.rotation.y += delta * planet.rotationSpeed;
-    if (cloudsRef.current) cloudsRef.current.rotation.y += delta * (planet.rotationSpeed * 1.28);
-    if (moonsGroupRef.current)
-      moonsGroupRef.current.rotation.y += delta * (planet.rotationSpeed * 2.2);
-    if (ringParticlesRef.current) ringParticlesRef.current.rotation.y -= delta * 0.28;
-    if (orbitParticlesRef.current) {
-      orbitParticlesRef.current.rotation.z += delta * (planet.orbitSpeed * 1.45);
-    }
-  });
+  const defaultOrbitColor = isMoon ? '#94a3b8' : isInnerOrbit ? '#d97706' : '#64748b';
+  const activeOrbitColor = planet.atmosphereColor;
 
   return (
     <group>
-      {/* 3D Sculpted Metallic Orbit + GPU-Rotated Stream Particles */}
+      {/* Ultra-thin Translucent 3D Elliptical Orbit Line */}
       <group
-        rotation={[Math.PI / 2 - planet.orbitInclination, 0, 0]}
-        scale={[1, orbitEllipseScaleZ, 1]}
+        ref={(el) => {
+          if (isMoon) handleEntry.moonOrbitRing = el;
+        }}
       >
-        <mesh scale={[1, 1, 0.35]}>
-          <torusGeometry
-            args={[scaledOrbitRadius, isSelected ? 0.048 : hovered ? 0.04 : 0.026, 10, 112]}
-          />
-          <meshStandardMaterial
-            color={isSelected || hovered ? planet.atmosphereColor : '#38bdf8'}
-            emissive={isSelected || hovered ? planet.atmosphereColor : '#1d4ed8'}
-            emissiveIntensity={isSelected ? 0.95 : hovered ? 0.68 : 0.34}
-            metalness={0.86}
-            roughness={0.18}
-            transparent
-            opacity={isSelected ? 0.94 : hovered ? 0.85 : 0.64}
-          />
-        </mesh>
-
-        <points ref={orbitParticlesRef} geometry={orbitParticlesGeo}>
-          <pointsMaterial
-            map={glowTexture}
-            color={planet.atmosphereColor}
-            size={isMobile ? 0.16 : 0.22}
-            transparent
-            opacity={hovered || isSelected ? 0.95 : 0.68}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-          />
-        </points>
+        <group
+          rotation={[Math.PI / 2 - planet.orbitInclination, 0, 0]}
+          scale={[1, orbitEllipseScaleZ, 1]}
+        >
+          <mesh scale={[1, 1, 0.35]} raycast={() => null}>
+            <torusGeometry
+              args={[
+                scaledOrbitRadius,
+                isSelected ? 0.022 : hovered ? 0.018 : isMoon ? 0.008 : 0.011,
+                8,
+                isMoon ? 64 : 112,
+              ]}
+            />
+            <meshBasicMaterial
+              color={isSelected || hovered ? activeOrbitColor : defaultOrbitColor}
+              transparent
+              opacity={isSelected ? 0.85 : hovered ? 0.72 : isMoon ? 0.34 : 0.28}
+              depthWrite={false}
+            />
+          </mesh>
+        </group>
       </group>
 
-      {/* Orbiting Planet Assembly */}
-      <group ref={groupRef}>
-        <mesh
-          ref={meshRef}
-          geometry={sharedSphereGeometry}
+      {/* Orbiting Celestial Body Assembly */}
+      <group
+        ref={(el) => {
+          handleEntry.group = el;
+        }}
+      >
+        {/* Spinning Authentic GLTF Model */}
+        <group
+          ref={(el) => {
+            handleEntry.spin = el;
+          }}
           scale={radius}
+        >
+          {asset && (
+            <mesh geometry={asset.geometry} material={asset.material} raycast={() => null} />
+          )}
+
+          {asset?.extraGeometry && asset.extraMaterial && (
+            <mesh
+              geometry={asset.extraGeometry}
+              material={asset.extraMaterial}
+              raycast={() => null}
+            />
+          )}
+        </group>
+
+        {/* Lightweight Sphere Hitbox for Raycasting */}
+        <mesh
+          geometry={sharedHitboxGeometry}
+          scale={radius * (planet.hasRings ? 1.65 : 1.35)}
           onClick={(e) => {
             e.stopPropagation();
             onSelect(planet.id);
           }}
           onPointerOver={(e) => {
             e.stopPropagation();
-            setHovered(true);
-            document.body.style.cursor = 'pointer';
+            setBodyHovered(true);
           }}
           onPointerOut={() => {
-            setHovered(false);
-            document.body.style.cursor = 'auto';
+            setBodyHovered(false);
           }}
         >
-          <meshStandardMaterial
-            map={pbr.map}
-            normalMap={pbr.normalMap}
-            normalScale={normalScale}
-            roughnessMap={pbr.roughnessMap}
-            roughness={0.92}
-            metalness={0.08}
-            emissive={planet.textureVariant === 'terrestrial' ? '#fde68a' : planet.primaryColor}
-            emissiveMap={pbr.emissiveMap}
-            emissiveIntensity={isSelected ? 0.42 : hovered ? 0.35 : 0.22}
-          />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
 
-        {/* Rotating Translucent Cloud Layer for Earth-like Terrestrial Planet */}
-        {earthCloudTexture && (
-          <mesh ref={cloudsRef} geometry={sharedSphereGeometry} scale={radius * 1.016}>
-            <meshStandardMaterial
-              map={earthCloudTexture}
-              transparent
-              opacity={0.78}
-              roughness={0.9}
-              depthWrite={false}
-            />
-          </mesh>
-        )}
-
-        {/* Soft Feathered Atmospheric Fresnel Rim */}
-        <mesh geometry={sharedSphereGeometry} scale={radius * 1.028}>
+        {/* Subtle Atmospheric Fresnel Rim */}
+        <mesh geometry={sharedHitboxGeometry} scale={radius * 1.03} raycast={() => null}>
           <shaderMaterial
             vertexShader={atmosphereVertexShader}
             fragmentShader={atmosphereFragmentShader}
@@ -324,88 +215,25 @@ export const PlanetMesh = memo(function PlanetMesh({
           />
         </mesh>
 
-        {/* Subtle Atmospheric Aura Halo */}
-        <sprite scale={[radius * 3.1, radius * 3.1, 1]}>
+        {/* Subtle Aura Halo */}
+        <sprite scale={[radius * 2.5, radius * 2.5, 1]} raycast={() => null}>
           <spriteMaterial
             map={glowTexture}
             color={planet.atmosphereColor}
             transparent
-            opacity={isSelected || hovered ? 0.34 : 0.18}
+            opacity={isSelected || hovered ? 0.28 : 0.08}
             depthWrite={false}
             blending={THREE.AdditiveBlending}
           />
         </sprite>
 
-        {/* 3D Planetary Rings + Particle Dust */}
-        {planet.hasRings && ringTexture && (
-          <group rotation={[0.38, 0.2, 0.24]}>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <ringGeometry args={[radius * 1.38, radius * 2.18, 56]} />
-              <meshBasicMaterial
-                map={ringTexture}
-                transparent
-                opacity={0.82}
-                side={THREE.DoubleSide}
-                depthWrite={false}
-              />
-            </mesh>
-            <points ref={ringParticlesRef} geometry={localParticlesGeo}>
-              <pointsMaterial
-                map={glowTexture}
-                color={planet.ringColor ?? planet.atmosphereColor}
-                size={0.075}
-                transparent
-                opacity={0.78}
-                depthWrite={false}
-                blending={THREE.AdditiveBlending}
-              />
-            </points>
-          </group>
-        )}
-
-        {/* Micro-debris for non-ringed planets */}
-        {!planet.hasRings && (
-          <points ref={ringParticlesRef} geometry={localParticlesGeo}>
-            <pointsMaterial
-              map={glowTexture}
-              color={planet.atmosphereColor}
-              size={0.065}
-              transparent
-              opacity={0.6}
-              depthWrite={false}
-              blending={THREE.AdditiveBlending}
-            />
-          </points>
-        )}
-
-        {/* Orbiting Satellites / Moons */}
-        <group ref={moonsGroupRef}>
-          {moons.map((moon) => (
-            <group key={moon.id} rotation={[moon.tilt, moon.phase, 0]}>
-              <mesh
-                geometry={sharedSphereGeometry}
-                position={[moon.distance, 0, 0]}
-                scale={moon.size}
-              >
-                <meshStandardMaterial
-                  color="#cbd5e1"
-                  roughness={0.74}
-                  metalness={0.22}
-                  emissive={planet.atmosphereColor}
-                  emissiveIntensity={0.18}
-                />
-              </mesh>
-            </group>
-          ))}
-        </group>
-
-        {/* Clean Concise Planet Label Centered Below Sphere (no backdrop-blur over WebGL) */}
-        {isOverview && (
+        {/* Clean Translucent Floating Pill ONLY on Hover or Selection */}
+        {(hovered || isSelected) && (
           <Html
             center
-            position={[0, -radius * 1.48, 0]}
+            position={[0, -radius * 1.6, 0]}
             distanceFactor={isMobile ? 20 : 18}
-            zIndexRange={[8, 0]}
+            zIndexRange={[10, 0]}
           >
             <button
               type="button"
@@ -414,30 +242,16 @@ export const PlanetMesh = memo(function PlanetMesh({
                 e.stopPropagation();
                 onSelect(planet.id);
               }}
-              onMouseEnter={() => setHovered(true)}
-              onMouseLeave={() => setHovered(false)}
-              className={`group text-center transition-transform duration-200 rounded-full px-3 py-1 border shadow-lg whitespace-nowrap ${
-                hovered
-                  ? 'bg-slate-950/95 border-sky-300/70 shadow-glow scale-105 rounded-xl px-3.5 py-2'
-                  : 'bg-slate-950/90 border-white/20 hover:border-sky-400/50'
-              }`}
-              aria-label={`${planet.name[locale]} — ${planet.subtitle[locale]}`}
+              className="whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold tracking-wider text-white hud-glass-subtle shadow-lg"
             >
-              <div className="flex items-center justify-center gap-1.5">
-                <span
-                  className="h-2 w-2 rounded-full shrink-0"
-                  style={{
-                    backgroundColor: planet.primaryColor,
-                    boxShadow: `0 0 8px ${planet.atmosphereColor}`,
-                  }}
-                />
-                <span className="font-display text-xs font-semibold text-white tracking-wide">
-                  {hovered ? planet.name[locale] : planet.shortName[locale]}
-                </span>
-              </div>
-              {hovered && !isMobile && (
-                <div className="mt-0.5 text-[11px] text-slate-200">{planet.subtitle[locale]}</div>
-              )}
+              <span
+                className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
+                style={{ backgroundColor: planet.primaryColor }}
+              />
+              <span>
+                {planet.shortName[locale].toUpperCase()} —{' '}
+                {planet.sectionTitle[locale].toUpperCase()}
+              </span>
             </button>
           </Html>
         )}

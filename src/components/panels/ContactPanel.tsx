@@ -18,6 +18,8 @@ export function ContactPanel({ locale, onClose }: ContactPanelProps) {
         initial={{ opacity: 0, scale: 0.96, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.25 }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
         aria-label={strings.contactLabel}
         className="pointer-events-auto w-full max-w-[540px] max-h-full overflow-y-auto rounded-3xl hud-glass"
       >

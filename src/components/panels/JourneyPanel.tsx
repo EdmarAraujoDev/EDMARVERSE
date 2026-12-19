@@ -43,6 +43,8 @@ export function JourneyPanel({ locale, onClose }: JourneyPanelProps) {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
         aria-label={strings.timelineLabel}
         className="pointer-events-auto flex h-full max-h-full w-full max-w-[760px] flex-col rounded-3xl hud-glass overflow-hidden"
       >
@@ -53,7 +55,7 @@ export function JourneyPanel({ locale, onClose }: JourneyPanelProps) {
             </span>
             <div>
               <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300">
-                2019 → 2026 → 2030+
+                2014 → 2026 → 2030+
               </div>
               <h2 className="font-display text-lg sm:text-xl font-bold text-white">
                 {strings.timelineLabel}

@@ -15,65 +15,108 @@ export const profileData: ProfileData = {
   links: {
     github: 'https://github.com/EdmarAraujoDev',
     linkedin: 'https://linkedin.com/in/edmarasajunior',
-    // Campos preparados para edição futura pelo titular
     email: undefined,
     website: undefined,
     resumeUrl: undefined,
   },
   about: {
     headline: {
-      pt: 'Engenharia de Software, tecnologia aplicada e evolução contínua.',
-      en: 'Software Engineering, applied technology, and continuous evolution.',
+      pt: 'Engenharia de Software, base técnica multidisciplinar e evolução contínua.',
+      en: 'Software Engineering, multidisciplinary technical foundation, and continuous evolution.',
     },
     summary: {
-      pt: 'Graduando em Engenharia de Software, com trajetória construída entre atendimento, gestão comercial, planejamento operacional na construção civil e desenvolvimento de soluções digitais.',
-      en: 'Software Engineering undergraduate with a background bridging client relations, commercial management, operational planning in civil construction, and digital solution development.',
+      pt: 'Graduando em Engenharia de Software pela Faculdade Pitágoras, Técnico em Eletrotécnica pelo SENAI e Técnico em Computação Júnior II pela Visual.com, com atuação prática entre mercado imobiliário, construção civil, tecnologia autônoma e desenvolvimento de soluções digitais.',
+      en: 'Software Engineering undergraduate at Faculdade Pitágoras, Electrotechnical Technician (SENAI), and Computing Technician Junior II (Visual.com), with hands-on experience across real estate, civil construction, independent tech services, and digital solution development.',
     },
     transition: {
-      pt: 'A transição para a tecnologia nasce da curiosidade prática por resolver problemas reais com organização, clareza arquitetural e uso consciente de ferramentas modernas.',
-      en: 'The transition into technology comes from practical curiosity to solve real problems with organization, architectural clarity, and thoughtful use of modern tools.',
+      pt: 'A transição e consolidação na tecnologia nasce da vivência prática desde os estudos em hardware e computação até a aplicação de arquitetura web, automação, APIs e ferramentas modernas de Inteligência Artificial.',
+      en: 'Growth in technology stems from hands-on roots in hardware and computing through web architecture, automation, APIs, and modern Artificial Intelligence workflows.',
     },
     engineeringFocus: {
-      pt: 'Interesse sólido em Engenharia de Software, desenvolvimento web full-stack, qualidade de código, automação de processos e integração de Inteligência Artificial em fluxos de trabalho.',
-      en: 'Strong interest in Software Engineering, full-stack web development, code quality, process automation, and integrating Artificial Intelligence into real workflows.',
+      pt: 'Foco em Engenharia de Software, desenvolvimento web full-stack, código legível, resolução estruturada de problemas, APIs, bancos de dados e agentes de IA.',
+      en: 'Focused on Software Engineering, full-stack web development, clean readable code, structured problem-solving, APIs, databases, and AI agents.',
     },
     careerVision: {
-      pt: 'Evoluir continuamente como engenheiro de software, aprofundando fundamentos técnicos e construindo base consistente para atuar em projetos de maior complexidade e Engenharia de IA.',
-      en: 'Continuously grow as a software engineer by deepening technical fundamentals and building a solid foundation for complex systems and AI Engineering.',
+      pt: 'Concluir a graduação em Engenharia de Software em julho de 2027, consolidar experiência em projetos de maior complexidade e evoluir em Engenharia de Inteligência Artificial e inglês avançado.',
+      en: 'Complete the Software Engineering Bachelor’s degree in July 2027, contribute to higher-complexity software projects, and advance into AI Engineering and advanced English.',
     },
     highlights: [
       {
-        label: { pt: 'Formação Principal', en: 'Core Degree' },
+        label: { pt: 'Graduação', en: 'Bachelor’s Degree' },
         value: {
-          pt: 'Bacharelado em Engenharia de Software (2022–2027)',
-          en: 'B.Sc. in Software Engineering (2022–2027)',
+          pt: 'Engenharia de Software — Faculdade Pitágoras (2022–2027)',
+          en: 'Software Engineering — Faculdade Pitágoras (2022–2027)',
         },
       },
       {
-        label: { pt: 'Base Operacional', en: 'Operational Background' },
+        label: { pt: 'Formações Técnicas', en: 'Technical Degrees' },
         value: {
-          pt: 'Mercado Imobiliário & Construção Civil',
-          en: 'Real Estate & Civil Construction',
+          pt: 'Eletrotécnica (SENAI) & Computação Jr. II (Visual.com)',
+          en: 'Electrotechnics (SENAI) & Computing Jr. II (Visual.com)',
         },
       },
       {
-        label: { pt: 'Direção Técnica', en: 'Technical Direction' },
+        label: { pt: 'Atuação Atual', en: 'Current Practice' },
         value: {
-          pt: 'Full-Stack Web, Arquitetura & Agentes de IA',
-          en: 'Full-Stack Web, Architecture & AI Agents',
+          pt: 'Autônomo/Freelancer Web & Tech (desde Fev/2022)',
+          en: 'Independent Web & Tech Freelancer (since Feb/2022)',
         },
       },
     ],
   },
+  values: [
+    {
+      id: 'responsibility',
+      title: { pt: 'Responsabilidade e Compromisso', en: 'Responsibility & Ownership' },
+      description: {
+        pt: 'Cumprimento de prazos, acompanhamento ponta a ponta e postura de dono em negociações, obras, suporte técnico e entregas de software.',
+        en: 'Respecting commitments, end-to-end follow-through, and ownership across negotiations, engineering works, support, and software delivery.',
+      },
+      accentColor: '#fbbf24',
+    },
+    {
+      id: 'ethics',
+      title: { pt: 'Ética e Transparência', en: 'Ethics & Transparency' },
+      description: {
+        pt: 'Comunicação clara com clientes e equipes, clareza contratual, precisão técnica e honestidade sobre o que está dominado e o que está em evolução.',
+        en: 'Clear communication with clients and teams, contractual rigor, technical honesty, and transparency regarding mastery and ongoing learning.',
+      },
+      accentColor: '#f59e0b',
+    },
+    {
+      id: 'organization',
+      title: { pt: 'Organização e Método', en: 'Organization & Method' },
+      description: {
+        pt: 'Planejamento estruturado de etapas — tanto na coordenação de equipes e processos quanto na arquitetura modular de código e versionamento.',
+        en: 'Structured stage planning — from coordinating teams and field operations to modular code architecture and version control.',
+      },
+      accentColor: '#38bdf8',
+    },
+    {
+      id: 'analysis',
+      title: { pt: 'Análise e Resolução de Problemas', en: 'Analysis & Problem Solving' },
+      description: {
+        pt: 'Diagnóstico lógico de causa raiz adquirido entre hardware, eletrotécnica, operações reais e depuração de sistemas digitais.',
+        en: 'Logical root-cause diagnostics built across hardware, electrotechnics, real-world operations, and software debugging.',
+      },
+      accentColor: '#c084fc',
+    },
+  ],
   education: {
     degree: {
       pt: 'Bacharelado em Engenharia de Software',
       en: 'Bachelor of Software Engineering',
     },
     status: 'in_progress',
-    expectedGraduation: '2027',
-    // Campo preparado para edição pelo titular
-    institution: undefined,
+    startDate: {
+      pt: 'Fevereiro de 2022',
+      en: 'February 2022',
+    },
+    expectedGraduation: {
+      pt: 'Previsão: Julho de 2027',
+      en: 'Expected: July 2027',
+    },
+    institution: 'Faculdade Pitágoras',
     focusAreas: [
       { pt: 'Fundamentos de Computação e Algoritmos', en: 'Computing Fundamentals & Algorithms' },
       {
@@ -87,6 +130,59 @@ export const profileData: ProfileData = {
       {
         pt: 'Qualidade de Software, Testes e Boas Práticas',
         en: 'Software Quality, Testing & Best Practices',
+      },
+    ],
+    credentials: [
+      {
+        id: 'pitagoras-swe',
+        title: {
+          pt: 'Bacharelado em Engenharia de Software',
+          en: 'Bachelor of Software Engineering',
+        },
+        institution: 'Faculdade Pitágoras',
+        status: 'in_progress',
+        period: {
+          pt: 'Início: Fevereiro de 2022 — Previsão: Julho de 2027',
+          en: 'Started: February 2022 — Expected: July 2027',
+        },
+        details: {
+          pt: 'Formação superior focada em engenharia de requisitos, estruturas de dados, arquitetura de software, desenvolvimento web, bancos de dados e qualidade.',
+          en: 'Undergraduate degree focused on requirements engineering, data structures, software architecture, web development, databases, and quality.',
+        },
+      },
+      {
+        id: 'senai-electrotechnics',
+        title: {
+          pt: 'Técnico em Eletrotécnica',
+          en: 'Electrotechnical Technician',
+        },
+        institution: 'SENAI',
+        status: 'completed',
+        period: {
+          pt: 'Concluído em Fevereiro de 2018',
+          en: 'Completed in February 2018',
+        },
+        details: {
+          pt: 'Formação técnica voltada a sistemas elétricos, leitura de projetos, segurança, diagnóstico e aplicação prática na construção civil.',
+          en: 'Technical qualification focused on electrical systems, blueprint reading, safety, diagnostics, and field execution in construction.',
+        },
+      },
+      {
+        id: 'visualcom-computing',
+        title: {
+          pt: 'Técnico em Computação Júnior II',
+          en: 'Computing Technician Junior II',
+        },
+        institution: 'Visual.com',
+        status: 'completed',
+        period: {
+          pt: 'Concluído em Abril de 2014',
+          en: 'Completed in April 2014',
+        },
+        details: {
+          pt: 'Base técnica inicial em informática, manutenção, arquitetura de computadores e sistemas operacionais.',
+          en: 'Early technical foundation in computing, hardware maintenance, computer assembly, and operating systems.',
+        },
       },
     ],
   },

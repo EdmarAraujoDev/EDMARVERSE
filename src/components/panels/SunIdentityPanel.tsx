@@ -26,6 +26,8 @@ export function SunIdentityPanel({
         initial={{ opacity: 0, scale: 0.96, y: 14 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.24 }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
         aria-label="Edmar Araújo"
         className="pointer-events-auto w-full max-w-[580px] max-h-full overflow-y-auto rounded-3xl hud-glass"
       >
@@ -74,7 +76,7 @@ export function SunIdentityPanel({
                 />
                 <div className="min-w-0">
                   <div className="truncate text-xs font-semibold text-white">
-                    {planet.name[locale]}
+                    {planet.name[locale]} — {planet.sectionTitle[locale]}
                   </div>
                   <div className="truncate text-[10px] text-slate-400">
                     {planet.subtitle[locale]}
