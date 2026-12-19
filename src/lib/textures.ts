@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import type { PlanetConfig, TechnologyNode } from '../types/portfolio';
+import type { TechnologyNode } from '../types/portfolio';
+
+export type ProceduralTextureVariant = 'terrestrial' | 'volcanic' | 'nebula' | 'cryo';
 
 export interface PlanetTextureBundle {
   map: THREE.CanvasTexture;
@@ -50,7 +52,7 @@ function fbm(x: number, y: number, seed: number, octaves = 4): number {
   return value;
 }
 
-const SEED_MAP: Record<PlanetConfig['textureVariant'], number> = {
+const SEED_MAP: Record<ProceduralTextureVariant, number> = {
   terrestrial: 11,
   volcanic: 29,
   nebula: 53,
@@ -111,7 +113,7 @@ function mixRgb(a: RGB, b: RGB, t: number): RGB {
  * Generates realistic astronomical PBR textures with zero per-pixel object allocations.
  */
 export function getPlanetTextureBundle(
-  variant: PlanetConfig['textureVariant'],
+  variant: ProceduralTextureVariant,
   primaryHex: string,
   secondaryHex: string,
   scale: 'low' | 'standard' = 'standard',

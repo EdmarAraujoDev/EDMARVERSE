@@ -74,7 +74,7 @@ export function SunIdentityPanel({
                 />
                 <div className="min-w-0">
                   <div className="truncate text-xs font-semibold text-white">
-                    {planet.name[locale]}
+                    {planet.name[locale]} — {planet.sectionTitle[locale]}
                   </div>
                   <div className="truncate text-[10px] text-slate-400">
                     {planet.subtitle[locale]}

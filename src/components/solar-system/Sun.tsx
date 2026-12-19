@@ -1,82 +1,17 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { NormalizedBodyAsset } from '../../lib/solarModels';
 import { getSoftGlowTexture, getSunCoronaTexture } from '../../lib/textures';
 
 interface SunProps {
+  asset?: NormalizedBodyAsset;
+  radius: number;
   isAnimating: boolean;
   isMobile: boolean;
+  isSelected: boolean;
   onSelectSun: () => void;
 }
-
-const plasmaVertexShader = `
-  varying vec2 vUv;
-  varying vec3 vNormal;
-  varying vec3 vViewPos;
-
-  void main() {
-    vUv = uv;
-    vNormal = normalize(normalMatrix * normal);
-    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-    vViewPos = -mvPos.xyz;
-    gl_Position = projectionMatrix * mvPos;
-  }
-`;
-
-const plasmaFragmentShader = `
-  uniform float uTime;
-  varying vec2 vUv;
-  varying vec3 vNormal;
-  varying vec3 vViewPos;
-
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-  }
-
-  float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
-  }
-
-  float fbm(vec2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 3; i++) {
-      v += a * noise(p);
-      p *= 2.08;
-      a *= 0.5;
-    }
-    return v;
-  }
-
-  void main() {
-    vec2 uv = vUv * vec2(8.0, 4.5);
-    float n1 = fbm(uv + vec2(uTime * 0.14, -uTime * 0.08));
-    float n2 = fbm(uv * 2.1 - vec2(uTime * 0.22, uTime * 0.12) + n1 * 1.45);
-    float burst = pow(clamp(n1 * 0.45 + n2 * 0.72, 0.0, 1.0), 1.35);
-
-    vec3 deepEmber = vec3(0.58, 0.12, 0.02);
-    vec3 solarOrange = vec3(0.98, 0.44, 0.07);
-    vec3 solarGold = vec3(1.0, 0.80, 0.24);
-    vec3 whiteHot = vec3(1.0, 0.97, 0.86);
-
-    vec3 color = mix(deepEmber, solarOrange, smoothstep(0.14, 0.48, burst));
-    color = mix(color, solarGold, smoothstep(0.45, 0.76, burst));
-    color = mix(color, whiteHot, smoothstep(0.76, 0.96, burst));
-
-    float ndotv = clamp(dot(normalize(vNormal), normalize(vViewPos)), 0.0, 1.0);
-    float fresnel = pow(1.0 - ndotv, 2.5);
-    color += vec3(1.0, 0.62, 0.18) * fresnel * 0.95;
-
-    gl_FragColor = vec4(color, 1.0);
-  }
-`;
 
 const godRaysVertexShader = `
   varying vec2 vUv;
@@ -116,7 +51,14 @@ const godRaysFragmentShader = `
   }
 `;
 
-export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: SunProps) {
+export const Sun = memo(function Sun({
+  asset,
+  radius,
+  isAnimating,
+  isMobile,
+  isSelected,
+  onSelectSun,
+}: SunProps) {
   const coreRef = useRef<THREE.Mesh>(null);
   const flaresGroupRef = useRef<THREE.Group>(null);
   const raysPlaneRef = useRef<THREE.Mesh>(null);
@@ -125,17 +67,16 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
 
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
   const coronaTexture = useMemo(() => getSunCoronaTexture(), []);
-
-  const plasmaUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
+  const hitboxGeometry = useMemo(() => new THREE.SphereGeometry(1.08, 14, 14), []);
   const godRaysUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
 
   const emberData = useMemo(() => {
-    const count = isMobile ? 45 : 95;
+    const count = isMobile ? 42 : 88;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
       const phi = Math.acos(2 * ((i * 0.6180339) % 1) - 1);
       const theta = i * 2.39996;
-      const r = 2.65 + ((i * 19) % 14) * 0.14;
+      const r = 1.12 + ((i * 19) % 14) * 0.055;
       positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       positions[i * 3 + 1] = r * Math.cos(phi) * 0.85;
       positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
@@ -148,37 +89,39 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
   useEffect(() => {
     return () => {
       emberData.dispose();
+      hitboxGeometry.dispose();
+      document.body.style.cursor = 'auto';
     };
-  }, [emberData]);
+  }, [emberData, hitboxGeometry]);
 
-  useFrame((state, delta) => {
+  useFrame((state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
     if (raysPlaneRef.current) {
       raysPlaneRef.current.quaternion.copy(camera.quaternion);
     }
     if (!isAnimating) return;
 
-    plasmaUniforms.uTime.value += delta;
     godRaysUniforms.uTime.value += delta;
 
-    if (coreRef.current) coreRef.current.rotation.y += delta * 0.085;
+    if (coreRef.current) coreRef.current.rotation.y += delta * 0.065;
     if (flaresGroupRef.current) {
-      flaresGroupRef.current.rotation.y -= delta * 0.11;
+      flaresGroupRef.current.rotation.y -= delta * 0.1;
       flaresGroupRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 0.35) * 0.18;
     }
     if (particlesRef.current) {
-      particlesRef.current.rotation.y -= delta * 0.075;
+      particlesRef.current.rotation.y -= delta * 0.07;
     }
   });
 
-  const sunScale = isMobile ? 0.84 : 1;
+  const sunScale = (isMobile ? 0.86 : 1) * radius * (isSelected ? 1.04 : 1);
 
   return (
     <group scale={sunScale}>
-      <pointLight color="#ffd089" intensity={9.2} distance={105} decay={1.04} />
+      <pointLight color="#ffd89b" intensity={14.5} distance={140} decay={0.85} />
 
       {/* Volumetric Radial God-Rays Billboard */}
       <mesh ref={raysPlaneRef} renderOrder={-1}>
-        <planeGeometry args={[20, 20]} />
+        <planeGeometry args={[8.5, 8.5]} />
         <shaderMaterial
           vertexShader={godRaysVertexShader}
           fragmentShader={godRaysFragmentShader}
@@ -189,32 +132,38 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
         />
       </mesh>
 
-      {/* Turbulent Animated Solar Plasma Sphere */}
+      {/* Authentic Normalized GLTF Solar Mesh */}
+      {asset && (
+        <mesh
+          ref={coreRef}
+          geometry={asset.geometry}
+          material={asset.material}
+          raycast={() => null}
+        />
+      )}
+
+      {/* Lightweight Hitbox Sphere for Crisp Raycasting */}
       <mesh
-        ref={coreRef}
+        geometry={hitboxGeometry}
         onClick={(e) => {
           e.stopPropagation();
           onSelectSun();
         }}
-        onPointerOver={() => {
+        onPointerOver={(e) => {
+          e.stopPropagation();
           document.body.style.cursor = 'pointer';
         }}
         onPointerOut={() => {
           document.body.style.cursor = 'auto';
         }}
       >
-        <sphereGeometry args={[2.42, 36, 36]} />
-        <shaderMaterial
-          vertexShader={plasmaVertexShader}
-          fragmentShader={plasmaFragmentShader}
-          uniforms={plasmaUniforms}
-        />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
       {/* 3D Solar Prominence & Plasma Eruption Loops */}
       <group ref={flaresGroupRef}>
-        <mesh position={[2.22, 0.52, 0]} rotation={[0.4, 0.2, -0.6]}>
-          <torusGeometry args={[0.62, 0.034, 10, 36, Math.PI * 1.15]} />
+        <mesh position={[0.92, 0.22, 0]} rotation={[0.4, 0.2, -0.6]}>
+          <torusGeometry args={[0.26, 0.015, 8, 28, Math.PI * 1.15]} />
           <meshBasicMaterial
             color="#fb923c"
             transparent
@@ -222,8 +171,8 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
             blending={THREE.AdditiveBlending}
           />
         </mesh>
-        <mesh position={[-2.12, -0.62, 0.55]} rotation={[-0.5, 0.7, 2.2]}>
-          <torusGeometry args={[0.52, 0.03, 10, 36, Math.PI * 1.1]} />
+        <mesh position={[-0.88, -0.26, 0.22]} rotation={[-0.5, 0.7, 2.2]}>
+          <torusGeometry args={[0.22, 0.013, 8, 28, Math.PI * 1.1]} />
           <meshBasicMaterial
             color="#fbbf24"
             transparent
@@ -231,8 +180,8 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
             blending={THREE.AdditiveBlending}
           />
         </mesh>
-        <mesh position={[0.4, 2.18, -0.6]} rotation={[0.9, -0.3, 0.8]}>
-          <torusGeometry args={[0.46, 0.026, 10, 32, Math.PI * 1.05]} />
+        <mesh position={[0.16, 0.9, -0.24]} rotation={[0.9, -0.3, 0.8]}>
+          <torusGeometry args={[0.19, 0.012, 8, 24, Math.PI * 1.05]} />
           <meshBasicMaterial
             color="#f97316"
             transparent
@@ -242,12 +191,12 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
         </mesh>
       </group>
 
-      {/* Single Consolidated Multi-Band Corona Halo (replaces 3 overlapping sprites) */}
-      <sprite scale={[16.5, 16.5, 1]}>
+      {/* Single Consolidated Multi-Band Corona Halo */}
+      <sprite scale={[7.2, 7.2, 1]}>
         <spriteMaterial
           map={coronaTexture}
           transparent
-          opacity={0.85}
+          opacity={isSelected ? 0.95 : 0.82}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -258,9 +207,9 @@ export const Sun = memo(function Sun({ isAnimating, isMobile, onSelectSun }: Sun
         <pointsMaterial
           map={glowTexture}
           color="#fde68a"
-          size={0.22}
+          size={0.14}
           transparent
-          opacity={0.86}
+          opacity={0.84}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />

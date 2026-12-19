@@ -14,9 +14,9 @@ import { profileData } from './data/profile';
 import { uiStrings } from './data/i18n';
 import { useUniversePerformance } from './hooks/useUniversePerformance';
 import type {
+  CelestialBodyId,
   Locale,
   NavSection,
-  PlanetId,
   TechnologyNode,
   TimelineMilestone,
 } from './types/portfolio';
@@ -55,7 +55,7 @@ const SunIdentityPanel = lazy(() =>
 type ActivePanel =
   | null
   | { kind: 'sun' }
-  | { kind: 'planet'; planetId: PlanetId }
+  | { kind: 'planet'; planetId: Exclude<CelestialBodyId, 'sun'> }
   | { kind: 'projects' }
   | { kind: 'technologies' }
   | { kind: 'journey' }
@@ -73,7 +73,14 @@ export function App() {
   const perf = useUniversePerformance();
   const strings = uiStrings[locale];
 
-  const selectedPlanet: PlanetId | null =
+  const selectedBody: CelestialBodyId | null =
+    activePanel?.kind === 'sun'
+      ? 'sun'
+      : activePanel?.kind === 'planet'
+        ? activePanel.planetId
+        : null;
+
+  const selectedPlanet: Exclude<CelestialBodyId, 'sun'> | null =
     activePanel?.kind === 'planet' ? activePanel.planetId : null;
 
   const isOverview = activePanel === null && selectedMilestoneId === null;
@@ -85,8 +92,13 @@ export function App() {
     if (activePanel.kind === 'journey') return 'journey';
     if (activePanel.kind === 'contact') return 'contact';
     if (activePanel.kind === 'planet') {
-      if (activePanel.planetId === 'about') return 'about';
-      if (activePanel.planetId === 'courses') return 'education';
+      if (activePanel.planetId === 'jupiter' || activePanel.planetId === 'neptune') {
+        return 'education';
+      }
+      if (activePanel.planetId === 'mars') return 'projects';
+      if (activePanel.planetId === 'saturn' || activePanel.planetId === 'uranus') {
+        return 'technologies';
+      }
       return 'about';
     }
     return 'home';
@@ -108,8 +120,12 @@ export function App() {
       setSelectedMilestoneId(null);
       if (target.kind === 'projects') {
         setActivePanel({ kind: 'projects' });
+      } else if (target.kind === 'technologies') {
+        setActivePanel({ kind: 'technologies' });
+      } else if (target.bodyId === 'sun') {
+        setActivePanel({ kind: 'sun' });
       } else {
-        setActivePanel({ kind: 'planet', planetId: target.planetId });
+        setActivePanel({ kind: 'planet', planetId: target.bodyId });
       }
     },
     [],
@@ -135,11 +151,11 @@ export function App() {
         return;
       }
       if (section === 'education') {
-        setActivePanel({ kind: 'planet', planetId: 'courses' });
+        setActivePanel({ kind: 'planet', planetId: 'jupiter' });
         return;
       }
       if (section === 'about') {
-        setActivePanel({ kind: 'planet', planetId: 'about' });
+        setActivePanel({ kind: 'planet', planetId: 'mercury' });
         return;
       }
       if (section === 'contact') {
@@ -149,11 +165,22 @@ export function App() {
     [handleResetOverview],
   );
 
-  const handleSelectPlanet = useCallback((planetId: PlanetId) => {
+  const handleSelectBody = useCallback((bodyId: CelestialBodyId) => {
     setSelectedMilestoneId(null);
     setSelectedTechId(null);
-    setActivePanel({ kind: 'planet', planetId });
+    if (bodyId === 'sun') {
+      setActivePanel({ kind: 'sun' });
+      return;
+    }
+    setActivePanel({ kind: 'planet', planetId: bodyId });
   }, []);
+
+  const handleSelectPlanet = useCallback(
+    (planetId: Exclude<CelestialBodyId, 'sun'>) => {
+      handleSelectBody(planetId);
+    },
+    [handleSelectBody],
+  );
 
   const handleSelectTech = useCallback((tech: TechnologyNode) => {
     setSelectedMilestoneId(null);
@@ -212,17 +239,13 @@ export function App() {
           <SolarSystemCanvas
             locale={locale}
             perf={perf}
-            selectedPlanet={selectedPlanet}
+            selectedBody={selectedBody}
             selectedTechId={selectedTechId}
             isOverview={isOverview}
             isOrbitPaused={isOrbitPaused}
             resetTrigger={resetTrigger}
             onCameraMovedChange={setIsCameraMoved}
-            onSelectSun={() => {
-              setSelectedMilestoneId(null);
-              setActivePanel({ kind: 'sun' });
-            }}
-            onSelectPlanet={handleSelectPlanet}
+            onSelectBody={handleSelectBody}
             onSelectTech={handleSelectTech}
             onClearSelection={handleResetOverview}
             fallback={

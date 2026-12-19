@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../App';
+import { celestialBodiesData } from '../data/celestialBodies';
 import { coursesData } from '../data/courses';
-import { planetsData } from '../data/planets';
+import { profileData } from '../data/profile';
 import { projectsData } from '../data/projects';
 import { technologiesData } from '../data/technologies';
 import { timelineData } from '../data/timeline';
@@ -14,8 +15,26 @@ import {
 import * as THREE from 'three';
 
 describe('Portfolio Data Integrity', () => {
-  it('defines the 4 core planets in the solar system', () => {
-    expect(planetsData.map((p) => p.id)).toEqual(['about', 'experience', 'objectives', 'courses']);
+  it('defines the exact 10 celestial bodies (1 Sun, 8 planets, 1 Moon)', () => {
+    expect(celestialBodiesData.map((b) => b.id)).toEqual([
+      'sun',
+      'mercury',
+      'venus',
+      'earth',
+      'moon',
+      'mars',
+      'jupiter',
+      'saturn',
+      'uranus',
+      'neptune',
+    ]);
+    expect(celestialBodiesData).toHaveLength(10);
+    expect(profileData.education.institution).toBe('Faculdade Pitágoras');
+    expect(profileData.education.credentials.map((c) => c.institution)).toEqual([
+      'Faculdade Pitágoras',
+      'SENAI',
+      'Visual.com',
+    ]);
   });
 
   it('includes all required verified projects with accurate URLs', () => {

@@ -8,6 +8,7 @@ export const navLabels: Record<NavSection, Record<Locale, string>> = {
   education: { pt: 'Formação', en: 'Education' },
   about: { pt: 'Sobre', en: 'About' },
   contact: { pt: 'Contato', en: 'Contact' },
+  technical: { pt: 'Arquitetura', en: 'Architecture' },
 };
 
 export const uiStrings = {
@@ -39,6 +40,7 @@ export const uiStrings = {
     toggleAnimationPlay: 'Retomar órbitas',
     allStatuses: 'Todos',
     allCategories: 'Todas',
+    noCoursesInFilter: 'Nenhum curso encontrado com esse status.',
     viewLive: 'Acessar Site',
     viewRepo: 'Repositório GitHub',
     repoPrivateOrPending: 'Repositório privado ou pendente de vinculação',
@@ -84,6 +86,7 @@ export const uiStrings = {
     toggleAnimationPlay: 'Resume orbits',
     allStatuses: 'All',
     allCategories: 'All',
+    noCoursesInFilter: 'No courses found in this filter.',
     viewLive: 'Visit Live Site',
     viewRepo: 'GitHub Repository',
     repoPrivateOrPending: 'Repository private or pending link',
