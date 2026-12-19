@@ -23,7 +23,6 @@ interface PlanetMeshProps {
   asset?: NormalizedBodyAsset;
   locale: Locale;
   isSelected: boolean;
-  isOverview: boolean;
   isMobile: boolean;
   orbitScale: number;
   sharedHitboxGeometry: THREE.SphereGeometry;
@@ -55,12 +54,13 @@ const atmosphereFragmentShader = `
   }
 `;
 
+const INNER_ORBIT_IDS = new Set<CelestialBodyId>(['mercury', 'venus', 'earth', 'mars']);
+
 export const PlanetMesh = memo(function PlanetMesh({
   planet,
   asset,
   locale,
   isSelected,
-  isOverview,
   isMobile,
   orbitScale,
   sharedHitboxGeometry,
@@ -80,18 +80,18 @@ export const PlanetMesh = memo(function PlanetMesh({
   const atmosphereUniforms = useMemo(
     () => ({
       uColor: { value: new THREE.Color(planet.atmosphereColor) },
-      uIntensity: { value: 0.72 },
+      uIntensity: { value: 0.55 },
     }),
     [planet.atmosphereColor],
   );
 
   const bodyId = planet.id as OrbitingBodyId;
   const isMoon = planet.kind === 'moon';
+  const isInnerOrbit = INNER_ORBIT_IDS.has(planet.id);
   const radius = planet.radius * (isMobile ? 0.84 : 1);
   const effectiveOrbitScale = isMoon ? (isMobile ? 0.84 : 1) : orbitScale;
   const scaledOrbitRadius = planet.orbitRadius * effectiveOrbitScale;
 
-  // Register handle once so the single orbital useFrame loop updates transforms without allocations
   const handleEntry = useMemo<OrbitingBodyHandles>(
     () => ({
       group: null,
@@ -124,9 +124,12 @@ export const PlanetMesh = memo(function PlanetMesh({
 
   if (!planet.visible) return null;
 
+  const defaultOrbitColor = isMoon ? '#94a3b8' : isInnerOrbit ? '#d97706' : '#64748b';
+  const activeOrbitColor = planet.atmosphereColor;
+
   return (
     <group>
-      {/* 3D Elliptical Orbit Ring (follows Earth dynamically for Moon) */}
+      {/* Ultra-thin Translucent 3D Elliptical Orbit Line */}
       <group
         ref={(el) => {
           if (isMoon) handleEntry.moonOrbitRing = el;
@@ -140,19 +143,16 @@ export const PlanetMesh = memo(function PlanetMesh({
             <torusGeometry
               args={[
                 scaledOrbitRadius,
-                isMoon ? (isSelected ? 0.022 : 0.011) : isSelected ? 0.044 : hovered ? 0.036 : 0.02,
+                isSelected ? 0.022 : hovered ? 0.018 : isMoon ? 0.008 : 0.011,
                 8,
                 isMoon ? 64 : 112,
               ]}
             />
-            <meshStandardMaterial
-              color={isSelected || hovered ? planet.atmosphereColor : '#38bdf8'}
-              emissive={isSelected || hovered ? planet.atmosphereColor : '#1d4ed8'}
-              emissiveIntensity={isSelected ? 0.92 : hovered ? 0.65 : isMoon ? 0.24 : 0.3}
-              metalness={0.82}
-              roughness={0.22}
+            <meshBasicMaterial
+              color={isSelected || hovered ? activeOrbitColor : defaultOrbitColor}
               transparent
-              opacity={isSelected ? 0.92 : hovered ? 0.82 : isMoon ? 0.45 : 0.56}
+              opacity={isSelected ? 0.85 : hovered ? 0.72 : isMoon ? 0.34 : 0.28}
+              depthWrite={false}
             />
           </mesh>
         </group>
@@ -184,10 +184,10 @@ export const PlanetMesh = memo(function PlanetMesh({
           )}
         </group>
 
-        {/* Lightweight Sphere Hitbox for Raycasting (isolates pointer events from dense geometry) */}
+        {/* Lightweight Sphere Hitbox for Raycasting */}
         <mesh
           geometry={sharedHitboxGeometry}
-          scale={radius * (planet.hasRings ? 1.65 : 1.32)}
+          scale={radius * (planet.hasRings ? 1.65 : 1.35)}
           onClick={(e) => {
             e.stopPropagation();
             onSelect(planet.id);
@@ -204,7 +204,7 @@ export const PlanetMesh = memo(function PlanetMesh({
         </mesh>
 
         {/* Subtle Atmospheric Fresnel Rim */}
-        <mesh geometry={sharedHitboxGeometry} scale={radius * 1.032} raycast={() => null}>
+        <mesh geometry={sharedHitboxGeometry} scale={radius * 1.03} raycast={() => null}>
           <shaderMaterial
             vertexShader={atmosphereVertexShader}
             fragmentShader={atmosphereFragmentShader}
@@ -215,25 +215,25 @@ export const PlanetMesh = memo(function PlanetMesh({
           />
         </mesh>
 
-        {/* Soft Atmospheric Aura Halo */}
-        <sprite scale={[radius * 2.8, radius * 2.8, 1]} raycast={() => null}>
+        {/* Subtle Aura Halo */}
+        <sprite scale={[radius * 2.5, radius * 2.5, 1]} raycast={() => null}>
           <spriteMaterial
             map={glowTexture}
             color={planet.atmosphereColor}
             transparent
-            opacity={isSelected || hovered ? 0.32 : 0.14}
+            opacity={isSelected || hovered ? 0.28 : 0.08}
             depthWrite={false}
             blending={THREE.AdditiveBlending}
           />
         </sprite>
 
-        {/* Concise Floating Identification Pill (stops pointer propagation to Canvas) */}
-        {isOverview && (!isMoon || hovered) && (
+        {/* Clean Translucent Floating Pill ONLY on Hover or Selection */}
+        {(hovered || isSelected) && (
           <Html
             center
-            position={[0, -radius * 1.55, 0]}
-            distanceFactor={isMobile ? 22 : 20}
-            zIndexRange={[8, 0]}
+            position={[0, -radius * 1.6, 0]}
+            distanceFactor={isMobile ? 20 : 18}
+            zIndexRange={[10, 0]}
           >
             <button
               type="button"
@@ -242,33 +242,16 @@ export const PlanetMesh = memo(function PlanetMesh({
                 e.stopPropagation();
                 onSelect(planet.id);
               }}
-              onMouseEnter={() => setBodyHovered(true)}
-              onMouseLeave={() => setBodyHovered(false)}
-              className={`group text-center transition-transform duration-200 rounded-full px-2.5 py-0.5 border shadow-lg whitespace-nowrap ${
-                hovered
-                  ? 'bg-slate-950/95 border-sky-300/70 shadow-glow scale-105 rounded-xl px-3 py-1.5'
-                  : 'bg-slate-950/88 border-white/20 hover:border-sky-400/50'
-              }`}
-              aria-label={`${planet.name[locale]} — ${planet.sectionTitle[locale]}`}
+              className="whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold tracking-wider text-white hud-glass-subtle shadow-lg"
             >
-              <div className="flex items-center justify-center gap-1.5">
-                <span
-                  className="h-2 w-2 rounded-full shrink-0"
-                  style={{
-                    backgroundColor: planet.primaryColor,
-                    boxShadow: `0 0 8px ${planet.atmosphereColor}`,
-                  }}
-                />
-                <span className="font-display text-[11px] font-semibold text-white tracking-wide">
-                  {planet.shortName[locale]}
-                </span>
-                <span className="text-[10px] text-sky-300/90 hidden sm:inline">
-                  · {planet.sectionTitle[locale]}
-                </span>
-              </div>
-              {hovered && !isMobile && (
-                <div className="mt-0.5 text-[10px] text-slate-200">{planet.subtitle[locale]}</div>
-              )}
+              <span
+                className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
+                style={{ backgroundColor: planet.primaryColor }}
+              />
+              <span>
+                {planet.shortName[locale].toUpperCase()} —{' '}
+                {planet.sectionTitle[locale].toUpperCase()}
+              </span>
             </button>
           </Html>
         )}

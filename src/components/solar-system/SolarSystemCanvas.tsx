@@ -1,4 +1,12 @@
-import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import {
+  Component,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { celestialBodiesMap, orbitingBodiesData } from '../../data/celestialBodies';
@@ -15,7 +23,7 @@ import type {
 } from '../../types/portfolio';
 import { TechConstellations } from '../constellations/TechConstellations';
 import { PlanetMesh, type OrbitingBodyHandles } from '../planets/PlanetMesh';
-import { CameraRig } from './CameraRig';
+import { CameraRig, type CameraRigHandle } from './CameraRig';
 import { CosmicEnvironment } from './CosmicEnvironment';
 import { Sun } from './Sun';
 
@@ -23,11 +31,17 @@ interface SolarSystemCanvasProps {
   locale: Locale;
   perf: UniversePerformanceProfile;
   selectedBody: CelestialBodyId | null;
+  activeContextBody: CelestialBodyId;
   hoveredBody: CelestialBodyId | null;
+  isDetailDrawerOpen: boolean;
+  showConstellations: boolean;
   selectedTechId: string | null;
   isOverview: boolean;
   isOrbitPaused: boolean;
   resetTrigger: number;
+  cameraRigRef?: RefObject<CameraRigHandle>;
+  onLoadedBodiesCount?: (count: number) => void;
+  onWebglContextDetected?: (version: 'WebGL2' | 'WebGL') => void;
   onCameraMovedChange?: (moved: boolean) => void;
   onCameraStateChange?: (state: CameraInteractionState) => void;
   onSelectBody: (id: CelestialBodyId) => void;
@@ -62,11 +76,16 @@ interface SolarSystemStageProps {
   locale: Locale;
   perf: UniversePerformanceProfile;
   selectedBody: CelestialBodyId | null;
+  activeContextBody: CelestialBodyId;
   hoveredBody: CelestialBodyId | null;
+  isDetailDrawerOpen: boolean;
+  showConstellations: boolean;
   selectedTechId: string | null;
   isOverview: boolean;
   isAnimating: boolean;
   resetTrigger: number;
+  cameraRigRef?: RefObject<CameraRigHandle>;
+  onLoadedBodiesCount?: (count: number) => void;
   onCameraMovedChange?: (moved: boolean) => void;
   onCameraStateChange?: (state: CameraInteractionState) => void;
   onSelectBody: (id: CelestialBodyId) => void;
@@ -78,11 +97,16 @@ function SolarSystemStage({
   locale,
   perf,
   selectedBody,
+  activeContextBody,
   hoveredBody,
+  isDetailDrawerOpen,
+  showConstellations,
   selectedTechId,
   isOverview,
   isAnimating,
   resetTrigger,
+  cameraRigRef,
+  onLoadedBodiesCount,
   onCameraMovedChange,
   onCameraStateChange,
   onSelectBody,
@@ -90,6 +114,11 @@ function SolarSystemStage({
   onSelectTech,
 }: SolarSystemStageProps) {
   const models = useSolarSystemModels();
+
+  useEffect(() => {
+    const count = Object.keys(models).length;
+    onLoadedBodiesCount?.(count);
+  }, [models, onLoadedBodiesCount]);
 
   const bodyPositionsRef = useRef<Record<CelestialBodyId, THREE.Vector3>>({
     sun: new THREE.Vector3(0, 0, 0),
@@ -118,8 +147,6 @@ function SolarSystemStage({
 
   const handlesMapRef = useRef<Partial<Record<OrbitingBodyId, OrbitingBodyHandles>>>({});
   const moonScratchOffset = useMemo(() => new THREE.Vector3(), []);
-
-  // Shared lightweight sphere hitbox/atmosphere geometry reused across all 9 orbiting bodies
   const sharedHitboxGeometry = useMemo(() => new THREE.SphereGeometry(1, 20, 20), []);
 
   useEffect(() => {
@@ -128,7 +155,6 @@ function SolarSystemStage({
     };
   }, [sharedHitboxGeometry]);
 
-  // Initial deterministic placement before first frame
   useEffect(() => {
     const mobileMoonScale = perf.isMobile ? 0.84 : 1;
     for (const body of orbitingBodiesData) {
@@ -171,7 +197,6 @@ function SolarSystemStage({
     const damp = 1 - Math.exp(-8 * delta);
     const mobileMoonScale = perf.isMobile ? 0.84 : 1;
 
-    // 1. Update all Sun-orbiting planets first
     for (const body of orbitingBodiesData) {
       if (body.parentBodyId) continue;
       const id = body.id as OrbitingBodyId;
@@ -179,14 +204,14 @@ function SolarSystemStage({
       if (!handles) continue;
 
       const isBodySelected = selectedBody === id;
-      const targetScale = handles.hovered || isBodySelected ? 1.13 : 1.0;
+      const targetScale = handles.hovered || isBodySelected ? 1.12 : 1.0;
       if (handles.group && Math.abs(handles.group.scale.x - targetScale) > 0.001) {
         handles.group.scale.setScalar(
           THREE.MathUtils.lerp(handles.group.scale.x, targetScale, damp),
         );
       }
 
-      const targetRim = isBodySelected ? 1.45 : handles.hovered ? 1.25 : 0.72;
+      const targetRim = isBodySelected ? 1.25 : handles.hovered ? 1.05 : 0.52;
       if (Math.abs(handles.atmosphereUniforms.uIntensity.value - targetRim) > 0.005) {
         handles.atmosphereUniforms.uIntensity.value = THREE.MathUtils.lerp(
           handles.atmosphereUniforms.uIntensity.value,
@@ -216,7 +241,6 @@ function SolarSystemStage({
       }
     }
 
-    // 2. Update Moon around Earth's exact current world position in the same frame
     const moonBody = celestialBodiesMap.get('moon');
     const moonHandles = handlesMapRef.current.moon;
     if (moonBody && moonHandles) {
@@ -261,6 +285,10 @@ function SolarSystemStage({
     ? (celestialBodiesMap.get(selectedBody)?.radius ?? 0.7) * (perf.isMobile ? 0.84 : 1)
     : 1;
 
+  const showSunPill =
+    selectedBody === 'sun' ||
+    (selectedBody === null && activeContextBody === 'sun' && !hoveredBody);
+
   return (
     <>
       <Sun
@@ -269,6 +297,8 @@ function SolarSystemStage({
         isAnimating={isAnimating}
         isMobile={perf.isMobile}
         isSelected={selectedBody === 'sun'}
+        showPill={showSunPill}
+        pillLabel={locale === 'pt' ? 'SOL — EDMAR ARAÚJO' : 'SUN — EDMAR ARAÚJO'}
         onSelectSun={() => onSelectBody('sun')}
         onHoverChange={(hovered) => onHoverBodyChange?.(hovered ? 'sun' : null)}
       />
@@ -280,7 +310,6 @@ function SolarSystemStage({
           asset={models[body.id]}
           locale={locale}
           isSelected={selectedBody === body.id}
-          isOverview={isOverview}
           isMobile={perf.isMobile}
           orbitScale={perf.orbitScale}
           sharedHitboxGeometry={sharedHitboxGeometry}
@@ -290,20 +319,23 @@ function SolarSystemStage({
         />
       ))}
 
-      <TechConstellations
-        locale={locale}
-        isAnimating={isAnimating}
-        isMobile={perf.isMobile}
-        isOverview={isOverview}
-        selectedTechId={selectedTechId}
-        onSelectTech={onSelectTech}
-      />
+      {showConstellations && (
+        <TechConstellations
+          locale={locale}
+          isAnimating={isAnimating}
+          isMobile={perf.isMobile}
+          isOverview={isOverview}
+          selectedTechId={selectedTechId}
+          onSelectTech={onSelectTech}
+        />
+      )}
 
       <CameraRig
+        ref={cameraRigRef}
         selectedBody={selectedBody}
         selectedBodyRadius={selectedBodyRadius}
         hoveredBody={hoveredBody}
-        focusedTechAnchor={null}
+        isDetailDrawerOpen={isDetailDrawerOpen}
         bodyPositionsRef={bodyPositionsRef}
         isMobile={perf.isMobile}
         prefersReducedMotion={perf.prefersReducedMotion}
@@ -319,11 +351,17 @@ export function SolarSystemCanvas({
   locale,
   perf,
   selectedBody,
+  activeContextBody,
   hoveredBody,
+  isDetailDrawerOpen,
+  showConstellations,
   selectedTechId,
   isOverview,
   isOrbitPaused,
   resetTrigger,
+  cameraRigRef,
+  onLoadedBodiesCount,
+  onWebglContextDetected,
   onCameraMovedChange,
   onCameraStateChange,
   onSelectBody,
@@ -355,7 +393,7 @@ export function SolarSystemCanvas({
           dpr={perf.dpr}
           frameloop={perf.isPageVisible ? 'always' : 'demand'}
           camera={{
-            position: [0, perf.isMobile ? 15.2 : 12.6, perf.isMobile ? 46 : 42],
+            position: [0, perf.isMobile ? 14.5 : 11.8, perf.isMobile ? 42 : 36],
             fov: perf.isMobile ? 54 : 46,
             near: 0.1,
             far: 260,
@@ -364,7 +402,10 @@ export function SolarSystemCanvas({
             antialias: !perf.isMobile && !perf.isLowPower,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.15,
+            toneMappingExposure: 1.12,
+          }}
+          onCreated={({ gl }) => {
+            onWebglContextDetected?.(gl.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL');
           }}
           onPointerMissed={() => {
             if (selectedBody) {
@@ -372,13 +413,12 @@ export function SolarSystemCanvas({
             }
           }}
         >
-          <color attach="background" args={['#020617']} />
-          <fog attach="fog" args={['#03091f', 74, 175]} />
+          <color attach="background" args={['#030712']} />
+          <fog attach="fog" args={['#050a18', 78, 175]} />
 
-          {/* Preserved 3-point space lighting */}
-          <ambientLight intensity={0.2} color="#3b82f6" />
-          <directionalLight position={[-22, 16, -14]} intensity={1.15} color="#38bdf8" />
-          <directionalLight position={[22, -12, -16]} intensity={0.72} color="#a855f7" />
+          <ambientLight intensity={0.24} color="#cbd5e1" />
+          <directionalLight position={[-22, 16, -14]} intensity={0.95} color="#38bdf8" />
+          <directionalLight position={[22, -12, -16]} intensity={0.62} color="#a855f7" />
 
           <Suspense fallback={null}>
             <CosmicEnvironment
@@ -393,11 +433,16 @@ export function SolarSystemCanvas({
               locale={locale}
               perf={perf}
               selectedBody={selectedBody}
+              activeContextBody={activeContextBody}
               hoveredBody={hoveredBody}
+              isDetailDrawerOpen={isDetailDrawerOpen}
+              showConstellations={showConstellations}
               selectedTechId={selectedTechId}
               isOverview={isOverview}
               isAnimating={isAnimating}
               resetTrigger={resetTrigger}
+              cameraRigRef={cameraRigRef}
+              onLoadedBodiesCount={onLoadedBodiesCount}
               onCameraMovedChange={onCameraMovedChange}
               onCameraStateChange={onCameraStateChange}
               onSelectBody={onSelectBody}

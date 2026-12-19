@@ -105,15 +105,22 @@ describe('Orbital Math', () => {
   });
 });
 
-describe('Digital Universe 2.0 UI Integration', () => {
-  it('renders identity, 2D fallback when WebGL is unavailable, and navigates 10 bodies, panels, Timeline 2.0 & Technical Overview', async () => {
+describe('Digital Universe 2.0 HUD & Integration', () => {
+  it('renders HUD header, 10/10 badge, left Sun card, Knowledge switch, and navigates panels cleanly', async () => {
     render(<App />);
 
-    expect(screen.getAllByText(/EDMAR ARAÚJO/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/BUILDING\. LEARNING\. EVOLVING\./i).length).toBeGreaterThan(0);
+    expect(screen.getByText('DIGITAL UNIVERSE 2.0')).toBeInTheDocument();
+    expect(screen.getByText('SOL: EDMAR ARAÚJO')).toBeInTheDocument();
+    expect(screen.getByText('10/10 CORPOS')).toBeInTheDocument();
 
-    // Open 10-body selector dropdown and choose Júpiter (Formação Acadêmica)
-    const bodiesBtn = screen.getByRole('button', { name: /Navegar entre astros/i });
+    // Toggle Knowledge Constellations switch
+    const constellationSwitch = screen.getByRole('switch');
+    expect(constellationSwitch).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(constellationSwitch);
+    expect(constellationSwitch).toHaveAttribute('aria-checked', 'true');
+
+    // Open CORPOS CELESTES dropdown and select Júpiter
+    const bodiesBtn = screen.getByRole('button', { name: 'CORPOS CELESTES' });
     fireEvent.click(bodiesBtn);
     const jupiterMenuItem = screen.getByRole('menuitem', { name: /Júpiter/i });
     fireEvent.click(jupiterMenuItem);
@@ -127,9 +134,9 @@ describe('Digital Universe 2.0 UI Integration', () => {
       { timeout: 4000 },
     );
 
-    // Open Technologies + Knowledge Constellation
-    const techButtons = screen.getAllByRole('button', { name: /Tecnologias/i });
-    fireEvent.click(techButtons[0]!);
+    // Open CONHECIMENTO -> Technologies + Knowledge Constellation graph
+    const knowledgeBtn = screen.getByRole('button', { name: 'CONHECIMENTO' });
+    fireEvent.click(knowledgeBtn);
 
     await waitFor(
       () => {
@@ -138,9 +145,9 @@ describe('Digital Universe 2.0 UI Integration', () => {
       { timeout: 4000 },
     );
 
-    // Open Technical Overview panel
-    const techOverviewBtn = screen.getByRole('button', { name: 'Arquitetura' });
-    fireEvent.click(techOverviewBtn);
+    // Click live telemetry footer to open Technical Overview
+    const telemetryBtn = screen.getByRole('button', { name: /FPS \|/i });
+    fireEvent.click(telemetryBtn);
 
     await waitFor(
       () => {
@@ -156,7 +163,7 @@ describe('Digital Universe 2.0 UI Integration', () => {
       expect(screen.queryByText('Technical Overview')).not.toBeInTheDocument();
     });
 
-    // Click Timeline 2.0 milestone (2018 SENAI)
+    // Click chronological timeline milestone (Fev 2018 SENAI)
     const senaiMilestoneBtn = screen.getByRole('button', { name: /Fev 2018/i });
     fireEvent.click(senaiMilestoneBtn);
     await waitFor(() => {
@@ -170,6 +177,7 @@ describe('Digital Universe 2.0 UI Integration', () => {
     render(<App />);
     const toggleBtn = screen.getByRole('button', { name: /Alternar idioma/i });
     fireEvent.click(toggleBtn);
-    expect(screen.getByText('Projects')).toBeInTheDocument();
+    expect(screen.getByText('SUN: EDMAR ARAÚJO')).toBeInTheDocument();
+    expect(screen.getByText('PROJECTS')).toBeInTheDocument();
   });
 });
