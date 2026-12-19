@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { NormalizedBodyAsset } from '../../lib/solarModels';
@@ -13,8 +13,7 @@ import type {
 export interface OrbitingBodyHandles {
   group: THREE.Group | null;
   spin: THREE.Group | null;
-  moonOrbitRing: THREE.Group | null;
-  atmosphereUniforms: { uColor: { value: THREE.Color }; uIntensity: { value: number } };
+  moonOrbitRing: THREE.LineLoop | null;
   hovered: boolean;
 }
 
@@ -23,140 +22,97 @@ interface PlanetMeshProps {
   asset?: NormalizedBodyAsset;
   locale: Locale;
   isSelected: boolean;
+  isHovered: boolean;
   isMobile: boolean;
-  orbitScale: number;
-  sharedHitboxGeometry: THREE.SphereGeometry;
   handlesMapRef: React.MutableRefObject<Partial<Record<OrbitingBodyId, OrbitingBodyHandles>>>;
   onSelect: (id: CelestialBodyId) => void;
-  onHoverChange?: (id: CelestialBodyId | null) => void;
 }
-
-const atmosphereVertexShader = `
-  varying vec3 vNormal;
-  varying vec3 vViewPos;
-  void main() {
-    vNormal = normalize(normalMatrix * normal);
-    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-    vViewPos = -mvPos.xyz;
-    gl_Position = projectionMatrix * mvPos;
-  }
-`;
-
-const atmosphereFragmentShader = `
-  uniform vec3 uColor;
-  uniform float uIntensity;
-  varying vec3 vNormal;
-  varying vec3 vViewPos;
-  void main() {
-    float ndotv = clamp(dot(normalize(vNormal), normalize(vViewPos)), 0.0, 1.0);
-    float rim = pow(1.0 - ndotv, 2.7) * smoothstep(0.0, 0.28, ndotv);
-    gl_FragColor = vec4(uColor, rim * uIntensity);
-  }
-`;
-
-const INNER_ORBIT_IDS = new Set<CelestialBodyId>(['mercury', 'venus', 'earth', 'mars']);
 
 export const PlanetMesh = memo(function PlanetMesh({
   planet,
   asset,
   locale,
   isSelected,
+  isHovered,
   isMobile,
-  orbitScale,
-  sharedHitboxGeometry,
   handlesMapRef,
   onSelect,
-  onHoverChange,
 }: PlanetMeshProps) {
-  const [hovered, setHovered] = useState(false);
-
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
-
-  const orbitEllipseScaleZ = useMemo(
-    () => Math.sqrt(Math.max(0.1, 1 - planet.eccentricity * planet.eccentricity)),
-    [planet.eccentricity],
-  );
-
-  const atmosphereUniforms = useMemo(
-    () => ({
-      uColor: { value: new THREE.Color(planet.atmosphereColor) },
-      uIntensity: { value: 0.55 },
-    }),
-    [planet.atmosphereColor],
-  );
-
   const bodyId = planet.id as OrbitingBodyId;
   const isMoon = planet.kind === 'moon';
-  const isInnerOrbit = INNER_ORBIT_IDS.has(planet.id);
   const radius = planet.radius * (isMobile ? 0.84 : 1);
-  const effectiveOrbitScale = isMoon ? (isMobile ? 0.84 : 1) : orbitScale;
-  const scaledOrbitRadius = planet.orbitRadius * effectiveOrbitScale;
+
+  // Lightweight 1-draw-call Moon orbit LineLoop following Earth
+  const moonOrbitGeometry = useMemo(() => {
+    if (!isMoon) return null;
+    const segments = 48;
+    const positions = new Float32Array(segments * 3);
+    const orbitScale = isMobile ? 0.84 : 1;
+    const a = planet.orbitRadius * orbitScale;
+    const b = a * Math.sqrt(Math.max(0.1, 1 - planet.eccentricity * planet.eccentricity));
+    for (let i = 0; i < segments; i += 1) {
+      const ang = (i / segments) * Math.PI * 2;
+      const x = Math.cos(ang) * a;
+      const zFlat = Math.sin(ang) * b;
+      positions[i * 3] = x;
+      positions[i * 3 + 1] = zFlat * Math.sin(planet.orbitInclination);
+      positions[i * 3 + 2] = zFlat * Math.cos(planet.orbitInclination);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    return geo;
+  }, [isMobile, isMoon, planet.eccentricity, planet.orbitInclination, planet.orbitRadius]);
+
+  useEffect(() => {
+    return () => {
+      moonOrbitGeometry?.dispose();
+    };
+  }, [moonOrbitGeometry]);
 
   const handleEntry = useMemo<OrbitingBodyHandles>(
     () => ({
       group: null,
       spin: null,
       moonOrbitRing: null,
-      atmosphereUniforms,
       hovered: false,
     }),
-    [atmosphereUniforms],
+    [],
   );
 
   useEffect(() => {
-    handleEntry.hovered = hovered;
-  }, [handleEntry, hovered]);
+    handleEntry.hovered = isHovered;
+  }, [handleEntry, isHovered]);
 
   useEffect(() => {
     const handlesMap = handlesMapRef.current;
     handlesMap[bodyId] = handleEntry;
     return () => {
       delete handlesMap[bodyId];
-      document.body.style.cursor = 'auto';
     };
   }, [bodyId, handleEntry, handlesMapRef]);
 
-  const setBodyHovered = (next: boolean) => {
-    setHovered(next);
-    onHoverChange?.(next ? planet.id : null);
-    document.body.style.cursor = next ? 'pointer' : 'auto';
-  };
-
   if (!planet.visible) return null;
-
-  const defaultOrbitColor = isMoon ? '#94a3b8' : isInnerOrbit ? '#d97706' : '#64748b';
-  const activeOrbitColor = planet.atmosphereColor;
 
   return (
     <group>
-      {/* Ultra-thin Translucent 3D Elliptical Orbit Line */}
-      <group
-        ref={(el) => {
-          if (isMoon) handleEntry.moonOrbitRing = el;
-        }}
-      >
-        <group
-          rotation={[Math.PI / 2 - planet.orbitInclination, 0, 0]}
-          scale={[1, orbitEllipseScaleZ, 1]}
+      {/* Mini-orbit LineLoop exclusively for Moon around Earth */}
+      {isMoon && moonOrbitGeometry && (
+        <lineLoop
+          ref={(el) => {
+            handleEntry.moonOrbitRing = el;
+          }}
+          geometry={moonOrbitGeometry}
+          frustumCulled={false}
+          raycast={() => null}
         >
-          <mesh scale={[1, 1, 0.35]} raycast={() => null}>
-            <torusGeometry
-              args={[
-                scaledOrbitRadius,
-                isSelected ? 0.022 : hovered ? 0.018 : isMoon ? 0.008 : 0.011,
-                8,
-                isMoon ? 64 : 112,
-              ]}
-            />
-            <meshBasicMaterial
-              color={isSelected || hovered ? activeOrbitColor : defaultOrbitColor}
-              transparent
-              opacity={isSelected ? 0.85 : hovered ? 0.72 : isMoon ? 0.34 : 0.28}
-              depthWrite={false}
-            />
-          </mesh>
-        </group>
-      </group>
+          <lineBasicMaterial
+            color={isSelected || isHovered ? planet.atmosphereColor : '#94a3b8'}
+            transparent
+            opacity={isSelected || isHovered ? 0.78 : 0.34}
+          />
+        </lineLoop>
+      )}
 
       {/* Orbiting Celestial Body Assembly */}
       <group
@@ -164,7 +120,7 @@ export const PlanetMesh = memo(function PlanetMesh({
           handleEntry.group = el;
         }}
       >
-        {/* Spinning Authentic GLTF Model */}
+        {/* Authentic Normalized GLTF Model */}
         <group
           ref={(el) => {
             handleEntry.spin = el;
@@ -172,63 +128,42 @@ export const PlanetMesh = memo(function PlanetMesh({
           scale={radius}
         >
           {asset && (
-            <mesh geometry={asset.geometry} material={asset.material} raycast={() => null} />
+            <mesh
+              geometry={asset.geometry}
+              material={asset.material}
+              castShadow={false}
+              receiveShadow={false}
+              frustumCulled
+              raycast={() => null}
+            />
           )}
 
           {asset?.extraGeometry && asset.extraMaterial && (
             <mesh
               geometry={asset.extraGeometry}
               material={asset.extraMaterial}
+              castShadow={false}
+              receiveShadow={false}
+              frustumCulled
               raycast={() => null}
             />
           )}
         </group>
 
-        {/* Lightweight Sphere Hitbox for Raycasting */}
-        <mesh
-          geometry={sharedHitboxGeometry}
-          scale={radius * (planet.hasRings ? 1.65 : 1.35)}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(planet.id);
-          }}
-          onPointerOver={(e) => {
-            e.stopPropagation();
-            setBodyHovered(true);
-          }}
-          onPointerOut={() => {
-            setBodyHovered(false);
-          }}
-        >
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
-
-        {/* Subtle Atmospheric Fresnel Rim */}
-        <mesh geometry={sharedHitboxGeometry} scale={radius * 1.03} raycast={() => null}>
-          <shaderMaterial
-            vertexShader={atmosphereVertexShader}
-            fragmentShader={atmosphereFragmentShader}
-            uniforms={atmosphereUniforms}
-            transparent
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-          />
-        </mesh>
-
-        {/* Subtle Aura Halo */}
-        <sprite scale={[radius * 2.5, radius * 2.5, 1]} raycast={() => null}>
+        {/* Lightweight Additive Aura Sprite (replaces heavy Fresnel shader sphere) */}
+        <sprite scale={[radius * 2.55, radius * 2.55, 1]} raycast={() => null}>
           <spriteMaterial
             map={glowTexture}
             color={planet.atmosphereColor}
             transparent
-            opacity={isSelected || hovered ? 0.28 : 0.08}
+            opacity={isSelected || isHovered ? 0.34 : 0.1}
             depthWrite={false}
             blending={THREE.AdditiveBlending}
           />
         </sprite>
 
-        {/* Clean Translucent Floating Pill ONLY on Hover or Selection */}
-        {(hovered || isSelected) && (
+        {/* Floating Pill ONLY when Hovered or Selected */}
+        {(isHovered || isSelected) && (
           <Html
             center
             position={[0, -radius * 1.6, 0]}

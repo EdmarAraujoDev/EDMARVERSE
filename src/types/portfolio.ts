@@ -229,3 +229,12 @@ export interface TimelineMilestone {
     | { kind: 'projects'; label: LocalizedText }
     | { kind: 'technologies'; label: LocalizedText };
 }
+
+export interface RuntimeTelemetrySnapshot {
+  fps: number;
+  calls: number;
+  triangles: number;
+  textures: number;
+  dpr: number;
+  webglVersion: 'WebGL2' | 'WebGL' | '2D';
+}

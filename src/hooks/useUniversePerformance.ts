@@ -10,6 +10,8 @@ export interface UniversePerformanceProfile {
   isPageVisible: boolean;
   webglSupported: boolean;
   dpr: [number, number];
+  maxPixelRatio: number;
+  antialias: boolean;
   starCount: number;
   dustCount: number;
   asteroidCount: number;
@@ -73,6 +75,11 @@ export function useUniversePerformance(): UniversePerformanceProfile {
   const isMobile = viewport === 'mobile';
   const isTablet = viewport === 'tablet';
   const constrainGpu = isMobile || isLowPower;
+  const rawDeviceDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+
+  // Strict DPR cap: 1.0 on mobile, <= 1.5 on desktop; disable AA on mobile or DPR > 1.5
+  const maxPixelRatio = isMobile ? 1 : Math.min(rawDeviceDpr, 1.5);
+  const antialias = !isMobile && !isLowPower && rawDeviceDpr <= 1.5;
 
   return {
     viewport,
@@ -82,10 +89,12 @@ export function useUniversePerformance(): UniversePerformanceProfile {
     prefersReducedMotion,
     isPageVisible,
     webglSupported,
-    dpr: constrainGpu ? [1, 1.15] : isTablet ? [1, 1.25] : [1, 1.35],
-    starCount: isMobile ? 650 : isLowPower ? 950 : isTablet ? 1150 : 1550,
-    dustCount: isMobile ? 70 : isLowPower ? 100 : isTablet ? 140 : 190,
-    asteroidCount: isMobile ? 18 : isLowPower ? 28 : isTablet ? 36 : 48,
+    dpr: [1, maxPixelRatio],
+    maxPixelRatio,
+    antialias,
+    starCount: isMobile ? 480 : isLowPower ? 720 : isTablet ? 900 : 1150,
+    dustCount: 0,
+    asteroidCount: isMobile ? 16 : isLowPower ? 24 : isTablet ? 32 : 42,
     orbitScale: isMobile ? 0.62 : isTablet ? 0.82 : 1,
     textureScale: constrainGpu ? 'low' : 'standard',
   };

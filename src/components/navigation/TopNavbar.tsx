@@ -59,7 +59,7 @@ export function TopNavbar({
     <header
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
-      className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-[#050914]/75 backdrop-blur-md px-3 py-2.5 sm:px-6"
+      className="fixed inset-x-0 top-0 z-40 border-b border-white/12 bg-[#080d1a]/90 px-3 py-2.5 sm:px-6"
     >
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3">
         {/* Left: Minimalist Orbital Icon + Title & Subtitle */}

@@ -5,10 +5,8 @@ import { getSoftGlowTexture } from '../../lib/textures';
 
 interface CosmicEnvironmentProps {
   starCount: number;
-  dustCount: number;
   asteroidCount: number;
   isAnimating: boolean;
-  prefersReducedMotion?: boolean;
 }
 
 const COSMIC_BACKGROUND_URL = '/assets/cosmic-background.jpg';
@@ -52,13 +50,11 @@ function buildStarLayerGeometry(count: number, minR: number, maxR: number, seedO
 
 export const CosmicEnvironment = memo(function CosmicEnvironment({
   starCount,
-  dustCount,
   asteroidCount,
   isAnimating,
 }: CosmicEnvironmentProps) {
   const skyMeshRef = useRef<THREE.Mesh>(null);
   const farStarsRef = useRef<THREE.Points>(null);
-  const dustRef = useRef<THREE.Points>(null);
   const asteroidsRef = useRef<THREE.InstancedMesh>(null);
   const [skyTexture, setSkyTexture] = useState<THREE.Texture | null>(null);
 
@@ -80,6 +76,7 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.minFilter = THREE.LinearMipmapLinearFilter;
         texture.magFilter = THREE.LinearFilter;
+        texture.anisotropy = 2;
         texture.generateMipmaps = true;
         texture.needsUpdate = true;
         loadedTex = texture;
@@ -87,7 +84,7 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
       },
       undefined,
       () => {
-        // Fallback preserves deep #030712 skybox color silently if offline
+        // Fallback preserves deep #030712 skybox color silently
       },
     );
 
@@ -97,24 +94,15 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
     };
   }, []);
 
-  const farStarGeo = useMemo(
-    () => buildStarLayerGeometry(Math.round(starCount * 0.55), 55, 112, 11),
-    [starCount],
-  );
-
-  const dustGeometry = useMemo(() => {
-    const positions = new Float32Array(dustCount * 3);
-    for (let i = 0; i < dustCount; i += 1) {
-      const angle = seededRandom(i * 5 + 11) * Math.PI * 2;
-      const radius = 6 + seededRandom(i * 5 + 12) * 26;
-      positions[i * 3] = Math.cos(angle) * radius;
-      positions[i * 3 + 1] = (seededRandom(i * 5 + 13) - 0.5) * 12;
-      positions[i * 3 + 2] = Math.sin(angle) * radius;
+  // Lock static skybox transform matrix once mounted (zero per-frame matrix updates)
+  useEffect(() => {
+    if (skyMeshRef.current) {
+      skyMeshRef.current.updateMatrix();
+      skyMeshRef.current.matrixAutoUpdate = false;
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    return geometry;
-  }, [dustCount]);
+  }, []);
+
+  const farStarGeo = useMemo(() => buildStarLayerGeometry(starCount, 48, 112, 11), [starCount]);
 
   const asteroidGeo = useMemo(() => new THREE.DodecahedronGeometry(0.11, 0), []);
   const asteroidMat = useMemo(
@@ -160,27 +148,24 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
   useEffect(() => {
     return () => {
       farStarGeo.dispose();
-      dustGeometry.dispose();
       asteroidGeo.dispose();
       asteroidMat.dispose();
     };
-  }, [farStarGeo, dustGeometry, asteroidGeo, asteroidMat]);
+  }, [farStarGeo, asteroidGeo, asteroidMat]);
 
   useFrame((_, rawDelta) => {
     if (!isAnimating) return;
     const delta = Math.min(rawDelta, 0.05);
 
-    if (skyMeshRef.current) skyMeshRef.current.rotation.y += delta * 0.0018;
-    if (farStarsRef.current) farStarsRef.current.rotation.y += delta * 0.004;
-    if (dustRef.current) dustRef.current.rotation.y -= delta * 0.009;
+    if (farStarsRef.current) farStarsRef.current.rotation.y += delta * 0.003;
     if (asteroidsRef.current) asteroidsRef.current.rotation.y += delta * 0.015;
   });
 
   return (
     <group>
-      {/* Authentic Cosmic Background Skybox (public/assets/cosmic-background.jpg) */}
-      <mesh ref={skyMeshRef} rotation={[0.08, -0.45, 0]}>
-        <sphereGeometry args={[128, 32, 24]} />
+      {/* Static Deep Cosmic Skybox (public/assets/cosmic-background.jpg, matrixAutoUpdate=false) */}
+      <mesh ref={skyMeshRef} rotation={[0.08, -0.45, 0]} frustumCulled={false}>
+        <sphereGeometry args={[128, 24, 18]} />
         <meshBasicMaterial
           map={skyTexture ?? undefined}
           color={skyTexture ? '#ffffff' : '#050918'}
@@ -189,7 +174,7 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
         />
       </mesh>
 
-      {/* Subtle Layered Foreground Stars & Space Dust */}
+      {/* Single-Draw-Call Starfield */}
       <points ref={farStarsRef} geometry={farStarGeo}>
         <pointsMaterial
           map={glowTexture}
@@ -202,19 +187,7 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
         />
       </points>
 
-      <points ref={dustRef} geometry={dustGeometry}>
-        <pointsMaterial
-          map={glowTexture}
-          color="#93c5fd"
-          size={0.14}
-          transparent
-          opacity={0.3}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </points>
-
-      {/* Subtle Asteroid Belt between Mars & Jupiter */}
+      {/* Single-Draw-Call Instanced Asteroid Belt */}
       <instancedMesh ref={asteroidsRef} args={[asteroidGeo, asteroidMat, asteroidSeeds.length]} />
     </group>
   );

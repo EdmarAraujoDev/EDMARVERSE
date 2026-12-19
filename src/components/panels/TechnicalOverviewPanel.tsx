@@ -1,40 +1,47 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MutableRefObject } from 'react';
 import { motion } from 'framer-motion';
 import { Cpu, ExternalLink, Github, Layers, Shield, X } from 'lucide-react';
 import type { UniversePerformanceProfile } from '../../hooks/useUniversePerformance';
 import { profileData } from '../../data/profile';
 import { uiStrings } from '../../data/i18n';
-import type { Locale } from '../../types/portfolio';
+import type { Locale, RuntimeTelemetrySnapshot } from '../../types/portfolio';
 
 interface TechnicalOverviewPanelProps {
   locale: Locale;
   perf: UniversePerformanceProfile;
+  telemetryRef?: MutableRefObject<RuntimeTelemetrySnapshot>;
   onClose: () => void;
 }
 
-export function TechnicalOverviewPanel({ locale, perf, onClose }: TechnicalOverviewPanelProps) {
+export function TechnicalOverviewPanel({
+  locale,
+  perf,
+  telemetryRef,
+  onClose,
+}: TechnicalOverviewPanelProps) {
   const strings = uiStrings[locale];
-  const [measuredFps, setMeasuredFps] = useState<number | null>(null);
+  const [snapshot, setSnapshot] = useState<RuntimeTelemetrySnapshot>(
+    () =>
+      telemetryRef?.current ?? {
+        fps: 60,
+        calls: 0,
+        triangles: 0,
+        textures: 0,
+        dpr: perf.maxPixelRatio,
+        webglVersion: perf.webglSupported ? 'WebGL2' : '2D',
+      },
+  );
 
-  // Measure real runtime FPS over a short sampling window only while panel is open
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof performance === 'undefined') return;
-    let frames = 0;
-    let rafId = 0;
-    const start = performance.now();
-
-    const tick = () => {
-      frames += 1;
-      const elapsed = performance.now() - start;
-      if (elapsed >= 600) {
-        setMeasuredFps(Math.round((frames * 1000) / elapsed));
-        return;
+    const refresh = () => {
+      if (telemetryRef?.current) {
+        setSnapshot({ ...telemetryRef.current });
       }
-      rafId = window.requestAnimationFrame(tick);
     };
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, []);
+    refresh();
+    const id = window.setInterval(refresh, 1000);
+    return () => window.clearInterval(id);
+  }, [telemetryRef]);
 
   return (
     <div className="pointer-events-none fixed inset-x-3 top-20 bottom-24 md:inset-x-6 md:bottom-[120px] z-30 flex items-center justify-center">
@@ -94,8 +101,8 @@ export function TechnicalOverviewPanel({ locale, perf, onClose }: TechnicalOverv
                 Library · ESLint 9 · Prettier 3
               </div>
               <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-                <strong className="text-white">Assets 3D:</strong> glTF 2.0 (scene.gltf + scene.bin
-                + 12 PNGs, CC0 1.0)
+                <strong className="text-white">Assets 3D:</strong> glTF 2.0 (10 astros + MiniRocket
+                sob demanda)
               </div>
             </div>
           </div>
@@ -106,65 +113,65 @@ export function TechnicalOverviewPanel({ locale, perf, onClose }: TechnicalOverv
               <Shield className="h-4 w-4" />
               <span>
                 {locale === 'pt'
-                  ? 'Arquitetura 3D & Otimizações Aplicadas'
-                  : '3D Architecture & Applied Optimizations'}
+                  ? 'Otimizações Aplicadas (60 FPS Target)'
+                  : 'Applied Optimizations (60 FPS Target)'}
               </span>
             </div>
             <ul className="space-y-1.5 text-xs sm:text-sm text-slate-300">
               <li>
-                • <strong className="text-white">10 Corpos Celestes Centralizados:</strong> Sol, 8
-                planetas e Lua (orbitando a Terra) definidos em <code>celestialBodies.ts</code> com
-                normalização única em <code>solarModels.ts</code>.
+                • <strong className="text-white">Zero GPU Readback:</strong> Remoção integral de{' '}
+                <code>backdrop-filter</code> na HUD, sem pós-processamento (Bloom) e sem mapas de
+                sombra (<code>shadowMap.enabled = false</code>).
               </li>
               <li>
-                • <strong className="text-white">Loop Único de Animação:</strong> Atualização
-                orbital centralizada em um único <code>useFrame</code> com <code>deltaTime</code>{' '}
-                limitado (≤ 50 ms) e zero alocações <code>Vector3</code> por quadro.
+                • <strong className="text-white">Proxy Raycasting (32ms):</strong> Raycaster
+                centralizado apenas em 10 hitboxes invisíveis <code>8×8</code> (desligado durante
+                arraste de câmera e Modo Foguete).
               </li>
               <li>
-                • <strong className="text-white">Câmera & Raycasting:</strong> Máquina de estados
-                (overview | hovered | transitioning | selected), proteção anti-clipping, hitboxes
-                leves em esfera e isolamento completo entre UI HTML e Canvas.
+                • <strong className="text-white">Draw Calls Consolidados:</strong> Órbitas
+                unificadas em 1 <code>&lt;lineSegments&gt;</code>, skybox com{' '}
+                <code>matrixAutoUpdate = false</code>, pool fixo de 12 lasers e 12 colecionáveis em{' '}
+                <code>InstancedMesh</code>.
               </li>
               <li>
-                • <strong className="text-white">Ciclo de Memória & Render:</strong>{' '}
-                <code>dispose()</code> explícito de geometrias, materiais, texturas e cache glTF;
-                pausa automática em aba inativa (<code>visibilitychange</code>); constelações
-                consolidadas em um único <code>&lt;lineSegments&gt;</code> sem{' '}
-                <code>backdrop-filter</code> sobre o WebGL.
+                • <strong className="text-white">DPR Adaptativo & Memória:</strong> Clamp rígido (
+                <code>1.5</code> desktop / <code>1.0</code> mobile) com queda automática para{' '}
+                <code>1.0</code> se FPS &lt; 40; pausa em aba oculta e <code>dispose()</code>{' '}
+                completo.
               </li>
             </ul>
           </div>
 
-          {/* Real Measured Runtime Telemetry (Never Estimated) */}
+          {/* Real Measured Renderer Telemetry */}
           <div className="rounded-2xl border border-cyan-400/25 bg-cyan-500/10 p-4 space-y-2">
             <div className="text-xs font-semibold uppercase tracking-wider text-cyan-200">
               {locale === 'pt'
-                ? 'Parâmetros Medidos em Execução (Tempo Real)'
-                : 'Live Measured Runtime Parameters'}
+                ? 'Telemetria Real do Renderer (renderer.info)'
+                : 'Live Renderer Telemetry (renderer.info)'}
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
               <div className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2">
-                <div className="text-[10px] text-slate-400">Viewport</div>
-                <div className="font-mono font-semibold text-white">{perf.viewport}</div>
+                <div className="text-[10px] text-slate-400">FPS</div>
+                <div className="font-mono font-semibold text-white">{snapshot.fps} FPS</div>
               </div>
               <div className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2">
-                <div className="text-[10px] text-slate-400">DPR Clamp</div>
+                <div className="text-[10px] text-slate-400">Draw Calls</div>
+                <div className="font-mono font-semibold text-white">{snapshot.calls}</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2">
+                <div className="text-[10px] text-slate-400">Triângulos</div>
                 <div className="font-mono font-semibold text-white">
-                  [{perf.dpr[0]}, {perf.dpr[1]}]
+                  {snapshot.triangles.toLocaleString('pt-BR')}
                 </div>
               </div>
               <div className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2">
-                <div className="text-[10px] text-slate-400">WebGL</div>
-                <div className="font-mono font-semibold text-white">
-                  {perf.webglSupported ? 'Active' : '2D Fallback'}
-                </div>
+                <div className="text-[10px] text-slate-400">Texturas</div>
+                <div className="font-mono font-semibold text-white">{snapshot.textures}</div>
               </div>
               <div className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2">
-                <div className="text-[10px] text-slate-400">FPS (600ms sample)</div>
-                <div className="font-mono font-semibold text-white">
-                  {measuredFps !== null ? `${measuredFps} FPS` : '...'}
-                </div>
+                <div className="text-[10px] text-slate-400">DPR Atual</div>
+                <div className="font-mono font-semibold text-white">{snapshot.dpr}</div>
               </div>
             </div>
           </div>

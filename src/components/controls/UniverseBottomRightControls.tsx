@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, type MutableRefObject } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -7,13 +7,14 @@ import {
   Network,
   RotateCcw,
 } from 'lucide-react';
-import type { Locale } from '../../types/portfolio';
+import type { Locale, RuntimeTelemetrySnapshot } from '../../types/portfolio';
 
 interface UniverseBottomRightControlsProps {
   locale: Locale;
   webglVersion: 'WebGL2' | 'WebGL' | '2D';
   showConstellations: boolean;
   isFlightMode?: boolean;
+  telemetryRef?: MutableRefObject<RuntimeTelemetrySnapshot>;
   onNudgeCamera: (deltaAzimuth: number, deltaPolar: number) => void;
   onFocusSun: () => void;
   onResetOverview: () => void;
@@ -26,35 +27,29 @@ export function UniverseBottomRightControls({
   webglVersion,
   showConstellations,
   isFlightMode = false,
+  telemetryRef,
   onNudgeCamera,
   onFocusSun,
   onResetOverview,
   onToggleConstellations,
   onOpenTechnicalOverview,
 }: UniverseBottomRightControlsProps) {
-  const [fps, setFps] = useState<number>(60);
+  const telemetryTextRef = useRef<HTMLSpanElement>(null);
 
-  // Lightweight live FPS sampler (updates text once every ~1000ms)
+  // Zero-re-render 1Hz DOM textContent update directly via ref
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof performance === 'undefined') return;
-    let frames = 0;
-    let lastTime = performance.now();
-    let rafId = 0;
-
-    const sample = (now: number) => {
-      frames += 1;
-      const elapsed = now - lastTime;
-      if (elapsed >= 1000) {
-        setFps(Math.min(144, Math.max(1, Math.round((frames * 1000) / elapsed))));
-        frames = 0;
-        lastTime = now;
-      }
-      rafId = window.requestAnimationFrame(sample);
+    const updateLabel = () => {
+      if (!telemetryTextRef.current) return;
+      const snap = telemetryRef?.current;
+      const fps = snap && snap.fps > 0 ? snap.fps : 60;
+      const ver = snap?.webglVersion ?? webglVersion;
+      telemetryTextRef.current.textContent = `${fps} FPS | ${ver} | Three.js`;
     };
 
-    rafId = window.requestAnimationFrame(sample);
-    return () => window.cancelAnimationFrame(rafId);
-  }, []);
+    updateLabel();
+    const id = window.setInterval(updateLabel, 1000);
+    return () => window.clearInterval(id);
+  }, [telemetryRef, webglVersion]);
 
   return (
     <div
@@ -70,7 +65,6 @@ export function UniverseBottomRightControls({
             locale === 'pt' ? 'Controles direcionais de câmera' : 'Directional camera controls'
           }
         >
-          {/* Top-left Reset Overview */}
           <button
             type="button"
             onClick={onResetOverview}
@@ -81,7 +75,6 @@ export function UniverseBottomRightControls({
             <RotateCcw className="h-3 w-3" />
           </button>
 
-          {/* Up */}
           <button
             type="button"
             onClick={() => onNudgeCamera(0, -0.14)}
@@ -91,7 +84,6 @@ export function UniverseBottomRightControls({
             <ChevronUp className="h-3.5 w-3.5" />
           </button>
 
-          {/* Down */}
           <button
             type="button"
             onClick={() => onNudgeCamera(0, 0.14)}
@@ -101,7 +93,6 @@ export function UniverseBottomRightControls({
             <ChevronDown className="h-3.5 w-3.5" />
           </button>
 
-          {/* Left */}
           <button
             type="button"
             onClick={() => onNudgeCamera(-0.22, 0)}
@@ -111,7 +102,6 @@ export function UniverseBottomRightControls({
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
 
-          {/* Right */}
           <button
             type="button"
             onClick={() => onNudgeCamera(0.22, 0)}
@@ -121,7 +111,6 @@ export function UniverseBottomRightControls({
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
 
-          {/* Center Sun Focus Button */}
           <button
             type="button"
             onClick={onFocusSun}
@@ -160,14 +149,14 @@ export function UniverseBottomRightControls({
         </span>
       </button>
 
-      {/* Discrete Real Telemetry Footer (Click opens Technical Overview) */}
+      {/* Discrete Real Telemetry Footer (0 re-renders/sec via textContent ref) */}
       <button
         type="button"
         onClick={onOpenTechnicalOverview}
         className="font-mono text-[10px] tracking-wide text-slate-400 hover:text-sky-300 transition-colors"
         title={locale === 'pt' ? 'Abrir Technical Overview' : 'Open Technical Overview'}
       >
-        {fps} FPS | {webglVersion} | Three.js
+        <span ref={telemetryTextRef}>60 FPS | {webglVersion} | Three.js</span>
       </button>
     </div>
   );

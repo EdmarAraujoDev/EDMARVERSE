@@ -15,6 +15,7 @@ interface CameraRigProps {
   hoveredBody: CelestialBodyId | null;
   isDetailDrawerOpen: boolean;
   isFlightMode: boolean;
+  isDraggingRef?: React.MutableRefObject<boolean>;
   bodyPositionsRef: React.MutableRefObject<Record<CelestialBodyId, THREE.Vector3>>;
   isMobile: boolean;
   prefersReducedMotion: boolean;
@@ -30,6 +31,7 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
     hoveredBody,
     isDetailDrawerOpen,
     isFlightMode,
+    isDraggingRef,
     bodyPositionsRef,
     isMobile,
     prefersReducedMotion,
@@ -235,9 +237,13 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
       minPolarAngle={Math.PI * 0.14}
       maxPolarAngle={Math.PI * 0.66}
       onStart={() => {
+        if (isDraggingRef) isDraggingRef.current = true;
         isUserDragging.current = true;
         overviewSettled.current = true;
         onCameraMovedChange?.(true);
+      }}
+      onEnd={() => {
+        if (isDraggingRef) isDraggingRef.current = false;
       }}
     />
   );

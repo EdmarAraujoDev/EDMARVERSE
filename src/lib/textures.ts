@@ -426,7 +426,7 @@ export function getCosmicSkyTexture(): THREE.CanvasTexture {
 export function getSunCoronaTexture(): THREE.CanvasTexture {
   if (sunCoronaTextureCache) return sunCoronaTextureCache;
 
-  const size = 256;
+  const size = 128;
   const half = size / 2;
   const canvas = document.createElement('canvas');
   canvas.width = size;

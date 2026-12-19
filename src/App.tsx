@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Rocket } from 'lucide-react';
+import { Rocket, Trophy } from 'lucide-react';
 import { TopNavbar } from './components/navigation/TopNavbar';
 import { CelestialContextCard } from './components/panels/CelestialContextCard';
 import { UniverseBottomRightControls } from './components/controls/UniverseBottomRightControls';
@@ -13,6 +13,7 @@ import type {
   Locale,
   NavSection,
   OrbitingBodyId,
+  RuntimeTelemetrySnapshot,
   TechnologyNode,
   TimelineMilestone,
 } from './types/portfolio';
@@ -85,9 +86,26 @@ export function App() {
   const [resetFlightTrigger, setResetFlightTrigger] = useState(0);
   const [flightNearestBody, setFlightNearestBody] = useState<CelestialBodyId | null>(null);
   const [flightAtBoundary, setFlightAtBoundary] = useState(false);
+  const [collectedTechs, setCollectedTechs] = useState<
+    Array<{ id: string; name: string; color: string }>
+  >([]);
+  const [trophyToast, setTrophyToast] = useState<{
+    title: string;
+    subtitle: string;
+    completedAll: boolean;
+  } | null>(null);
 
+  const toastTimerRef = useRef<number | null>(null);
   const cameraRigRef = useRef<CameraRigHandle>(null);
   const perf = useUniversePerformance();
+  const telemetryRef = useRef<RuntimeTelemetrySnapshot>({
+    fps: 60,
+    calls: 0,
+    triangles: 0,
+    textures: 0,
+    dpr: perf.maxPixelRatio,
+    webglVersion: perf.webglSupported ? 'WebGL2' : '2D',
+  });
 
   const isTouchOnlyDevice =
     perf.isMobile ||
@@ -121,6 +139,44 @@ export function App() {
     }
     return 'home';
   })();
+
+  const handleCollectTechnology = useCallback(
+    (tech: { id: string; name: string; color: string }) => {
+      setCollectedTechs((prev) => {
+        if (prev.some((t) => t.id === tech.id)) return prev;
+        const next = [...prev, tech];
+        const total = 12;
+        const completedAll = next.length >= total;
+        if (toastTimerRef.current !== null) {
+          window.clearTimeout(toastTimerRef.current);
+        }
+        setTrophyToast({
+          title: completedAll
+            ? locale === 'pt'
+              ? 'Stack Completa Coletada!'
+              : 'Full Stack Collected!'
+            : locale === 'pt'
+              ? 'Tecnologia Desbloqueada'
+              : 'Technology Unlocked',
+          subtitle: `${tech.name} (${next.length}/${total})`,
+          completedAll,
+        });
+        toastTimerRef.current = window.setTimeout(() => {
+          setTrophyToast(null);
+        }, 3000);
+        return next;
+      });
+    },
+    [locale],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleResetOverview = useCallback(() => {
     setIsFlightMode(false);
@@ -350,18 +406,21 @@ export function App() {
             isFlightMode={isFlightMode}
             hasActivatedFlight={hasActivatedFlight}
             resetFlightTrigger={resetFlightTrigger}
+            collectedTechIds={collectedTechs.map((t) => t.id)}
             showConstellations={showConstellations}
             selectedTechId={selectedTechId}
             isOverview={isOverview}
             isOrbitPaused={isOrbitPaused}
             resetTrigger={resetTrigger}
             cameraRigRef={cameraRigRef}
+            telemetryRef={telemetryRef}
             onLoadedBodiesCount={setLoadedBodiesCount}
             onWebglContextDetected={setWebglVersion}
             onSelectBody={handleSelectBodyInScene}
             onHoverBodyChange={setHoveredBody}
             onSelectTech={handleSelectTech}
             onClearSelection={handleResetOverview}
+            onCollectTechnology={handleCollectTechnology}
             onFlightNearestBodyChange={setFlightNearestBody}
             onFlightBoundaryWarningChange={setFlightAtBoundary}
             onFlightExploreNearest={openBodyDetailDrawer}
@@ -392,9 +451,50 @@ export function App() {
             />
           )}
 
-        {/* Flight Mode Minimal Key Guide + Proximity / Boundary Pills */}
+        {/* Trophy Notification Toast (pure CSS transform & opacity, zero blur) */}
+        {trophyToast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none fixed top-[68px] left-1/2 z-40 animate-toast-in flex items-center gap-2.5 rounded-xl border border-amber-400/45 bg-[#080d1a]/95 px-4 py-2 shadow-xl"
+          >
+            <Trophy
+              className={`h-4 w-4 shrink-0 ${
+                trophyToast.completedAll ? 'text-amber-300' : 'text-sky-300'
+              }`}
+            />
+            <div className="leading-tight">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-white">
+                {trophyToast.title}
+              </div>
+              <div className="text-xs font-medium text-amber-200">{trophyToast.subtitle}</div>
+            </div>
+          </div>
+        )}
+
+        {/* Flight Mode Minimal Key Guide, Left Collected Stack List & Proximity / Boundary Pills */}
         {isFlightMode && (
           <>
+            {/* Compact Vertical Collected Stack List (left side, pointer-events: none, no blur) */}
+            <div className="pointer-events-none fixed left-3 sm:left-6 top-[74px] z-20 rounded-xl border border-white/12 bg-[#080d1a]/80 px-3 py-2 text-[10px] sm:text-[11px] text-slate-200 min-w-[132px]">
+              <div className="font-mono font-bold tracking-wider text-sky-300">
+                STACK {collectedTechs.length}/12
+              </div>
+              {collectedTechs.length > 0 && (
+                <ul className="mt-1.5 space-y-0.5">
+                  {collectedTechs.map((tech) => (
+                    <li key={tech.id} className="flex items-center gap-1.5 text-slate-100">
+                      <span
+                        className="h-1.5 w-1.5 rounded-full shrink-0"
+                        style={{ backgroundColor: tech.color }}
+                      />
+                      <span className="truncate">{tech.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
             <div
               onPointerDown={(e) => e.stopPropagation()}
               onWheel={(e) => e.stopPropagation()}
@@ -403,8 +503,8 @@ export function App() {
               <Rocket className="h-3.5 w-3.5 shrink-0 text-sky-400" />
               <span>
                 {locale === 'pt'
-                  ? 'WASD Mover • Espaço/Ctrl Altura • Shift Boost • F Explorar • R Reset • Esc Sair'
-                  : 'WASD Move • Space/Ctrl Altitude • Shift Boost • F Explore • R Reset • Esc Exit'}
+                  ? 'WASD Mover • Espaço/Ctrl Altura • Shift Boost • Clique/X Laser • F Explorar • R Reset • Esc Sair'
+                  : 'WASD Move • Space/Ctrl Altitude • Shift Boost • Click/X Laser • F Explore • R Reset • Esc Exit'}
               </span>
             </div>
 
@@ -419,7 +519,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setResetFlightTrigger((prev) => prev + 1)}
-                    className="rounded-full border border-amber-400/50 bg-amber-950/80 px-4 py-1.5 text-xs font-medium text-amber-100 backdrop-blur-md hover:bg-amber-900/90 transition-colors"
+                    className="rounded-full border border-amber-400/50 bg-amber-950/90 px-4 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-900/95 transition-colors"
                   >
                     {locale === 'pt'
                       ? 'Limite do Sistema Solar — Pressione [R] para retornar'
@@ -493,6 +593,7 @@ export function App() {
               key="technical"
               locale={locale}
               perf={perf}
+              telemetryRef={telemetryRef}
               onClose={handleResetOverview}
             />
           )}
@@ -517,6 +618,7 @@ export function App() {
         webglVersion={effectiveWebgl}
         showConstellations={showConstellations}
         isFlightMode={isFlightMode}
+        telemetryRef={telemetryRef}
         onNudgeCamera={(az, pol) => cameraRigRef.current?.nudgeOrbit(az, pol)}
         onFocusSun={() => setSelectedBody('sun')}
         onResetOverview={handleResetOverview}
