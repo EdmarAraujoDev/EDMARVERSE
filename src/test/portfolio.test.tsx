@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../App';
+import { TopNavbar } from '../components/navigation/TopNavbar';
 import { celestialBodiesData } from '../data/celestialBodies';
 import { coursesData } from '../data/courses';
 import { profileData } from '../data/profile';
@@ -163,15 +164,8 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
       expect(screen.queryByText('Technical Overview')).not.toBeInTheDocument();
     });
 
-    // Toggle Rocket Flight Mode on desktop and verify mini key guide + exit
-    const rocketBtn = screen.getByRole('button', { name: /Modo Foguete/i });
-    fireEvent.click(rocketBtn);
-    expect(screen.getByText(/WASD Mover • Espaço\/Ctrl Altura • Shift Boost/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Sair do Voo/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Sair do Voo/i }));
-    expect(
-      screen.queryByText(/WASD Mover • Espaço\/Ctrl Altura • Shift Boost/i),
-    ).not.toBeInTheDocument();
+    // In non-WebGL 2D fallback mode, Modo Foguete stays hidden
+    expect(screen.queryByRole('button', { name: /Modo Foguete/i })).not.toBeInTheDocument();
 
     // Click chronological timeline milestone (Fev 2018 SENAI)
     const senaiMilestoneBtn = screen.getByRole('button', { name: /Fev 2018/i });
@@ -181,6 +175,54 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
         screen.getByText(/Conclusão do curso Técnico em Eletrotécnica pelo SENAI/i),
       ).toBeInTheDocument();
     });
+  });
+
+  it('renders Rocket Mode toggle button on WebGL desktop and hides on mobile/touch-only', () => {
+    const onToggleFlight = vi.fn();
+    const { rerender } = render(
+      <TopNavbar
+        locale="pt"
+        activeNav="home"
+        selectedBody={null}
+        loadedBodiesCount={10}
+        isOverview
+        isOrbitPaused={false}
+        isFlightMode={false}
+        canUseFlightMode
+        onSelectNav={vi.fn()}
+        onSelectBody={vi.fn()}
+        onToggleLocale={vi.fn()}
+        onToggleOrbitPause={vi.fn()}
+        onToggleFlightMode={onToggleFlight}
+        onResetOverview={vi.fn()}
+      />,
+    );
+
+    const rocketBtn = screen.getByRole('button', { name: /Modo Foguete/i });
+    fireEvent.click(rocketBtn);
+    expect(onToggleFlight).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <TopNavbar
+        locale="pt"
+        activeNav="home"
+        selectedBody={null}
+        loadedBodiesCount={10}
+        isOverview
+        isOrbitPaused={false}
+        isFlightMode
+        canUseFlightMode={false}
+        onSelectNav={vi.fn()}
+        onSelectBody={vi.fn()}
+        onToggleLocale={vi.fn()}
+        onToggleOrbitPause={vi.fn()}
+        onToggleFlightMode={onToggleFlight}
+        onResetOverview={vi.fn()}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: /Modo Foguete|Sair do Voo/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('toggles language between PT and EN', () => {

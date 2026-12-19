@@ -136,6 +136,7 @@ export function RocketFlightActor({
 
   // Dispose cloned glTF GPU resources cleanly on unmount
   useEffect(() => {
+    const thrusterMat = thrusterMatRef.current;
     return () => {
       normalizedCraft.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
@@ -153,7 +154,7 @@ export function RocketFlightActor({
         }
       });
       thrusterConeGeo.dispose();
-      thrusterMatRef.current?.dispose();
+      thrusterMat?.dispose();
       useGLTF.clear(MINI_ROCKET_MODEL_URL);
     };
   }, [normalizedCraft, thrusterConeGeo]);
