@@ -55,7 +55,7 @@ export function JourneyPanel({ locale, onClose }: JourneyPanelProps) {
             </span>
             <div>
               <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300">
-                2019 → 2026 → 2030+
+                2014 → 2026 → 2030+
               </div>
               <h2 className="font-display text-lg sm:text-xl font-bold text-white">
                 {strings.timelineLabel}

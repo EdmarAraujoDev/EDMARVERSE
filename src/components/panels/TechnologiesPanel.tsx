@@ -5,6 +5,7 @@ import { constellationCategories, technologiesData } from '../../data/technologi
 import { uiStrings } from '../../data/i18n';
 import type { KnowledgeLevel, Locale, TechnologyCategoryId } from '../../types/portfolio';
 import { TechStarLogo } from '../constellations/TechStarLogo';
+import { KnowledgeConstellationGraph } from '../constellations/KnowledgeConstellationGraph';
 
 interface TechnologiesPanelProps {
   locale: Locale;
@@ -202,8 +203,14 @@ export function TechnologiesPanel({
         </div>
       )}
 
-      {/* Technology Stars Grid */}
-      <div className="flex-1 overflow-y-auto px-5 py-4">
+      {/* Technology Stars Grid + Knowledge Constellation Graph */}
+      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <KnowledgeConstellationGraph
+          locale={locale}
+          selectedId={highlightedTech?.id ?? null}
+          onSelectId={onSelectTechId}
+        />
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {filteredTechs.map((tech) => {
             const isSelected = highlightedTech?.id === tech.id;

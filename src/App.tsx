@@ -53,6 +53,11 @@ const SunIdentityPanel = lazy(() =>
     default: m.SunIdentityPanel,
   })),
 );
+const TechnicalOverviewPanel = lazy(() =>
+  import('./components/panels/TechnicalOverviewPanel').then((m) => ({
+    default: m.TechnicalOverviewPanel,
+  })),
+);
 
 type ActivePanel =
   | null
@@ -61,7 +66,8 @@ type ActivePanel =
   | { kind: 'projects' }
   | { kind: 'technologies' }
   | { kind: 'journey' }
-  | { kind: 'contact' };
+  | { kind: 'contact' }
+  | { kind: 'technical' };
 
 export function App() {
   const [locale, setLocale] = useState<Locale>('pt');
@@ -95,6 +101,7 @@ export function App() {
     if (activePanel.kind === 'technologies') return 'technologies';
     if (activePanel.kind === 'journey') return 'journey';
     if (activePanel.kind === 'contact') return 'contact';
+    if (activePanel.kind === 'technical') return 'technical';
     if (activePanel.kind === 'planet') {
       if (activePanel.planetId === 'jupiter' || activePanel.planetId === 'neptune') {
         return 'education';
@@ -165,6 +172,10 @@ export function App() {
       }
       if (section === 'contact') {
         setActivePanel({ kind: 'contact' });
+        return;
+      }
+      if (section === 'technical') {
+        setActivePanel({ kind: 'technical' });
       }
     },
     [handleResetOverview],
@@ -411,13 +422,22 @@ export function App() {
               onNavigateSection={handleSelectNav}
             />
           )}
+          {activePanel?.kind === 'technical' && (
+            <TechnicalOverviewPanel
+              key="technical"
+              locale={locale}
+              perf={perf}
+              onClose={handleResetOverview}
+            />
+          )}
         </Suspense>
       </main>
 
-      {/* Bottom Interactive Timeline */}
+      {/* Bottom Interactive Timeline 2.0 */}
       <JourneyTimeline
         locale={locale}
         selectedMilestoneId={selectedMilestoneId}
+        prefersReducedMotion={perf.prefersReducedMotion}
         onSelectMilestone={handleSelectMilestone}
         onOpenFullJourney={() => handleSelectNav('journey')}
         onNavigateTarget={handleNavigateTimelineTarget}

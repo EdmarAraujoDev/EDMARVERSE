@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, Compass, Menu, Orbit, Pause, Play, RotateCcw, X } from 'lucide-react';
+import { ChevronDown, Compass, Cpu, Menu, Orbit, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { celestialBodiesData } from '../../data/celestialBodies';
 import { navLabels, uiStrings } from '../../data/i18n';
 import type { CelestialBodyId, Locale, NavSection } from '../../types/portfolio';
@@ -232,6 +232,20 @@ export function TopNavbar({
 
           <button
             type="button"
+            onClick={() => handleNavClick('technical')}
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-full hud-glass-subtle transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
+              activeNav === 'technical'
+                ? 'border-cyan-400/60 text-cyan-300'
+                : 'text-slate-200 hover:border-sky-400/50 hover:text-white'
+            }`}
+            aria-label={navLabels.technical[locale]}
+            title={navLabels.technical[locale]}
+          >
+            <Cpu className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
             onClick={onToggleOrbitPause}
             className="inline-flex h-8 w-8 items-center justify-center rounded-full hud-glass-subtle text-slate-200 hover:border-sky-400/50 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60"
             aria-label={isOrbitPaused ? strings.toggleAnimationPlay : strings.toggleAnimationPause}
@@ -331,6 +345,18 @@ export function TopNavbar({
               <span>{strings.backToOverview}</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => handleNavClick('technical')}
+            className="mt-1 flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2 text-xs font-medium text-cyan-200 hover:bg-white/10"
+          >
+            <span className="flex items-center gap-2">
+              <Cpu className="h-3.5 w-3.5" />
+              <span>Technical Overview</span>
+            </span>
+            <span className="text-[10px] text-slate-400">{navLabels.technical[locale]}</span>
+          </button>
         </nav>
       )}
     </header>
