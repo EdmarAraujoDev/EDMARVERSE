@@ -34,7 +34,7 @@ export const profileData: ProfileData = {
       pt: 'Desenvolvedor Full Stack especializado em sistemas 3D interativos, APIs e Inteligência Artificial.',
       en: 'Full Stack Developer focused on interactive 3D systems, APIs, and Artificial Intelligence.',
     },
-    portraitUrl: '/assets/edmar-hero.jpg',
+    portraitUrl: '/assets/edmar-hero-cutout.png',
     credentials: [
       {
         title: { pt: 'Bacharel', en: 'Bachelor’s' },

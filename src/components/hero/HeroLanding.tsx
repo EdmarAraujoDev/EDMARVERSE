@@ -136,11 +136,11 @@ export function HeroLanding({ locale, isExiting, onExplore3D, onToggleLocale }: 
       >
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4">
           {/* Left: Minimalist orbital icon + brand */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-[#FF7A00]">
               <Orbit className="h-4 w-4" />
             </span>
-            <span className="font-display text-xs sm:text-sm font-bold tracking-[0.14em] text-white uppercase">
+            <span className="whitespace-nowrap font-display text-xs sm:text-sm font-bold tracking-[0.12em] text-white uppercase">
               DIGITAL UNIVERSE 2.0
             </span>
           </div>
@@ -180,7 +180,7 @@ export function HeroLanding({ locale, isExiting, onExplore3D, onToggleLocale }: 
             <button
               type="button"
               onClick={() => onExplore3D('overview')}
-              className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-gradient-to-r from-[#FF7A00] to-[#FF6B00] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-[0_0_18px_rgba(255,107,0,0.28)] hover:shadow-[0_0_26px_rgba(255,107,0,0.48)] hover:brightness-105 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              className="inline-flex min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center rounded-lg bg-gradient-to-r from-[#FF7A00] to-[#FF6B00] px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-[0_0_18px_rgba(255,107,0,0.28)] hover:shadow-[0_0_26px_rgba(255,107,0,0.48)] hover:brightness-105 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
             >
               {locale === 'pt' ? 'Explorar 3D' : 'Explore 3D'}
             </button>
@@ -224,37 +224,58 @@ export function HeroLanding({ locale, isExiting, onExplore3D, onToggleLocale }: 
       {/* Main Hero Content Grid */}
       <div className="relative z-10 mx-auto flex min-h-[calc(100vh-69px)] max-w-[1280px] items-center px-4 py-8 sm:px-8 lg:py-12">
         <div className="grid w-full grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
-          {/* Right Column on Desktop, Top on Mobile: Circular Portrait with Solar Halo */}
+          {/* Right Column on Desktop, Top on Mobile: Pop-out Portrait Emerging Above Solar Circle */}
           <div className="order-first lg:order-last lg:col-span-5 flex justify-center lg:justify-end">
-            <div className="relative flex h-[230px] w-[230px] sm:h-[310px] sm:w-[310px] lg:h-[420px] lg:w-[420px] items-center justify-center">
-              {/* Warm solar radial halo glow behind circle */}
+            <div className="relative aspect-[3/4] w-[260px] sm:w-[340px] lg:w-[440px]">
+              {/* Warm solar radial halo glow aligned behind circle */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-4 rounded-full"
+                className="pointer-events-none absolute rounded-full"
                 style={{
+                  left: '4%',
+                  top: '21%',
+                  width: '92%',
+                  height: '69%',
                   background:
-                    'radial-gradient(circle, rgba(255, 115, 0, 0.22) 0%, rgba(255, 107, 0, 0.08) 54%, transparent 74%)',
+                    'radial-gradient(circle, rgba(255, 115, 0, 0.24) 0%, rgba(255, 107, 0, 0.08) 54%, transparent 74%)',
                 }}
               />
 
-              {/* Dark circular frame with subtle luminous amber ring */}
+              {/* Circular luminous ring behind portrait (cx=384, cy=588, R=304 in 768x1024) */}
               <div
-                className="relative h-full w-full overflow-hidden rounded-full border border-amber-300/20 shadow-[0_0_48px_rgba(255,107,0,0.16)]"
-                style={{ backgroundColor: '#0A0E18' }}
-              >
-                <img
-                  src={profileData.hero.portraitUrl}
-                  alt={profileData.name}
-                  loading="eager"
-                  decoding="async"
-                  className="h-full w-full object-cover object-top scale-[1.03]"
-                />
-                {/* Bottom subtle dark vignette blend */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#07090F] via-[#07090F]/35 to-transparent"
-                />
-              </div>
+                aria-hidden="true"
+                className="pointer-events-none absolute rounded-full border border-amber-300/25 shadow-[0_0_48px_rgba(255,107,0,0.18)]"
+                style={{
+                  left: '10.4167%',
+                  top: '27.7344%',
+                  width: '79.1667%',
+                  height: '59.375%',
+                  backgroundColor: '#0A0E18',
+                }}
+              />
+
+              {/* Transparent pop-out portrait layered above the ring */}
+              <img
+                src={profileData.hero.portraitUrl}
+                alt={profileData.name}
+                loading="eager"
+                decoding="async"
+                className="relative z-10 h-full w-full object-contain pointer-events-none select-none"
+              />
+
+              {/* Subtle bottom vignette fade restricted inside lower half of circle */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute z-20 rounded-full"
+                style={{
+                  left: '10.4167%',
+                  top: '27.7344%',
+                  width: '79.1667%',
+                  height: '59.375%',
+                  background:
+                    'linear-gradient(to top, rgba(7, 9, 15, 0.72) 0%, rgba(7, 9, 15, 0.2) 24%, transparent 48%)',
+                }}
+              />
             </div>
           </div>
 
