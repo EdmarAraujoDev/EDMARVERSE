@@ -6,6 +6,7 @@ import type { CelestialBodyId, Locale } from '../../types/portfolio';
 export interface FlightHudDomRefs {
   speedText: HTMLSpanElement | null;
   rpmText: HTMLSpanElement | null;
+  rpmBarMask: HTMLDivElement | null;
   impactBanner: HTMLDivElement | null;
   lockBox: HTMLDivElement | null;
   lockLabel: HTMLSpanElement | null;
@@ -37,24 +38,50 @@ export function FlightFighterHud({ locale, lockedBodyId, hudRefs }: FlightFighte
         </div>
       </div>
 
-      {/* Centered Numeric Speed + RPM Readout directly below reticle (numbers only, zero blur, zero setState) */}
-      <div className="fixed left-1/2 top-[calc(50%+44px)] -translate-x-1/2 flex flex-col items-center text-center font-mono">
-        <span
-          ref={(el) => {
-            hudRefs.current.speedText = el;
-          }}
-          className="text-2xl sm:text-[28px] font-bold leading-none tracking-[0.14em] text-cyan-300 drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]"
-        >
-          000
-        </span>
+      {/* Bottom-Center Numeric Speed (KM/H) + RPM + Dynamic Gradient Bar (zero blur, zero setState) */}
+      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 flex flex-col items-center text-center font-mono">
+        <div className="flex items-baseline gap-1.5">
+          <span
+            ref={(el) => {
+              hudRefs.current.speedText = el;
+            }}
+            className="text-xl sm:text-2xl font-bold leading-none tracking-[0.12em] text-cyan-300 drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]"
+          >
+            00.000
+          </span>
+          <span className="text-[10px] font-semibold tracking-[0.16em] text-cyan-300/80 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+            KM/H
+          </span>
+        </div>
         <span
           ref={(el) => {
             hudRefs.current.rpmText = el;
           }}
-          className="mt-1 text-[11px] font-semibold leading-none tracking-[0.18em] text-amber-300/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
+          className="mt-1 text-[10px] font-semibold leading-none tracking-[0.18em] text-amber-300/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
         >
           0800 RPM
         </span>
+        <div
+          aria-hidden="true"
+          className="relative mt-1.5 h-1.5 w-36 sm:w-44 overflow-hidden rounded-full border border-white/15 bg-slate-950/90"
+        >
+          <div
+            className="h-full w-full"
+            style={{
+              background: 'linear-gradient(90deg, #22c55e 0%, #eab308 55%, #ef4444 100%)',
+            }}
+          />
+          <div
+            ref={(el) => {
+              hudRefs.current.rpmBarMask = el;
+            }}
+            className="absolute inset-0 bg-slate-950/95"
+            style={{
+              transformOrigin: 'right center',
+              transform: 'scaleX(1)',
+            }}
+          />
+        </div>
       </div>
 
       {/* Centered Tactical Impact Alert (toggled solely via opacity DOM ref, zero blur) */}

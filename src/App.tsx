@@ -1,8 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Rocket, Trophy } from 'lucide-react';
+import { Rocket, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { spaceAudio } from './audio/spaceAudio';
 import { HeroLanding, type HeroNavigationTarget } from './components/hero/HeroLanding';
 import { TopNavbar } from './components/navigation/TopNavbar';
 import { CelestialContextCard } from './components/panels/CelestialContextCard';
+import { RecruiterSummaryModal } from './components/panels/RecruiterSummaryModal';
 import { UniverseBottomRightControls } from './components/controls/UniverseBottomRightControls';
 import type { CameraRigHandle } from './components/solar-system/CameraRig';
 import {
@@ -91,6 +93,8 @@ export function App() {
   const [resetTrigger, setResetTrigger] = useState(0);
   const [isFlightMode, setIsFlightMode] = useState(false);
   const [hasActivatedFlight, setHasActivatedFlight] = useState(false);
+  const [isFlightAudioEnabled, setIsFlightAudioEnabled] = useState(false);
+  const [isRecruiterOpen, setIsRecruiterOpen] = useState(false);
   const [resetFlightTrigger, setResetFlightTrigger] = useState(0);
   const [flightNearestBody, setFlightNearestBody] = useState<CelestialBodyId | null>(null);
   const [flightLockedBody, setFlightLockedBody] = useState<CelestialBodyId | null>(null);
@@ -110,6 +114,7 @@ export function App() {
   const flightHudRefs = useRef<FlightHudDomRefs>({
     speedText: null,
     rpmText: null,
+    rpmBarMask: null,
     impactBanner: null,
     lockBox: null,
     lockLabel: null,
@@ -195,7 +200,20 @@ export function App() {
       if (heroExitTimerRef.current !== null) {
         window.clearTimeout(heroExitTimerRef.current);
       }
+      spaceAudio.dispose();
     };
+  }, []);
+
+  // Ensure turbine synthesizer is silenced immediately whenever Flight Mode turns off
+  useEffect(() => {
+    if (!isFlightMode) {
+      spaceAudio.silenceEngine();
+    }
+  }, [isFlightMode]);
+
+  const handleToggleFlightAudio = useCallback(() => {
+    const enabled = spaceAudio.toggle();
+    setIsFlightAudioEnabled(enabled);
   }, []);
 
   // Silent background preload while visitor is on the Hero cover (no 3D frame loop runs)
@@ -470,6 +488,7 @@ export function App() {
         canUseFlightMode={canUseFlightMode}
         onExplore3D={handleEnterUniverse}
         onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
+        onOpenRecruiter={() => setIsRecruiterOpen(true)}
       />
 
       {hasEnteredUniverse && (
@@ -491,6 +510,7 @@ export function App() {
             onToggleFlightMode={handleToggleFlightMode}
             onResetOverview={handleResetOverview}
             onReturnHome={handleReturnHome}
+            onOpenRecruiter={() => setIsRecruiterOpen(true)}
           />
 
           {/* Main 3D Solar System & Cosmic Stage */}
@@ -616,11 +636,45 @@ export function App() {
                   )}
                 </div>
 
+                <button
+                  type="button"
+                  data-ui="true"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onWheel={(e) => e.stopPropagation()}
+                  onClick={handleToggleFlightAudio}
+                  aria-pressed={isFlightAudioEnabled}
+                  aria-label={
+                    isFlightAudioEnabled
+                      ? locale === 'pt'
+                        ? 'Silenciar áudio espacial'
+                        : 'Mute space audio'
+                      : locale === 'pt'
+                        ? 'Ativar áudio espacial'
+                        : 'Enable space audio'
+                  }
+                  className="fixed bottom-[64px] left-3 sm:left-6 z-20 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#080d1a]/90 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:border-sky-400/55 hover:text-white transition-colors"
+                >
+                  {isFlightAudioEnabled ? (
+                    <Volume2 className="h-3.5 w-3.5 text-sky-400" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                  )}
+                  <span>
+                    {isFlightAudioEnabled
+                      ? locale === 'pt'
+                        ? 'Som Ativo'
+                        : 'Audio On'
+                      : locale === 'pt'
+                        ? 'Som Mudo'
+                        : 'Audio Muted'}
+                  </span>
+                </button>
+
                 <div
                   data-ui="true"
                   onPointerDown={(e) => e.stopPropagation()}
                   onWheel={(e) => e.stopPropagation()}
-                  className="fixed bottom-4 left-3 sm:left-6 z-20 flex items-center gap-2.5 rounded-xl px-3.5 py-2 hud-glass text-[11px] text-slate-200"
+                  className="fixed bottom-4 left-3 sm:left-6 z-20 flex max-w-[330px] sm:max-w-[380px] items-center gap-2 rounded-xl px-3 py-1.5 hud-glass text-[10px] leading-snug text-slate-200"
                 >
                   <Rocket className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                   <span>
@@ -636,7 +690,7 @@ export function App() {
                     onPointerDown={(e) => e.stopPropagation()}
                     onWheel={(e) => e.stopPropagation()}
                     aria-live="polite"
-                    className="fixed bottom-16 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5"
+                    className="fixed bottom-[96px] left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5"
                   >
                     {flightAtBoundary && (
                       <button
@@ -750,6 +804,12 @@ export function App() {
           />
         </>
       )}
+
+      <RecruiterSummaryModal
+        isOpen={isRecruiterOpen}
+        locale={locale}
+        onClose={() => setIsRecruiterOpen(false)}
+      />
     </div>
   );
 }

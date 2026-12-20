@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Crosshair,
   Download,
+  FileText,
   Github,
   Instagram,
   Linkedin,
@@ -25,6 +26,7 @@ interface HeroLandingProps {
   canUseFlightMode?: boolean;
   onExplore3D: (target?: HeroNavigationTarget) => void;
   onToggleLocale: () => void;
+  onOpenRecruiter?: () => void;
 }
 
 export function HeroLanding({
@@ -34,6 +36,7 @@ export function HeroLanding({
   canUseFlightMode = true,
   onExplore3D,
   onToggleLocale,
+  onOpenRecruiter,
 }: HeroLandingProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -180,8 +183,19 @@ export function HeroLanding({
             ))}
           </nav>
 
-          {/* Right: Locale toggle + Solar Orange Explorar 3D CTA */}
+          {/* Right: Locale toggle + Resumo / CV + Solar Orange Explorar 3D CTA */}
           <div className="flex items-center gap-2.5">
+            {onOpenRecruiter && (
+              <button
+                type="button"
+                onClick={onOpenRecruiter}
+                className="hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/14 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-[#FF7A00]/55 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00]"
+              >
+                <FileText className="h-3.5 w-3.5 text-[#FF9B3D]" />
+                <span>{locale === 'pt' ? 'Resumo / CV' : 'Resume / CV'}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onToggleLocale}
@@ -233,6 +247,19 @@ export function HeroLanding({
                 {item.label}
               </button>
             ))}
+            {onOpenRecruiter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenRecruiter();
+                }}
+                className="mt-1 flex items-center gap-2 rounded-lg border border-[#FF7A00]/35 bg-[#FF6B00]/10 px-3 py-2 text-left text-sm font-semibold text-[#FFB366]"
+              >
+                <FileText className="h-4 w-4 text-[#FF9B3D]" />
+                <span>{locale === 'pt' ? 'Resumo / CV' : 'Resume / CV'}</span>
+              </button>
+            )}
           </nav>
         )}
       </header>

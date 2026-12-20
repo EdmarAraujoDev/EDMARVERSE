@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { celestialBodiesData, celestialBodiesMap } from '../../data/celestialBodies';
 import { technologiesData } from '../../data/technologies';
 import type { CelestialBodyId, Locale } from '../../types/portfolio';
+import { spaceAudio } from '../../audio/spaceAudio';
 import type { FlightHudDomRefs } from './FlightFighterHud';
 
 export const MINI_ROCKET_MODEL_URL = '/models/mini-rocket/scene.gltf';
@@ -473,6 +474,7 @@ export function RocketFlightActor({
       slot.quat.copy(_quat);
       slot.traveled = 0;
       lastFireTimeRef.current = now;
+      spaceAudio.playLaser();
       return;
     }
   };
@@ -539,6 +541,7 @@ export function RocketFlightActor({
     if (hud?.impactBanner) {
       hud.impactBanner.style.opacity = '1';
     }
+    spaceAudio.playExplosion();
   };
 
   useEffect(() => {
@@ -566,6 +569,7 @@ export function RocketFlightActor({
   // Keyboard + Canvas left-click fire listeners
   useEffect(() => {
     if (!active) {
+      spaceAudio.silenceEngine();
       if (physicsRef.current.lockedId !== null) {
         physicsRef.current.lockedId = null;
         onLockedTargetChange?.(null);
@@ -1089,14 +1093,36 @@ export function RocketFlightActor({
     _currentLookAt.lerp(_desiredLookAt, prefersReducedMotion ? 1 : 1 - Math.exp(-10.5 * delta));
     camera.lookAt(_currentLookAt);
 
-    // 10. Zero-SetState Centered Numbers HUD (Speed + RPM throttled at 100ms) + 2D Target Lock
+    // Subtle Warp FOV transition when Boost (Shift) is held (only updates projection matrix while interpolating)
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const targetFov = keys.boost && !phys.exploding ? 75 : 65;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        const fovDamp = prefersReducedMotion ? 1 : 1 - Math.exp(-7 * delta);
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, fovDamp);
+        if (Math.abs(camera.fov - targetFov) <= 0.05) {
+          camera.fov = targetFov;
+        }
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    // Native Web Audio engine drone synced to throttle/RPM (no-op while muted)
+    if (phys.exploding) {
+      spaceAudio.silenceEngine();
+    } else {
+      spaceAudio.updateEngine(speedRatio, keys.boost);
+    }
+
+    // 10. Zero-SetState Bottom-Center Telemetry HUD (Speed KM/H + RPM + Bar throttled at 100ms) + 2D Target Lock
     const hud = flightHudRefs?.current;
     const nowMs = performance.now();
     const shouldRefreshHud = nowMs - phys.lastHudTime > 100;
     if (shouldRefreshHud) {
       phys.lastHudTime = nowMs;
-      const speedVal = Math.round(speedMag * 34);
-      const nextSpeedStr = String(speedVal).padStart(3, '0');
+      const kmhVal = Math.round(speedMag * 6950);
+      const kmhThousands = Math.floor(kmhVal / 1000);
+      const kmhRemainder = kmhVal % 1000;
+      const nextSpeedStr = `${String(kmhThousands).padStart(2, '0')}.${String(kmhRemainder).padStart(3, '0')}`;
       if (hud?.speedText && nextSpeedStr !== phys.lastSpeedStr) {
         phys.lastSpeedStr = nextSpeedStr;
         hud.speedText.textContent = nextSpeedStr;
@@ -1109,6 +1135,14 @@ export function RocketFlightActor({
       if (hud?.rpmText && nextRpmStr !== phys.lastRpmStr) {
         phys.lastRpmStr = nextRpmStr;
         hud.rpmText.textContent = nextRpmStr;
+      }
+
+      if (hud?.rpmBarMask) {
+        const barRatio = Math.min(
+          1,
+          Math.max(0, speedRatio * 0.92 + (keys.boost && speedMag > 0.3 ? 0.08 : 0)),
+        );
+        hud.rpmBarMask.style.transform = `scaleX(${(1 - barRatio).toFixed(3)})`;
       }
     }
 

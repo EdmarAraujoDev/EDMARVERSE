@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../App';
+import { spaceAudio } from '../audio/spaceAudio';
 import { HeroLanding } from '../components/hero/HeroLanding';
 import { TopNavbar } from '../components/navigation/TopNavbar';
 import {
@@ -295,11 +296,12 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     );
   });
 
-  it('renders Fighter HUD centered numeric speed/RPM, impact banner ref, and target lock panel when locked onto Mars', () => {
+  it('renders bottom-center Fighter HUD KM/H speedometer, RPM bar ref, impact banner ref, and target lock panel when locked onto Mars', () => {
     const hudRefs = {
       current: {
         speedText: null,
         rpmText: null,
+        rpmBarMask: null,
         impactBanner: null,
         lockBox: null,
         lockLabel: null,
@@ -310,7 +312,8 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
       <FlightFighterHud locale="pt" lockedBodyId="mars" hudRefs={hudRefs} />,
     );
 
-    expect(screen.getByText('000')).toBeInTheDocument();
+    expect(screen.getByText('00.000')).toBeInTheDocument();
+    expect(screen.getByText('KM/H')).toBeInTheDocument();
     expect(screen.getByText('0800 RPM')).toBeInTheDocument();
     expect(screen.getByText('IMPACTO DETECTADO — REPOSICIONANDO...')).toBeInTheDocument();
     expect(screen.getByText('ALVO TRAVADO')).toBeInTheDocument();
@@ -318,11 +321,29 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     expect(screen.getByText('Pressione [F] para abrir detalhes')).toBeInTheDocument();
     expect(hudRefs.current.speedText).not.toBeNull();
     expect(hudRefs.current.rpmText).not.toBeNull();
+    expect(hudRefs.current.rpmBarMask).not.toBeNull();
     expect(hudRefs.current.impactBanner).not.toBeNull();
     expect(hudRefs.current.lockBox).not.toBeNull();
 
     rerender(<FlightFighterHud locale="pt" lockedBodyId={null} hudRefs={hudRefs} />);
     expect(screen.queryByText('ALVO TRAVADO')).not.toBeInTheDocument();
+  });
+
+  it('starts Web Audio space engine muted by default and opens/closes Recruiter Mode modal cleanly', () => {
+    expect(spaceAudio.isEnabled()).toBe(false);
+
+    render(<App />);
+    const recruiterButtons = screen.getAllByRole('button', { name: /Resumo \/ CV/i });
+    fireEvent.click(recruiterButtons[0]!);
+
+    const dialog = screen.getByRole('dialog', { name: /Resumo Profissional/i });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByText('EDMARVERSE (Digital Universe 2.0)')).toBeInTheDocument();
+    expect(screen.getByText('MEDISIM BR')).toBeInTheDocument();
+    expect(screen.getByText('E-commerce')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Fechar resumo/i }));
+    expect(screen.queryByRole('dialog', { name: /Resumo Profissional/i })).not.toBeInTheDocument();
   });
 
   it('triggers direct flight launch from HeroLanding Modo Foguete shortcut when enabled', () => {
