@@ -12,6 +12,7 @@ import {
   Cpu,
   ExternalLink,
   FolderGit2,
+  Github,
   GraduationCap,
   MapPin,
   Rocket,
@@ -322,15 +323,15 @@ export function PlanetDetailPanel({
                     </div>
                     <h3 className="font-display text-base font-bold text-white">{proj.name}</h3>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {proj.liveUrl && (
                       <a
                         href={proj.liveUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/25"
+                        className="pointer-events-auto inline-flex items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/25"
                       >
-                        <span>Site</span>
+                        <span>{strings.viewLive}</span>
                         <ExternalLink className="h-3 w-3" />
                       </a>
                     )}
@@ -339,11 +340,16 @@ export function PlanetDetailPanel({
                         href={proj.repoUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10"
+                        className="pointer-events-auto inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10"
                       >
-                        <span>GitHub</span>
-                        <ExternalLink className="h-3 w-3" />
+                        <Github className="h-3 w-3" />
+                        <span>{strings.viewRepo}</span>
                       </a>
+                    )}
+                    {!proj.liveUrl && !proj.repoUrl && (
+                      <span className="rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-[10px] text-slate-400">
+                        {strings.repoPrivateOrPending}
+                      </span>
                     )}
                   </div>
                 </div>

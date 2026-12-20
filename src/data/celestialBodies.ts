@@ -152,8 +152,8 @@ export const celestialBodiesData: CelestialBodyConfig[] = [
     sectionTitle: { pt: 'Projetos e Desenvolvimento', en: 'Projects & Development' },
     subtitle: { pt: 'Aplicações reais, APIs e GitHub', en: 'Real apps, APIs & GitHub' },
     description: {
-      pt: 'Portfólio prático com projetos web em produção, experiências 3D, desafios técnicos em Python e repositórios públicos no GitHub.',
-      en: 'Practical portfolio featuring live web applications, 3D experiences, Python technical challenges, and public GitHub repositories.',
+      pt: 'Portfólio prático com 6 projetos reais: EDMARVERSE, MEDISIM BR, Clone do TabNews, Strong Performance, Oficina Maralex e E-commerce.',
+      en: 'Practical portfolio featuring 6 real projects: EDMARVERSE, MEDISIM BR, Clone do TabNews, Strong Performance, Oficina Maralex, and E-commerce.',
     },
     orbitRadius: 9.6,
     eccentricity: 0.12,

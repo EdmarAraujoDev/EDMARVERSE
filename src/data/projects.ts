@@ -2,6 +2,65 @@ import type { ProjectItem } from '../types/portfolio';
 
 export const projectsData: ProjectItem[] = [
   {
+    id: 'edmarverse',
+    name: 'EDMARVERSE (Digital Universe 2.0)',
+    category: {
+      pt: 'Portfólio 3D Interativo & WebGL',
+      en: 'Interactive 3D Portfolio & WebGL',
+    },
+    description: {
+      pt: 'Portfólio 3D interativo com sistema solar navegável e simulador de voo espacial com controle de nave em tempo real.',
+      en: 'Interactive 3D portfolio featuring a navigable solar system and a real-time spacecraft flight simulator.',
+    },
+    technologies: ['TypeScript', 'React', 'Three.js', 'WebGL'],
+    liveUrl: 'https://edmar-araujo-digital-universe.vercel.app/',
+    repoUrl: 'https://github.com/EdmarAraujoDev/EDMARVERSE',
+    imageUrl: undefined,
+    accentColor: '#ff7a00',
+  },
+  {
+    id: 'medisim-br',
+    name: 'MEDISIM BR',
+    category: {
+      pt: 'Simulador Clínico 3D Full Stack',
+      en: 'Full Stack 3D Clinical Simulator',
+    },
+    description: {
+      pt: 'Simulador clínico 3D interativo para cenários médicos em ambiente web, com interações de exames, equipamentos e fluxo de atendimento.',
+      en: 'Interactive 3D clinical simulator for web-based medical scenarios featuring exam interactions, equipment, and care workflows.',
+    },
+    technologies: [
+      'TypeScript',
+      'React',
+      'Three.js',
+      'React Three Fiber',
+      'NestJS',
+      'PostgreSQL',
+      'Prisma',
+    ],
+    liveUrl: undefined,
+    repoUrl: 'https://github.com/EdmarAraujoDev/medisim-br',
+    imageUrl: undefined,
+    accentColor: '#22d3ee',
+  },
+  {
+    id: 'clone-tabnews',
+    name: 'Clone do TabNews',
+    category: {
+      pt: 'Aplicação Web Full Stack & APIs',
+      en: 'Full Stack Web App & APIs',
+    },
+    description: {
+      pt: 'Aplicação web full stack inspirada no TabNews, desenvolvida com foco em boas práticas de desenvolvimento web, APIs e banco de dados.',
+      en: 'Full stack web application inspired by TabNews, built with a focus on web engineering best practices, APIs, and databases.',
+    },
+    technologies: ['JavaScript', 'Node.js', 'SQL', 'APIs REST'],
+    liveUrl: undefined,
+    repoUrl: 'https://github.com/EdmarAraujoDev/clone-tabnews',
+    imageUrl: undefined,
+    accentColor: '#4ade80',
+  },
+  {
     id: 'strong-performance',
     name: 'Strong Performance',
     category: {
@@ -9,30 +68,12 @@ export const projectsData: ProjectItem[] = [
       en: 'Automotive Web & 3D Experience',
     },
     description: {
-      pt: 'Site para oficina automotiva com experiência visual diferenciada e animação 3D de automóvel sincronizada com a rolagem.',
-      en: 'Automotive workshop website featuring a distinctive visual experience and scroll-synchronized 3D vehicle animation.',
+      pt: 'Site institucional com experiência 3D interativa.',
+      en: 'Institutional website featuring an interactive 3D experience.',
     },
-    objective: {
-      pt: 'Apresentar a marca Strong Performance no ambiente digital com forte impacto visual, navegação fluida e foco em presença profissional.',
-      en: 'Present the Strong Performance brand digitally with strong visual impact, smooth navigation, and professional positioning.',
-    },
-    technologies: ['Web Frontend', 'Animação 3D em Rolagem', 'Design Responsivo'],
-    features: [
-      {
-        pt: 'Animação 3D de automóvel integrada à rolagem da página',
-        en: 'Scroll-driven 3D automobile animation',
-      },
-      {
-        pt: 'Identidade visual moderna voltada ao setor automotivo',
-        en: 'Modern visual identity tailored to the automotive sector',
-      },
-      {
-        pt: 'Publicação ativa em produção na web',
-        en: 'Published and live in production on the web',
-      },
-    ],
-    liveUrl: 'https://strongperformance.com.br',
-    repoUrl: 'https://github.com/EdmarAraujoDev/strong-performance-site',
+    technologies: ['HTML5', 'CSS3', 'JavaScript', 'Three.js', 'GSAP'],
+    liveUrl: 'https://www.strongperformance.com.br/',
+    repoUrl: undefined,
     imageUrl: undefined,
     accentColor: '#f97316',
   },
@@ -40,74 +81,33 @@ export const projectsData: ProjectItem[] = [
     id: 'oficina-maralex',
     name: 'Oficina Maralex',
     category: {
-      pt: 'Presença Digital Automotiva',
-      en: 'Automotive Digital Presence',
+      pt: 'Presença Digital Responsiva',
+      en: 'Responsive Digital Presence',
     },
     description: {
-      pt: 'Projeto de presença digital desenvolvido para oficina automotiva, estruturando serviços, posicionamento e contato online.',
-      en: 'Digital presence project built for an automotive workshop, structuring services, brand positioning, and online contact.',
+      pt: 'Site responsivo com integração ao WhatsApp e Google Maps.',
+      en: 'Responsive website with WhatsApp and Google Maps integration.',
     },
-    objective: {
-      pt: 'Fortalecer a visibilidade da Oficina Maralex na internet com comunicação clara e acesso rápido aos serviços.',
-      en: 'Strengthen Oficina Maralex’s online visibility with clear communication and quick access to services.',
-    },
-    technologies: ['HTML', 'CSS', 'JavaScript', 'Web Responsiva'],
-    features: [
-      {
-        pt: 'Estrutura digital voltada para apresentação institucional e serviços automotivos',
-        en: 'Digital structure focused on institutional presentation and automotive services',
-      },
-      {
-        pt: 'Interface organizada e adaptada para diferentes dispositivos',
-        en: 'Organized interface adapted for multiple screen sizes',
-      },
-      {
-        pt: 'Site publicado em domínio próprio',
-        en: 'Live website published on custom domain',
-      },
-    ],
-    liveUrl: 'https://oficinamaralex.com.br',
-    // Campo preparado para edição caso o repositório seja tornado público
+    technologies: ['HTML5', 'CSS3', 'JavaScript'],
+    liveUrl: 'https://www.oficinamaralex.com.br/',
     repoUrl: undefined,
     imageUrl: undefined,
     accentColor: '#38bdf8',
   },
   {
-    id: 'onfly-tech-challenge',
-    name: 'Desafio Técnico Onfly',
+    id: 'e-commerce',
+    name: 'E-commerce',
     category: {
-      pt: 'Processamento de Dados & Automação em Python',
-      en: 'Python Data Processing & Automation',
+      pt: 'Sistema Comercial & Banco de Dados',
+      en: 'Commercial System & Database',
     },
     description: {
-      pt: 'Aplicação desenvolvida em Python para processamento de reservas e geração de relatórios JSON a partir de arquivos CSV.',
-      en: 'Python application built to process reservations and generate structured JSON reports from CSV input files.',
+      pt: 'Sistema comercial com catálogo de produtos, checkout e integração com banco de dados.',
+      en: 'Commercial system with product catalog, checkout, and database integration.',
     },
-    objective: {
-      pt: 'Garantir leitura confiável de arquivos CSV, precisão financeira com Decimal, cobertura de testes automatizados e validação via CI.',
-      en: 'Ensure reliable CSV parsing, financial precision with Decimal, automated test coverage, and CI validation.',
-    },
-    technologies: ['Python', 'Pytest', 'CSV', 'JSON', 'Decimal', 'GitHub Actions'],
-    features: [
-      {
-        pt: 'Processamento estruturado de registros de reservas a partir de CSV',
-        en: 'Structured processing of reservation records from CSV files',
-      },
-      {
-        pt: 'Cálculos com precisão decimal utilizando o módulo Decimal',
-        en: 'Decimal-precision financial calculations using Python Decimal',
-      },
-      {
-        pt: 'Geração de relatórios padronizados em formato JSON',
-        en: 'Generation of standardized JSON output reports',
-      },
-      {
-        pt: 'Suíte de testes com Pytest e pipeline automatizado no GitHub Actions',
-        en: 'Test suite with Pytest and automated CI pipeline via GitHub Actions',
-      },
-    ],
+    technologies: ['HTML5', 'CSS3', 'JavaScript', 'MySQL', 'SQL'],
     liveUrl: undefined,
-    repoUrl: 'https://github.com/EdmarAraujoDev/Onfly-Teste-T-cnico',
+    repoUrl: undefined,
     imageUrl: undefined,
     accentColor: '#a855f7',
   },

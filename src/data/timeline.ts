@@ -142,8 +142,8 @@ export const timelineData: TimelineMilestone[] = [
     },
     details: [
       {
-        pt: 'Projetos reais: Strong Performance, Oficina Maralex e Desafio Técnico Onfly (Python/Pytest/CI).',
-        en: 'Real projects: Strong Performance, Oficina Maralex, and Onfly Tech Challenge (Python/Pytest/CI).',
+        pt: 'Projetos reais: EDMARVERSE, MEDISIM BR, Clone do TabNews, Strong Performance, Oficina Maralex e E-commerce.',
+        en: 'Real projects: EDMARVERSE, MEDISIM BR, Clone do TabNews, Strong Performance, Oficina Maralex, and E-commerce.',
       },
       {
         pt: 'Capacitações em Backend (Python/SQL/Git/Linux/Docker), Coddy.Tech, curso.dev e Rocketseat.',

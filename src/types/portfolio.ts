@@ -218,9 +218,9 @@ export interface ProjectItem {
   name: string;
   category: LocalizedText;
   description: LocalizedText;
-  objective: LocalizedText;
+  objective?: LocalizedText;
   technologies: string[];
-  features: LocalizedText[];
+  features?: LocalizedText[];
   liveUrl?: string;
   repoUrl?: string;
   /** Caminho opcional para captura real em public/images/projects/... */

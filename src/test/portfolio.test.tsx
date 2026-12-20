@@ -38,15 +38,24 @@ describe('Portfolio Data Integrity (Digital Universe 2.0)', () => {
     ]);
   });
 
-  it('includes all required verified projects with accurate URLs', () => {
+  it('includes all 6 required verified projects with accurate URLs', () => {
+    expect(projectsData).toHaveLength(6);
+
+    const edmarverse = projectsData.find((p) => p.id === 'edmarverse');
+    const medisim = projectsData.find((p) => p.id === 'medisim-br');
+    const tabnews = projectsData.find((p) => p.id === 'clone-tabnews');
     const strong = projectsData.find((p) => p.id === 'strong-performance');
     const maralex = projectsData.find((p) => p.id === 'oficina-maralex');
-    const onfly = projectsData.find((p) => p.id === 'onfly-tech-challenge');
+    const ecommerce = projectsData.find((p) => p.id === 'e-commerce');
 
-    expect(strong?.liveUrl).toBe('https://strongperformance.com.br');
-    expect(strong?.repoUrl).toBe('https://github.com/EdmarAraujoDev/strong-performance-site');
-    expect(maralex?.liveUrl).toBe('https://oficinamaralex.com.br');
-    expect(onfly?.repoUrl).toBe('https://github.com/EdmarAraujoDev/Onfly-Teste-T-cnico');
+    expect(edmarverse?.liveUrl).toBe('https://edmar-araujo-digital-universe.vercel.app/');
+    expect(edmarverse?.repoUrl).toBe('https://github.com/EdmarAraujoDev/EDMARVERSE');
+    expect(medisim?.repoUrl).toBe('https://github.com/EdmarAraujoDev/medisim-br');
+    expect(tabnews?.repoUrl).toBe('https://github.com/EdmarAraujoDev/clone-tabnews');
+    expect(strong?.liveUrl).toBe('https://www.strongperformance.com.br/');
+    expect(maralex?.liveUrl).toBe('https://www.oficinamaralex.com.br/');
+    expect(ecommerce?.liveUrl).toBeUndefined();
+    expect(ecommerce?.repoUrl).toBeUndefined();
   });
 
   it('classifies courses without inventing certificates or completion dates', () => {

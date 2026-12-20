@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Code2, ExternalLink, FolderGit2, Layers, Sparkles, X } from 'lucide-react';
+import { Code2, ExternalLink, Github, Layers, Lock, Sparkles, X } from 'lucide-react';
 import { projectsData } from '../../data/projects';
 import { uiStrings } from '../../data/i18n';
 import type { Locale, ProjectItem } from '../../types/portfolio';
@@ -102,7 +102,7 @@ export function ProjectsPanel({ locale, onClose }: ProjectsPanelProps) {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+        <div className="flex-1 overflow-y-auto scroll-smooth p-5 sm:p-6">
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {projectsData.map((project) => (
               <article
@@ -128,28 +128,32 @@ export function ProjectsPanel({ locale, onClose }: ProjectsPanelProps) {
                     {project.description[locale]}
                   </p>
 
-                  <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">
-                      {strings.objectiveLabel}
+                  {project.objective && (
+                    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                        {strings.objectiveLabel}
+                      </div>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
+                        {project.objective[locale]}
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
-                      {project.objective[locale]}
-                    </p>
-                  </div>
+                  )}
 
-                  <div>
-                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                      {strings.featuresLabel}
+                  {project.features && project.features.length > 0 && (
+                    <div>
+                      <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        {strings.featuresLabel}
+                      </div>
+                      <ul className="space-y-1">
+                        {project.features.map((feat, idx) => (
+                          <li key={idx} className="flex items-start gap-1.5 text-xs text-slate-300">
+                            <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-sky-400" />
+                            <span>{feat[locale]}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <ul className="space-y-1">
-                      {project.features.map((feat, idx) => (
-                        <li key={idx} className="flex items-start gap-1.5 text-xs text-slate-300">
-                          <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-sky-400" />
-                          <span>{feat[locale]}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  )}
 
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {project.technologies.map((tech) => (
@@ -168,25 +172,27 @@ export function ProjectsPanel({ locale, onClose }: ProjectsPanelProps) {
                         href={project.liveUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-500/20 border border-sky-400/40 px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-500/30 transition-colors"
+                        className="pointer-events-auto inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-500/20 border border-sky-400/40 px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-500/30 transition-colors"
                       >
-                        <ExternalLink className="h-3.5 w-3.5" />
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                         <span>{strings.viewLive}</span>
                       </a>
                     )}
-                    {project.repoUrl ? (
+                    {project.repoUrl && (
                       <a
                         href={project.repoUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition-colors"
+                        className="pointer-events-auto inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition-colors"
                       >
-                        <FolderGit2 className="h-3.5 w-3.5" />
+                        <Github className="h-3.5 w-3.5 shrink-0" />
                         <span>{strings.viewRepo}</span>
                       </a>
-                    ) : (
-                      <span className="inline-flex flex-1 items-center justify-center rounded-xl border border-white/10 bg-white/[0.02] px-2.5 py-2 text-[10px] text-slate-400 text-center">
-                        {strings.repoPrivateOrPending}
+                    )}
+                    {!project.liveUrl && !project.repoUrl && (
+                      <span className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] font-medium text-slate-400 text-center">
+                        <Lock className="h-3 w-3 shrink-0" />
+                        <span>{strings.repoPrivateOrPending}</span>
                       </span>
                     )}
                   </div>
