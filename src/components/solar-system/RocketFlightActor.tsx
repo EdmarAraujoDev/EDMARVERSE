@@ -9,14 +9,14 @@ import type { FlightHudDomRefs } from './FlightFighterHud';
 
 export const MINI_ROCKET_MODEL_URL = '/models/mini-rocket/scene.gltf';
 
-// Reduced ~35% from 0.62 -> 0.40 for monumental planet scale sensation
-const TARGET_ROCKET_LENGTH = 0.4;
+// Reduced 60% from 0.40 -> 0.16 for micro-spacecraft vs monumental planet scale
+const TARGET_ROCKET_LENGTH = 0.16;
 const MAX_SYSTEM_RADIUS = 36;
 const SAFE_SPAWN = new THREE.Vector3(0, 1.05, 9.2);
 
 const TARGET_LOCK_NDC_RADIUS_SQ = 0.35 * 0.35;
-const CRUISE_MAX_SPEED = 4.8;
-const BOOST_MAX_SPEED = 8.8;
+const CRUISE_MAX_SPEED = 3.9;
+const BOOST_MAX_SPEED = 7.2;
 
 const LASER_POOL_SIZE = 12;
 const LASER_COOLDOWN_MS = 160;
@@ -177,7 +177,7 @@ export function RocketFlightActor({
   );
 
   const { laserGeo, laserMat } = useMemo(() => {
-    const geo = new THREE.CylinderGeometry(0.018, 0.018, 0.88, 6);
+    const geo = new THREE.CylinderGeometry(0.007, 0.007, 0.42, 6);
     geo.rotateX(Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({
       color: 0x00f0ff,
@@ -235,8 +235,8 @@ export function RocketFlightActor({
   }, []);
 
   const thrusterConeGeo = useMemo(() => {
-    const geo = new THREE.ConeGeometry(0.028, 0.18, 10);
-    geo.translate(0, 0.09, 0);
+    const geo = new THREE.ConeGeometry(0.012, 0.08, 10);
+    geo.translate(0, 0.04, 0);
     return geo;
   }, []);
 
@@ -334,7 +334,7 @@ export function RocketFlightActor({
 
       slot.active = true;
       slot.dir.copy(scratch.forward);
-      slot.pos.copy(phys.pos).addScaledVector(scratch.forward, 0.24);
+      slot.pos.copy(phys.pos).addScaledVector(scratch.forward, 0.18);
       slot.quat.copy(scratch.quat);
       slot.traveled = 0;
       lastFireTimeRef.current = now;
@@ -370,6 +370,22 @@ export function RocketFlightActor({
     resetPositionSafe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, resetFlightTrigger]);
+
+  // Adjust camera near-plane (0.05) & cinematic FOV (65 deg) while Flight Mode is active
+  useEffect(() => {
+    if (!active || !(camera instanceof THREE.PerspectiveCamera)) return;
+    const prevNear = camera.near;
+    const prevFov = camera.fov;
+    camera.near = 0.05;
+    camera.fov = 65;
+    camera.updateProjectionMatrix();
+
+    return () => {
+      camera.near = prevNear;
+      camera.fov = prevFov;
+      camera.updateProjectionMatrix();
+    };
+  }, [active, camera]);
 
   // Keyboard + Canvas left-click fire listeners
   useEffect(() => {
@@ -553,22 +569,22 @@ export function RocketFlightActor({
     scratch.quat.setFromEuler(scratch.euler);
     rocketRootRef.current.quaternion.copy(scratch.quat);
 
-    // 2. Cadenced Acceleration & Heavy Space Feel (~40% calmer speed for giant planet scale)
+    // 2. Cadenced Acceleration & Heavy Space Feel for giant planet scale
     scratch.forward.set(0, 0, -1).applyQuaternion(scratch.quat).normalize();
     const maxSpeed = keys.boost ? BOOST_MAX_SPEED : CRUISE_MAX_SPEED;
-    const accel = keys.boost ? 12.5 : 7.8;
+    const accel = keys.boost ? 10.5 : 6.5;
 
     scratch.desiredVel.copy(scratch.forward).multiplyScalar(throttleInput * maxSpeed);
-    scratch.desiredVel.y += pitchInput * (keys.boost ? 4.2 : 2.9);
+    scratch.desiredVel.y += pitchInput * (keys.boost ? 3.5 : 2.4);
 
     const velDamp =
       throttleInput !== 0 || pitchInput !== 0
         ? 1 - Math.exp(-accel * 0.32 * delta)
-        : 1 - Math.exp(-2.5 * delta);
+        : 1 - Math.exp(-2.4 * delta);
     phys.vel.lerp(scratch.desiredVel, velDamp);
     phys.pos.addScaledVector(phys.vel, delta);
 
-    // 3. Soft Bounding-Sphere Collision Sliding across all 10 Celestial Bodies
+    // 3. Tight Soft Bounding-Sphere Collision Sliding across all 10 Celestial Bodies
     const mobileScale = isMobile ? 0.84 : 1;
     let closestId: CelestialBodyId | null = null;
     let closestDistSq = Infinity;
@@ -581,7 +597,7 @@ export function RocketFlightActor({
 
       const bodyR = body.radius * mobileScale;
       const safeRadius =
-        body.id === 'sun' ? bodyR * 1.32 + 0.42 : bodyR * (body.hasRings ? 1.52 : 1.22) + 0.34;
+        body.id === 'sun' ? bodyR * 1.18 + 0.14 : bodyR * (body.hasRings ? 1.45 : 1.06) + 0.11;
 
       scratch.diff.copy(phys.pos).sub(bodyPos);
       const distSq = scratch.diff.lengthSq();
@@ -715,16 +731,16 @@ export function RocketFlightActor({
       );
     }
 
-    // 8. Closer Chase Camera for Monumental Planet Scale
+    // 8. Close Chase Camera for Micro-Scale Spacecraft & Monumental Horizon
     const speedMag = phys.vel.length();
     const speedRatio = Math.min(1, speedMag / BOOST_MAX_SPEED);
-    const followDist = 1.28 + speedRatio * 0.34;
+    const followDist = 0.56 + speedRatio * 0.16;
     scratch.camOffset
-      .set(0, 0.42 + speedRatio * 0.08, followDist)
+      .set(0, 0.18 + speedRatio * 0.04, followDist)
       .applyAxisAngle(scratch.upAxis, phys.yaw);
 
     scratch.desiredCamPos.copy(phys.pos).add(scratch.camOffset);
-    scratch.desiredLookAt.copy(phys.pos).addScaledVector(scratch.forward, 1.25);
+    scratch.desiredLookAt.copy(phys.pos).addScaledVector(scratch.forward, 0.95);
 
     const camDamp = prefersReducedMotion ? 1 : 1 - Math.exp(-7.8 * delta);
     camera.position.lerp(scratch.desiredCamPos, camDamp);
@@ -747,7 +763,7 @@ export function RocketFlightActor({
       hud.boostTag.style.opacity = keys.boost ? '1' : '0.3';
     }
     if (shouldRefreshText && hud?.speedText) {
-      const displayVel = String(Math.round(speedMag * 28)).padStart(3, '0');
+      const displayVel = String(Math.round(speedMag * 34)).padStart(3, '0');
       const nextSpeedStr = `VEL ${displayVel} KM/S`;
       if (nextSpeedStr !== phys.lastSpeedStr) {
         phys.lastSpeedStr = nextSpeedStr;
@@ -838,7 +854,7 @@ export function RocketFlightActor({
         <primitive object={normalizedCraft} />
 
         {/* Lightweight Additive Exhaust Thruster Cone */}
-        <group position={[0, -0.008, 0.19]} rotation={[Math.PI / 2, 0, 0]}>
+        <group position={[0, -0.003, 0.076]} rotation={[Math.PI / 2, 0, 0]}>
           <mesh ref={thrusterConeRef} geometry={thrusterConeGeo} raycast={() => null}>
             <meshBasicMaterial
               ref={thrusterMatRef}
