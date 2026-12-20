@@ -5,6 +5,7 @@ export interface UniversePerformanceProfile {
   viewport: 'mobile' | 'tablet' | 'desktop';
   isMobile: boolean;
   isTablet: boolean;
+  isTouchDevice: boolean;
   isLowPower: boolean;
   prefersReducedMotion: boolean;
   isPageVisible: boolean;
@@ -32,10 +33,16 @@ function detectLowPowerDevice(): boolean {
   return cores <= 4 || memory <= 4;
 }
 
+function detectTouchDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+}
+
 export function useUniversePerformance(): UniversePerformanceProfile {
   const [viewport, setViewport] = useState<'mobile' | 'tablet' | 'desktop'>(() =>
     typeof window !== 'undefined' ? getViewportCategory(window.innerWidth) : 'desktop',
   );
+  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(() => detectTouchDevice());
   const [isLowPower] = useState<boolean>(() => detectLowPowerDevice());
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() =>
     typeof window !== 'undefined'
@@ -50,6 +57,12 @@ export function useUniversePerformance(): UniversePerformanceProfile {
   useEffect(() => {
     const onResize = () => {
       setViewport(getViewportCategory(window.innerWidth));
+      setIsTouchDevice(detectTouchDevice());
+    };
+
+    const coarseMedia = window.matchMedia('(pointer: coarse)');
+    const onCoarseChange = () => {
+      setIsTouchDevice(detectTouchDevice());
     };
 
     const motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -62,11 +75,13 @@ export function useUniversePerformance(): UniversePerformanceProfile {
     };
 
     window.addEventListener('resize', onResize, { passive: true });
+    coarseMedia.addEventListener('change', onCoarseChange);
     motionMedia.addEventListener('change', onMotionChange);
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       window.removeEventListener('resize', onResize);
+      coarseMedia.removeEventListener('change', onCoarseChange);
       motionMedia.removeEventListener('change', onMotionChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
@@ -77,14 +92,15 @@ export function useUniversePerformance(): UniversePerformanceProfile {
   const constrainGpu = isMobile || isLowPower;
   const rawDeviceDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
 
-  // Strict DPR cap: 1.0 on mobile, <= 1.5 on desktop; disable AA on mobile or DPR > 1.5
-  const maxPixelRatio = isMobile ? 1 : Math.min(rawDeviceDpr, 1.5);
+  // Strict DPR cap: max 1.5 across mobile & desktop; disable MSAA on mobile/low-power or high-DPR
+  const maxPixelRatio = Math.min(rawDeviceDpr, 1.5);
   const antialias = !isMobile && !isLowPower && rawDeviceDpr <= 1.5;
 
   return {
     viewport,
     isMobile,
     isTablet,
+    isTouchDevice,
     isLowPower,
     prefersReducedMotion,
     isPageVisible,

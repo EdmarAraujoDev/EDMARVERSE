@@ -360,6 +360,33 @@ export function TopNavbar({
               </span>
             </button>
           )}
+          {canUseFlightMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onToggleFlightMode();
+              }}
+              className={`flex items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-semibold tracking-wider transition-colors ${
+                isFlightMode
+                  ? 'border-sky-400/60 bg-sky-500/20 text-white'
+                  : 'border-cyan-400/35 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20'
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Rocket className="h-3.5 w-3.5 text-cyan-300" />
+                <span>
+                  {isFlightMode
+                    ? locale === 'pt'
+                      ? 'SAIR DO VOO'
+                      : 'EXIT FLIGHT'
+                    : locale === 'pt'
+                      ? 'PILOTAR NAVE 3D'
+                      : 'FLY 3D SHIP'}
+                </span>
+              </span>
+            </button>
+          )}
           {onReturnHome && (
             <button
               type="button"

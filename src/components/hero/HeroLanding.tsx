@@ -379,7 +379,7 @@ export function HeroLanding({
                   style={{ backgroundColor: 'rgba(10, 14, 24, 0.92)' }}
                 >
                   <Rocket className="h-4 w-4 shrink-0 text-cyan-300" />
-                  <span>{locale === 'pt' ? 'Modo Foguete' : 'Rocket Mode'}</span>
+                  <span>{locale === 'pt' ? 'Pilotar Nave 3D' : 'Fly 3D Ship'}</span>
                   <Crosshair className="h-3.5 w-3.5 shrink-0 text-amber-300/90" />
                 </button>
               )}

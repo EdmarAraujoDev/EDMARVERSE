@@ -16,9 +16,15 @@ interface FlightFighterHudProps {
   locale: Locale;
   lockedBodyId: CelestialBodyId | null;
   hudRefs: MutableRefObject<FlightHudDomRefs>;
+  isTouchFlight?: boolean;
 }
 
-export function FlightFighterHud({ locale, lockedBodyId, hudRefs }: FlightFighterHudProps) {
+export function FlightFighterHud({
+  locale,
+  lockedBodyId,
+  hudRefs,
+  isTouchFlight = false,
+}: FlightFighterHudProps) {
   const lockedBody = lockedBodyId ? celestialBodiesMap.get(lockedBodyId) : undefined;
 
   return (
@@ -39,17 +45,20 @@ export function FlightFighterHud({ locale, lockedBodyId, hudRefs }: FlightFighte
       </div>
 
       {/* Bottom-Center Numeric Speed (KM/H) + RPM + Dynamic Gradient Bar (zero blur, zero setState) */}
-      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 flex flex-col items-center text-center font-mono">
-        <div className="flex items-baseline gap-1.5">
+      <div
+        className="fixed left-1/2 -translate-x-1/2 flex flex-col items-center text-center font-mono"
+        style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 18px)' }}
+      >
+        <div className="flex items-baseline gap-1 sm:gap-1.5">
           <span
             ref={(el) => {
               hudRefs.current.speedText = el;
             }}
-            className="text-xl sm:text-2xl font-bold leading-none tracking-[0.12em] text-cyan-300 drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]"
+            className="text-base sm:text-2xl font-bold leading-none tracking-[0.08em] sm:tracking-[0.12em] text-cyan-300 drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]"
           >
             00.000
           </span>
-          <span className="text-[10px] font-semibold tracking-[0.16em] text-cyan-300/80 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+          <span className="text-[9px] sm:text-[10px] font-semibold tracking-[0.12em] sm:tracking-[0.16em] text-cyan-300/80 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
             KM/H
           </span>
         </div>
@@ -57,13 +66,13 @@ export function FlightFighterHud({ locale, lockedBodyId, hudRefs }: FlightFighte
           ref={(el) => {
             hudRefs.current.rpmText = el;
           }}
-          className="mt-1 text-[10px] font-semibold leading-none tracking-[0.18em] text-amber-300/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
+          className="mt-1 text-[9px] sm:text-[10px] font-semibold leading-none tracking-[0.14em] sm:tracking-[0.18em] text-amber-300/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
         >
           0800 RPM
         </span>
         <div
           aria-hidden="true"
-          className="relative mt-1.5 h-1.5 w-36 sm:w-44 overflow-hidden rounded-full border border-white/15 bg-slate-950/90"
+          className="relative mt-1.5 h-1.5 w-24 sm:w-44 overflow-hidden rounded-full border border-white/15 bg-slate-950/90"
         >
           <div
             className="h-full w-full"
@@ -123,14 +132,14 @@ export function FlightFighterHud({ locale, lockedBodyId, hudRefs }: FlightFighte
         </div>
       </div>
 
-      {/* Right-Side Target Telemetry Description Panel (updates React state ONLY on locked ID change) */}
+      {/* Right-Side Desktop / Compact Top Mobile Target Telemetry Panel */}
       {lockedBody && (
         <aside
           aria-label={lockedBody.name[locale]}
-          className="fixed right-3 sm:right-6 top-[74px] w-[275px] sm:w-[318px] rounded-xl border border-cyan-400/40 p-3.5"
+          className="fixed inset-x-3 top-[114px] md:inset-x-auto md:right-6 md:top-[74px] md:w-[318px] rounded-xl border border-cyan-400/40 p-2.5 md:p-3.5"
           style={{ background: 'rgba(5, 12, 22, 0.78)' }}
         >
-          <div className="flex items-center justify-between gap-2 border-b border-cyan-400/20 pb-2">
+          <div className="flex items-center justify-between gap-2 border-b border-cyan-400/20 pb-1.5 md:pb-2">
             <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-amber-300">
               <Crosshair className="h-3 w-3 text-amber-400" />
               <span>{locale === 'pt' ? 'ALVO TRAVADO' : 'TARGET LOCKED'}</span>
@@ -144,17 +153,23 @@ export function FlightFighterHud({ locale, lockedBodyId, hudRefs }: FlightFighte
             />
           </div>
 
-          <h3 className="mt-2 font-display text-xs sm:text-sm font-bold tracking-wide text-white">
+          <h3 className="mt-1.5 md:mt-2 font-display text-xs md:text-sm font-bold tracking-wide text-white truncate">
             {lockedBody.name[locale].toUpperCase()} —{' '}
             {lockedBody.sectionTitle[locale].toUpperCase()}
           </h3>
 
-          <p className="mt-1.5 text-[11px] sm:text-xs leading-relaxed text-slate-200 line-clamp-3">
+          <p className="mt-1 md:mt-1.5 text-[11px] md:text-xs leading-snug md:leading-relaxed text-slate-200 line-clamp-2 md:line-clamp-3">
             {lockedBody.description[locale]}
           </p>
 
-          <div className="mt-2.5 border-t border-white/10 pt-2 font-mono text-[10px] font-semibold tracking-wider text-cyan-300">
-            {locale === 'pt' ? 'Pressione [F] para abrir detalhes' : 'Press [F] to open details'}
+          <div className="hidden md:block mt-2.5 border-t border-white/10 pt-2 font-mono text-[10px] font-semibold tracking-wider text-cyan-300">
+            {isTouchFlight
+              ? locale === 'pt'
+                ? 'Toque em [ABRIR] para ver detalhes'
+                : 'Tap [OPEN] to view details'
+              : locale === 'pt'
+                ? 'Pressione [F] para abrir detalhes'
+                : 'Press [F] to open details'}
           </div>
         </aside>
       )}

@@ -11,6 +11,10 @@ import {
   FlightFighterHud,
   type FlightHudDomRefs,
 } from './components/solar-system/FlightFighterHud';
+import {
+  MobileFlightControls,
+  type TouchFlightInputState,
+} from './components/solar-system/MobileFlightControls';
 import { Universe2DFallback } from './components/solar-system/Universe2DFallback';
 import { JourneyTimeline } from './components/timeline/JourneyTimeline';
 import { celestialBodiesData, celestialBodiesMap } from './data/celestialBodies';
@@ -119,6 +123,13 @@ export function App() {
     lockBox: null,
     lockLabel: null,
   });
+  const touchFlightInputRef = useRef<TouchFlightInputState>({
+    joyX: 0,
+    joyY: 0,
+    turbo: false,
+    fire: false,
+    firePending: false,
+  });
   const perf = useUniversePerformance();
   const telemetryRef = useRef<RuntimeTelemetrySnapshot>({
     fps: 60,
@@ -129,12 +140,8 @@ export function App() {
     webglVersion: perf.webglSupported ? 'WebGL2' : '2D',
   });
 
-  const isTouchOnlyDevice =
-    perf.isMobile ||
-    (typeof window !== 'undefined' &&
-      window.matchMedia('(pointer: coarse)').matches &&
-      !window.matchMedia('(pointer: fine)').matches);
-  const canUseFlightMode = perf.webglSupported && !isTouchOnlyDevice;
+  const isTouchFlight = perf.isTouchDevice;
+  const canUseFlightMode = perf.webglSupported;
 
   const selectedPlanet: OrbitingBodyId | null =
     selectedBody && selectedBody !== 'sun' ? selectedBody : null;
@@ -204,10 +211,15 @@ export function App() {
     };
   }, []);
 
-  // Ensure turbine synthesizer is silenced immediately whenever Flight Mode turns off
+  // Ensure turbine synthesizer & touch inputs reset cleanly whenever Flight Mode turns off
   useEffect(() => {
     if (!isFlightMode) {
       spaceAudio.silenceEngine();
+      touchFlightInputRef.current.joyX = 0;
+      touchFlightInputRef.current.joyY = 0;
+      touchFlightInputRef.current.turbo = false;
+      touchFlightInputRef.current.fire = false;
+      touchFlightInputRef.current.firePending = false;
     }
   }, [isFlightMode]);
 
@@ -536,10 +548,12 @@ export function App() {
                 hoveredBody={hoveredBody}
                 isDetailDrawerOpen={isDetailDrawerOpen}
                 isFlightMode={isFlightMode}
+                isTouchFlight={isTouchFlight}
                 hasActivatedFlight={hasActivatedFlight}
                 resetFlightTrigger={resetFlightTrigger}
                 collectedTechIds={collectedTechs.map((t) => t.id)}
                 flightHudRefs={flightHudRefs}
+                touchInputRef={touchFlightInputRef}
                 showConstellations={showConstellations}
                 selectedTechId={selectedTechId}
                 isOverview={isOverview}
@@ -591,7 +605,9 @@ export function App() {
               <div
                 role="status"
                 aria-live="polite"
-                className="pointer-events-none fixed top-[68px] left-1/2 z-40 animate-toast-in flex items-center gap-2.5 rounded-xl border border-amber-400/45 bg-[#080d1a]/95 px-4 py-2 shadow-xl"
+                className={`pointer-events-none fixed left-1/2 z-40 animate-toast-in flex items-center gap-2.5 rounded-xl border border-amber-400/45 bg-[#080d1a]/95 px-4 py-2 shadow-xl ${
+                  isFlightMode && isTouchFlight ? 'top-[114px]' : 'top-[68px]'
+                }`}
               >
                 <Trophy
                   className={`h-4 w-4 shrink-0 ${
@@ -607,22 +623,37 @@ export function App() {
               </div>
             )}
 
-            {/* Flight Mode Fighter HUD, Key Guide, Left Collected Stack List & Proximity / Boundary Pills */}
+            {/* Flight Mode Fighter HUD, Mobile Multi-Touch Controls, Key Guide, Left Collected Stack List & Proximity Pills */}
             {isFlightMode && (
               <>
                 <FlightFighterHud
                   locale={locale}
                   lockedBodyId={flightLockedBody}
                   hudRefs={flightHudRefs}
+                  isTouchFlight={isTouchFlight}
                 />
 
+                {isTouchFlight && (
+                  <MobileFlightControls
+                    locale={locale}
+                    lockedBodyId={flightLockedBody}
+                    touchInputRef={touchFlightInputRef}
+                    onOpenLockedBody={openBodyDetailDrawer}
+                    onExitFlight={handleExitFlight}
+                  />
+                )}
+
                 {/* Compact Vertical Collected Stack List (left side, pointer-events: none, no blur) */}
-                <div className="pointer-events-none fixed left-3 sm:left-6 top-[74px] z-20 rounded-xl border border-white/12 bg-[#080d1a]/80 px-3 py-2 text-[10px] sm:text-[11px] text-slate-200 min-w-[132px]">
+                <div
+                  className={`pointer-events-none fixed left-3 sm:left-6 z-20 rounded-xl border border-white/12 bg-[#080d1a]/80 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-[11px] text-slate-200 min-w-[116px] sm:min-w-[132px] ${
+                    isTouchFlight ? 'top-[68px]' : 'top-[74px]'
+                  }`}
+                >
                   <div className="font-mono font-bold tracking-wider text-sky-300">
                     STACK {collectedTechs.length}/12
                   </div>
                   {collectedTechs.length > 0 && (
-                    <ul className="mt-1.5 space-y-0.5">
+                    <ul className="mt-1 space-y-0.5 max-h-[84px] md:max-h-none overflow-hidden">
                       {collectedTechs.map((tech) => (
                         <li key={tech.id} className="flex items-center gap-1.5 text-slate-100">
                           <span
@@ -652,14 +683,18 @@ export function App() {
                         ? 'Ativar áudio espacial'
                         : 'Enable space audio'
                   }
-                  className="fixed bottom-[64px] left-3 sm:left-6 z-20 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#080d1a]/90 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:border-sky-400/55 hover:text-white transition-colors"
+                  className={
+                    isTouchFlight
+                      ? 'fixed right-[92px] top-[68px] z-30 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#080d1a]/90 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-sky-400/55 hover:text-white transition-colors'
+                      : 'fixed bottom-[64px] left-3 sm:left-6 z-20 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#080d1a]/90 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:border-sky-400/55 hover:text-white transition-colors'
+                  }
                 >
                   {isFlightAudioEnabled ? (
                     <Volume2 className="h-3.5 w-3.5 text-sky-400" />
                   ) : (
                     <VolumeX className="h-3.5 w-3.5 text-slate-400" />
                   )}
-                  <span>
+                  <span className={isTouchFlight ? 'hidden sm:inline' : ''}>
                     {isFlightAudioEnabled
                       ? locale === 'pt'
                         ? 'Som Ativo'
@@ -670,19 +705,21 @@ export function App() {
                   </span>
                 </button>
 
-                <div
-                  data-ui="true"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onWheel={(e) => e.stopPropagation()}
-                  className="fixed bottom-4 left-3 sm:left-6 z-20 flex max-w-[330px] sm:max-w-[380px] items-center gap-2 rounded-xl px-3 py-1.5 hud-glass text-[10px] leading-snug text-slate-200"
-                >
-                  <Rocket className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                  <span>
-                    {locale === 'pt'
-                      ? 'WASD Mover • Espaço/Ctrl Altura • Shift Boost • Clique/X Laser • F Explorar • R Reset • Esc Sair'
-                      : 'WASD Move • Space/Ctrl Altitude • Shift Boost • Click/X Laser • F Explore • R Reset • Esc Exit'}
-                  </span>
-                </div>
+                {!isTouchFlight && (
+                  <div
+                    data-ui="true"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onWheel={(e) => e.stopPropagation()}
+                    className="fixed bottom-4 left-3 sm:left-6 z-20 flex max-w-[330px] sm:max-w-[380px] items-center gap-2 rounded-xl px-3 py-1.5 hud-glass text-[10px] leading-snug text-slate-200"
+                  >
+                    <Rocket className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                    <span>
+                      {locale === 'pt'
+                        ? 'WASD Mover • Espaço/Ctrl Altura • Shift Boost • Clique/X Laser • F Explorar • R Reset • Esc Sair'
+                        : 'WASD Move • Space/Ctrl Altitude • Shift Boost • Click/X Laser • F Explore • R Reset • Esc Exit'}
+                    </span>
+                  </div>
+                )}
 
                 {(nearestFlightBodyConfig || flightAtBoundary) && (
                   <div
@@ -690,7 +727,9 @@ export function App() {
                     onPointerDown={(e) => e.stopPropagation()}
                     onWheel={(e) => e.stopPropagation()}
                     aria-live="polite"
-                    className="fixed bottom-[96px] left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5"
+                    className={`fixed left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 ${
+                      isTouchFlight ? 'bottom-[138px]' : 'bottom-[96px]'
+                    }`}
                   >
                     {flightAtBoundary && (
                       <button
@@ -698,9 +737,13 @@ export function App() {
                         onClick={() => setResetFlightTrigger((prev) => prev + 1)}
                         className="rounded-full border border-amber-400/50 bg-amber-950/90 px-4 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-900/95 transition-colors"
                       >
-                        {locale === 'pt'
-                          ? 'Limite do Sistema Solar — Pressione [R] para retornar'
-                          : 'Solar System Boundary — Press [R] to return'}
+                        {isTouchFlight
+                          ? locale === 'pt'
+                            ? 'Limite do Sistema Solar — Toque para retornar'
+                            : 'Solar System Boundary — Tap to return'
+                          : locale === 'pt'
+                            ? 'Limite do Sistema Solar — Pressione [R] para retornar'
+                            : 'Solar System Boundary — Press [R] to return'}
                       </button>
                     )}
 
@@ -715,9 +758,13 @@ export function App() {
                           style={{ backgroundColor: nearestFlightBodyConfig.primaryColor }}
                         />
                         <span>
-                          {locale === 'pt'
-                            ? `Perto de ${nearestFlightBodyConfig.name.pt} — Pressione [F] para explorar`
-                            : `Near ${nearestFlightBodyConfig.name.en} — Press [F] to explore`}
+                          {isTouchFlight
+                            ? locale === 'pt'
+                              ? `Perto de ${nearestFlightBodyConfig.name.pt} — Toque para explorar`
+                              : `Near ${nearestFlightBodyConfig.name.en} — Tap to explore`
+                            : locale === 'pt'
+                              ? `Perto de ${nearestFlightBodyConfig.name.pt} — Pressione [F] para explorar`
+                              : `Near ${nearestFlightBodyConfig.name.en} — Press [F] to explore`}
                         </span>
                       </button>
                     )}
@@ -795,6 +842,7 @@ export function App() {
             webglVersion={effectiveWebgl}
             showConstellations={showConstellations}
             isFlightMode={isFlightMode}
+            isTouchFlight={isTouchFlight}
             telemetryRef={telemetryRef}
             onNudgeCamera={(az, pol) => cameraRigRef.current?.nudgeOrbit(az, pol)}
             onFocusSun={() => setSelectedBody('sun')}

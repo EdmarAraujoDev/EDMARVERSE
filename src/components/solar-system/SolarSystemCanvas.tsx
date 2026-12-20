@@ -28,6 +28,7 @@ import type {
 import { TechConstellations } from '../constellations/TechConstellations';
 import { PlanetMesh, type OrbitingBodyHandles } from '../planets/PlanetMesh';
 import type { FlightHudDomRefs } from './FlightFighterHud';
+import type { TouchFlightInputState } from './MobileFlightControls';
 import { CameraRig, type CameraRigHandle } from './CameraRig';
 import { CosmicEnvironment } from './CosmicEnvironment';
 import { Sun } from './Sun';
@@ -46,10 +47,12 @@ interface SolarSystemCanvasProps {
   hoveredBody: CelestialBodyId | null;
   isDetailDrawerOpen: boolean;
   isFlightMode: boolean;
+  isTouchFlight?: boolean;
   hasActivatedFlight: boolean;
   resetFlightTrigger: number;
   collectedTechIds: string[];
   flightHudRefs?: MutableRefObject<FlightHudDomRefs>;
+  touchInputRef?: MutableRefObject<TouchFlightInputState>;
   showConstellations: boolean;
   selectedTechId: string | null;
   isOverview: boolean;
@@ -104,10 +107,12 @@ interface SolarSystemStageProps {
   hoveredBody: CelestialBodyId | null;
   isDetailDrawerOpen: boolean;
   isFlightMode: boolean;
+  isTouchFlight?: boolean;
   hasActivatedFlight: boolean;
   resetFlightTrigger: number;
   collectedTechIds: string[];
   flightHudRefs?: MutableRefObject<FlightHudDomRefs>;
+  touchInputRef?: MutableRefObject<TouchFlightInputState>;
   showConstellations: boolean;
   selectedTechId: string | null;
   isOverview: boolean;
@@ -144,10 +149,12 @@ function SolarSystemStage({
   hoveredBody,
   isDetailDrawerOpen,
   isFlightMode,
+  isTouchFlight = false,
   hasActivatedFlight,
   resetFlightTrigger,
   collectedTechIds,
   flightHudRefs,
+  touchInputRef,
   showConstellations,
   selectedTechId,
   isOverview,
@@ -637,11 +644,13 @@ function SolarSystemStage({
             active={isFlightMode}
             locale={locale}
             isMobile={perf.isMobile}
+            isTouchFlight={isTouchFlight}
             prefersReducedMotion={perf.prefersReducedMotion}
             bodyPositionsRef={bodyPositionsRef}
             resetFlightTrigger={resetFlightTrigger}
             collectedTechIds={collectedTechIds}
             flightHudRefs={flightHudRefs}
+            touchInputRef={touchInputRef}
             onCollectTechnology={onCollectTechnology}
             onNearestBodyChange={onFlightNearestBodyChange}
             onLockedTargetChange={onFlightLockedTargetChange}
@@ -663,10 +672,12 @@ export function SolarSystemCanvas({
   hoveredBody,
   isDetailDrawerOpen,
   isFlightMode,
+  isTouchFlight = false,
   hasActivatedFlight,
   resetFlightTrigger,
   collectedTechIds,
   flightHudRefs,
+  touchInputRef,
   showConstellations,
   selectedTechId,
   isOverview,
@@ -709,6 +720,7 @@ export function SolarSystemCanvas({
     <CanvasErrorBoundary fallback={fallback}>
       <div
         className="absolute inset-0 z-0 isolate h-full w-full"
+        style={{ touchAction: isFlightMode ? 'none' : undefined }}
         aria-label="Interactive 3D Solar System"
       >
         <Canvas
@@ -754,10 +766,12 @@ export function SolarSystemCanvas({
               hoveredBody={hoveredBody}
               isDetailDrawerOpen={isDetailDrawerOpen}
               isFlightMode={isFlightMode}
+              isTouchFlight={isTouchFlight}
               hasActivatedFlight={hasActivatedFlight}
               resetFlightTrigger={resetFlightTrigger}
               collectedTechIds={collectedTechIds}
               flightHudRefs={flightHudRefs}
+              touchInputRef={touchInputRef}
               showConstellations={showConstellations}
               selectedTechId={selectedTechId}
               isOverview={isOverview}

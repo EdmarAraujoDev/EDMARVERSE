@@ -8,6 +8,10 @@ import {
   FlightFighterHud,
   type FlightHudDomRefs,
 } from '../components/solar-system/FlightFighterHud';
+import {
+  MobileFlightControls,
+  type TouchFlightInputState,
+} from '../components/solar-system/MobileFlightControls';
 import { celestialBodiesData } from '../data/celestialBodies';
 import { coursesData } from '../data/courses';
 import { profileData } from '../data/profile';
@@ -346,7 +350,7 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     expect(screen.queryByRole('dialog', { name: /Resumo Profissional/i })).not.toBeInTheDocument();
   });
 
-  it('triggers direct flight launch from HeroLanding Modo Foguete shortcut when enabled', () => {
+  it('triggers direct flight launch from HeroLanding Pilotar Nave 3D shortcut when enabled', () => {
     const onExplore = vi.fn();
     render(
       <HeroLanding
@@ -359,7 +363,102 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Modo Foguete/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Pilotar Nave 3D/i }));
     expect(onExplore).toHaveBeenCalledWith('flight');
+  });
+
+  it('operates MobileFlightControls joystick, TURBO, LASER, contextual ABRIR, and SAIR without re-renders', () => {
+    const touchRef = {
+      current: {
+        joyX: 0,
+        joyY: 0,
+        turbo: false,
+        fire: false,
+        firePending: false,
+      } satisfies TouchFlightInputState,
+    };
+    const onOpenLockedBody = vi.fn();
+    const onExitFlight = vi.fn();
+
+    const { rerender } = render(
+      <MobileFlightControls
+        locale="pt"
+        lockedBodyId={null}
+        touchInputRef={touchRef}
+        onOpenLockedBody={onOpenLockedBody}
+        onExitFlight={onExitFlight}
+      />,
+    );
+
+    // ABRIR is hidden when no planet is locked
+    expect(screen.queryByRole('button', { name: /Abrir detalhes/i })).not.toBeInTheDocument();
+
+    const joystick = screen.getByRole('application', { name: /Joystick de direção/i });
+    vi.spyOn(joystick, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 110,
+      bottom: 110,
+      width: 110,
+      height: 110,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    // Multi-touch: hold joystick with pointerId 1 and TURBO with pointerId 2 simultaneously
+    const dispatchPointer = (
+      el: Element,
+      type: string,
+      opts: { pointerId: number; clientX?: number; clientY?: number },
+    ) => {
+      const ev = new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: opts.clientX ?? 0,
+        clientY: opts.clientY ?? 0,
+      });
+      Object.defineProperty(ev, 'pointerId', { value: opts.pointerId });
+      fireEvent(el, ev);
+    };
+
+    dispatchPointer(joystick, 'pointerdown', { pointerId: 1, clientX: 55, clientY: 55 });
+    dispatchPointer(joystick, 'pointermove', { pointerId: 1, clientX: 89, clientY: 21 });
+    expect(touchRef.current.joyX).toBeGreaterThan(0.6);
+    expect(touchRef.current.joyY).toBeGreaterThan(0.6);
+
+    const turboBtn = screen.getByRole('button', { name: /Turbo Warp/i });
+    dispatchPointer(turboBtn, 'pointerdown', { pointerId: 2 });
+    expect(touchRef.current.turbo).toBe(true);
+
+    const laserBtn = screen.getByRole('button', { name: /Disparar Laser/i });
+    dispatchPointer(laserBtn, 'pointerdown', { pointerId: 3 });
+    expect(touchRef.current.fire).toBe(true);
+    expect(touchRef.current.firePending).toBe(true);
+    dispatchPointer(laserBtn, 'pointerup', { pointerId: 3 });
+    expect(touchRef.current.fire).toBe(false);
+
+    dispatchPointer(turboBtn, 'pointerup', { pointerId: 2 });
+    expect(touchRef.current.turbo).toBe(false);
+
+    dispatchPointer(joystick, 'pointerup', { pointerId: 1 });
+    expect(touchRef.current.joyX).toBe(0);
+    expect(touchRef.current.joyY).toBe(0);
+
+    // Contextual ABRIR appears when Target Lock hits Mars and opens planet details
+    rerender(
+      <MobileFlightControls
+        locale="pt"
+        lockedBodyId="mars"
+        touchInputRef={touchRef}
+        onOpenLockedBody={onOpenLockedBody}
+        onExitFlight={onExitFlight}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Abrir detalhes de Marte/i }));
+    expect(onOpenLockedBody).toHaveBeenCalledWith('mars');
+
+    fireEvent.click(screen.getByRole('button', { name: /Sair do Modo Foguete/i }));
+    expect(onExitFlight).toHaveBeenCalledTimes(1);
   });
 });

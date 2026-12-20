@@ -7,6 +7,7 @@ import { technologiesData } from '../../data/technologies';
 import type { CelestialBodyId, Locale } from '../../types/portfolio';
 import { spaceAudio } from '../../audio/spaceAudio';
 import type { FlightHudDomRefs } from './FlightFighterHud';
+import type { TouchFlightInputState } from './MobileFlightControls';
 
 export const MINI_ROCKET_MODEL_URL = '/models/mini-rocket/scene.gltf';
 
@@ -87,11 +88,13 @@ interface RocketFlightActorProps {
   active: boolean;
   locale: Locale;
   isMobile: boolean;
+  isTouchFlight?: boolean;
   prefersReducedMotion: boolean;
   bodyPositionsRef: React.MutableRefObject<Record<CelestialBodyId, THREE.Vector3>>;
   resetFlightTrigger: number;
   collectedTechIds: string[];
   flightHudRefs?: MutableRefObject<FlightHudDomRefs>;
+  touchInputRef?: MutableRefObject<TouchFlightInputState>;
   onCollectTechnology: (tech: { id: string; name: string; color: string }) => void;
   onNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
   onLockedTargetChange?: (bodyId: CelestialBodyId | null) => void;
@@ -128,11 +131,13 @@ export function RocketFlightActor({
   active,
   locale,
   isMobile,
+  isTouchFlight = false,
   prefersReducedMotion,
   bodyPositionsRef,
   resetFlightTrigger,
   collectedTechIds,
   flightHudRefs,
+  touchInputRef,
   onCollectTechnology,
   onNearestBodyChange,
   onLockedTargetChange,
@@ -347,12 +352,19 @@ export function RocketFlightActor({
     const metInst = meteorsInstancedRef.current;
     if (metInst) {
       metInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      metInst.count = isMobile ? 10 : METEOR_COUNT;
     }
     const fragInst = fragInstancedRef.current;
     if (fragInst) {
       fragInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     }
-  }, []);
+  }, [isMobile]);
+
+  useEffect(() => {
+    if (meteorsInstancedRef.current) {
+      meteorsInstancedRef.current.count = isMobile ? 10 : METEOR_COUNT;
+    }
+  }, [isMobile]);
 
   const thrusterConeGeo = useMemo(() => {
     const geo = new THREE.ConeGeometry(0.012, 0.08, 10);
@@ -483,7 +495,8 @@ export function RocketFlightActor({
     const phys = physicsRef.current;
     phys.pos.copy(SAFE_SPAWN);
     phys.vel.set(0, 0, 0);
-    phys.yaw = 0;
+    // Offset initial touch auto-cruise heading past solar corona so mobile flight starts with a safe flyby
+    phys.yaw = isTouchFlight ? -0.36 : 0;
     phys.yawVel = 0;
     phys.pitch = 0;
     phys.bank = 0;
@@ -737,6 +750,17 @@ export function RocketFlightActor({
     const phys = physicsRef.current;
     const keys = keysRef.current;
 
+    const activeMeteorCount = isMobile ? 10 : METEOR_COUNT;
+    const touch = touchInputRef?.current;
+    const isBoost = keys.boost || Boolean(touch?.turbo);
+
+    if (touch?.firePending) {
+      touch.firePending = false;
+      if (!phys.exploding) {
+        fireLaserFromPool();
+      }
+    }
+
     if (phys.invulnTimer > 0) {
       phys.invulnTimer = Math.max(0, phys.invulnTimer - delta);
     }
@@ -802,14 +826,28 @@ export function RocketFlightActor({
         }
       }
 
-      if (keys.fire) {
+      if (keys.fire || touch?.fire) {
         fireLaserFromPool();
       }
 
-      // 1. Slower, Precise Starfighter Turning with Multiplicative Angular Damping
-      const yawInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-      const pitchInput = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
-      const throttleInput = (keys.forward ? 1 : 0) - (keys.backward ? 0.55 : 0);
+      // 1. Slower, Precise Starfighter Turning with Multiplicative Angular Damping (Keyboard + Multi-Touch Joystick)
+      const kbYaw = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+      const kbPitch = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+      const touchYaw = touch ? -touch.joyX : 0;
+      const touchPitch = touch ? touch.joyY : 0;
+      const yawInput = Math.max(-1, Math.min(1, kbYaw + touchYaw));
+      const pitchInput = Math.max(-1, Math.min(1, kbPitch + touchPitch));
+
+      // Touch mobile flight maintains steady forward auto-cruise so thumb steers smoothly
+      const throttleInput = keys.forward
+        ? 1
+        : keys.backward
+          ? -0.55
+          : isTouchFlight
+            ? isBoost
+              ? 1
+              : 0.72
+            : 0;
 
       const angDamp = prefersReducedMotion ? 1 : 1 - Math.exp(-8 * delta);
       phys.yawVel = THREE.MathUtils.lerp(phys.yawVel, yawInput * MAX_YAW_RATE, angDamp);
@@ -824,11 +862,11 @@ export function RocketFlightActor({
 
       // 2. Cadenced Acceleration & Heavy Space Feel
       _v1.set(0, 0, -1).applyQuaternion(_quat).normalize();
-      const maxSpeed = keys.boost ? BOOST_MAX_SPEED : CRUISE_MAX_SPEED;
-      const accel = keys.boost ? 10.5 : 6.5;
+      const maxSpeed = isBoost ? BOOST_MAX_SPEED : CRUISE_MAX_SPEED;
+      const accel = isBoost ? 10.5 : 6.5;
 
       _desiredVel.copy(_v1).multiplyScalar(throttleInput * maxSpeed);
-      _desiredVel.y += pitchInput * (keys.boost ? 2.8 : 1.9);
+      _desiredVel.y += pitchInput * (isBoost ? 2.8 : 1.9);
 
       const velDamp =
         throttleInput !== 0 || pitchInput !== 0
@@ -908,12 +946,13 @@ export function RocketFlightActor({
       rocketRootRef.current.position.copy(phys.pos);
     }
 
-    // 5. Update 20 Meteors in ONE InstancedMesh Draw Call + Check Rocket/Laser Collisions
+    // 5. Update Active Meteors in ONE InstancedMesh Draw Call (10 mobile / 20 desktop)
     const metInst = meteorsInstancedRef.current;
     const pool = laserPoolRef.current;
 
     if (metInst) {
-      for (let i = 0; i < METEOR_COUNT; i += 1) {
+      metInst.count = activeMeteorCount;
+      for (let i = 0; i < activeMeteorCount; i += 1) {
         let mx = (meteorsData.px[i] ?? 0) + (meteorsData.vx[i] ?? 0) * delta;
         let my = (meteorsData.py[i] ?? 0) + (meteorsData.vy[i] ?? 0) * delta;
         let mz = (meteorsData.pz[i] ?? 0) + (meteorsData.vz[i] ?? 0) * delta;
@@ -989,7 +1028,7 @@ export function RocketFlightActor({
 
           // Check meteor hits (Laser <-> Meteor via distanceToSquared)
           if (slot.active && metInst) {
-            for (let m = 0; m < METEOR_COUNT; m += 1) {
+            for (let m = 0; m < activeMeteorCount; m += 1) {
               const mx = meteorsData.px[m] ?? 0;
               const my = meteorsData.py[m] ?? 0;
               const mz = meteorsData.pz[m] ?? 0;
@@ -1060,9 +1099,9 @@ export function RocketFlightActor({
     // 8. Exhaust Thruster Cone Animation
     if (!phys.exploding && thrusterConeRef.current && thrusterMatRef.current) {
       const coneDamp = prefersReducedMotion ? 1 : 1 - Math.exp(-9 * delta);
-      const isMovingForward = keys.forward || keys.boost;
-      const targetConeLen = keys.boost ? 2.15 : keys.forward ? 1.2 : 0.32;
-      const targetOpacity = keys.boost ? 0.88 : isMovingForward ? 0.58 : 0.16;
+      const isMovingForward = keys.forward || isTouchFlight || isBoost;
+      const targetConeLen = isBoost ? 2.15 : isMovingForward ? 1.2 : 0.32;
+      const targetOpacity = isBoost ? 0.88 : isMovingForward ? 0.58 : 0.16;
       thrusterConeRef.current.scale.y = THREE.MathUtils.lerp(
         thrusterConeRef.current.scale.y,
         targetConeLen,
@@ -1093,9 +1132,9 @@ export function RocketFlightActor({
     _currentLookAt.lerp(_desiredLookAt, prefersReducedMotion ? 1 : 1 - Math.exp(-10.5 * delta));
     camera.lookAt(_currentLookAt);
 
-    // Subtle Warp FOV transition when Boost (Shift) is held (only updates projection matrix while interpolating)
+    // Subtle Warp FOV transition when Boost (Shift / Touch TURBO) is held (only updates projection matrix while interpolating)
     if (camera instanceof THREE.PerspectiveCamera) {
-      const targetFov = keys.boost && !phys.exploding ? 75 : 65;
+      const targetFov = isBoost && !phys.exploding ? 75 : 65;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         const fovDamp = prefersReducedMotion ? 1 : 1 - Math.exp(-7 * delta);
         camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, fovDamp);
@@ -1110,7 +1149,7 @@ export function RocketFlightActor({
     if (phys.exploding) {
       spaceAudio.silenceEngine();
     } else {
-      spaceAudio.updateEngine(speedRatio, keys.boost);
+      spaceAudio.updateEngine(speedRatio, isBoost);
     }
 
     // 10. Zero-SetState Bottom-Center Telemetry HUD (Speed KM/H + RPM + Bar throttled at 100ms) + 2D Target Lock
@@ -1129,7 +1168,7 @@ export function RocketFlightActor({
       }
 
       const cruiseRatio = Math.min(1, speedMag / CRUISE_MAX_SPEED);
-      const boostBonus = keys.boost && speedMag > 0.2 ? 2800 : 0;
+      const boostBonus = isBoost && speedMag > 0.2 ? 2800 : 0;
       const rpmVal = Math.round(800 + cruiseRatio * 5600 + boostBonus);
       const nextRpmStr = `${String(rpmVal).padStart(4, '0')} RPM`;
       if (hud?.rpmText && nextRpmStr !== phys.lastRpmStr) {
@@ -1140,7 +1179,7 @@ export function RocketFlightActor({
       if (hud?.rpmBarMask) {
         const barRatio = Math.min(
           1,
-          Math.max(0, speedRatio * 0.92 + (keys.boost && speedMag > 0.3 ? 0.08 : 0)),
+          Math.max(0, speedRatio * 0.92 + (isBoost && speedMag > 0.3 ? 0.08 : 0)),
         );
         hud.rpmBarMask.style.transform = `scaleX(${(1 - barRatio).toFixed(3)})`;
       }

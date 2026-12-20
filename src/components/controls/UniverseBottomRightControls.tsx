@@ -14,6 +14,7 @@ interface UniverseBottomRightControlsProps {
   webglVersion: 'WebGL2' | 'WebGL' | '2D';
   showConstellations: boolean;
   isFlightMode?: boolean;
+  isTouchFlight?: boolean;
   telemetryRef?: MutableRefObject<RuntimeTelemetrySnapshot>;
   onNudgeCamera: (deltaAzimuth: number, deltaPolar: number) => void;
   onFocusSun: () => void;
@@ -27,6 +28,7 @@ export function UniverseBottomRightControls({
   webglVersion,
   showConstellations,
   isFlightMode = false,
+  isTouchFlight = false,
   telemetryRef,
   onNudgeCamera,
   onFocusSun,
@@ -50,6 +52,10 @@ export function UniverseBottomRightControls({
     const id = window.setInterval(updateLabel, 1000);
     return () => window.clearInterval(id);
   }, [telemetryRef, webglVersion]);
+
+  if (isFlightMode && isTouchFlight) {
+    return null;
+  }
 
   return (
     <div
