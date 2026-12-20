@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, Menu, Orbit, Pause, Play, Rocket, RotateCcw, X } from 'lucide-react';
+import { ChevronDown, Home, Menu, Orbit, Pause, Play, Rocket, RotateCcw, X } from 'lucide-react';
 import { celestialBodiesData } from '../../data/celestialBodies';
 import { uiStrings } from '../../data/i18n';
 import type { CelestialBodyId, Locale, NavSection } from '../../types/portfolio';
@@ -19,6 +19,7 @@ interface TopNavbarProps {
   onToggleOrbitPause: () => void;
   onToggleFlightMode: () => void;
   onResetOverview: () => void;
+  onReturnHome?: () => void;
 }
 
 export function TopNavbar({
@@ -36,6 +37,7 @@ export function TopNavbar({
   onToggleOrbitPause,
   onToggleFlightMode,
   onResetOverview,
+  onReturnHome,
 }: TopNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [celestialMenuOpen, setCelestialMenuOpen] = useState(false);
@@ -93,10 +95,25 @@ export function TopNavbar({
             aria-label={locale === 'pt' ? 'Navegação principal' : 'Primary navigation'}
             className="hidden xl:flex items-center gap-1"
           >
+            {onReturnHome && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setCelestialMenuOpen(false);
+                  onReturnHome();
+                }}
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-medium tracking-[0.07em] uppercase text-amber-300 hover:bg-white/5 hover:text-amber-200 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400/60"
+                title={locale === 'pt' ? 'Voltar à Tela Inicial' : 'Return to Landing Page'}
+              >
+                <Home className="h-3 w-3 shrink-0" />
+                <span>{locale === 'pt' ? 'INÍCIO' : 'HOME'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleNavClick('home')}
-              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium tracking-[0.1em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
+              className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-medium tracking-[0.07em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
                 activeNav === 'home' && !selectedBody
                   ? 'text-white bg-white/10'
                   : 'text-slate-300 hover:text-white hover:bg-white/5'
@@ -105,13 +122,13 @@ export function TopNavbar({
               {locale === 'pt' ? 'VISÃO GERAL' : 'OVERVIEW'}
             </button>
 
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setCelestialMenuOpen((prev) => !prev)}
                 aria-expanded={celestialMenuOpen}
                 aria-label={locale === 'pt' ? 'CORPOS CELESTES' : 'CELESTIAL BODIES'}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-medium tracking-[0.1em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-medium tracking-[0.07em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
                   selectedBody || celestialMenuOpen
                     ? 'text-white bg-white/10'
                     : 'text-slate-300 hover:text-white hover:bg-white/5'
@@ -180,7 +197,7 @@ export function TopNavbar({
             <button
               type="button"
               onClick={() => handleNavClick('journey')}
-              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium tracking-[0.1em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
+              className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-medium tracking-[0.07em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
                 activeNav === 'journey'
                   ? 'text-white bg-white/10'
                   : 'text-slate-300 hover:text-white hover:bg-white/5'
@@ -192,7 +209,7 @@ export function TopNavbar({
             <button
               type="button"
               onClick={() => handleNavClick('projects')}
-              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium tracking-[0.1em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
+              className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-medium tracking-[0.07em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
                 activeNav === 'projects'
                   ? 'text-white bg-white/10'
                   : 'text-slate-300 hover:text-white hover:bg-white/5'
@@ -204,7 +221,7 @@ export function TopNavbar({
             <button
               type="button"
               onClick={() => handleNavClick('technologies')}
-              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium tracking-[0.1em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
+              className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-medium tracking-[0.07em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
                 activeNav === 'technologies'
                   ? 'text-white bg-white/10'
                   : 'text-slate-300 hover:text-white hover:bg-white/5'
@@ -216,7 +233,7 @@ export function TopNavbar({
             <button
               type="button"
               onClick={() => handleNavClick('contact')}
-              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium tracking-[0.1em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
+              className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-medium tracking-[0.07em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
                 activeNav === 'contact'
                   ? 'text-white bg-white/10'
                   : 'text-slate-300 hover:text-white hover:bg-white/5'
@@ -232,7 +249,7 @@ export function TopNavbar({
               type="button"
               onClick={onToggleFlightMode}
               aria-pressed={isFlightMode}
-              className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-semibold tracking-[0.08em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
+              className={`hidden md:inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-semibold tracking-[0.06em] uppercase transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${
                 isFlightMode
                   ? 'border-sky-400/70 bg-sky-500/25 text-white shadow-[0_0_16px_rgba(56,189,248,0.45)]'
                   : 'border-white/15 bg-white/[0.06] text-slate-200 hover:border-sky-400/45 hover:text-white'
@@ -264,7 +281,7 @@ export function TopNavbar({
           <button
             type="button"
             onClick={() => setCelestialMenuOpen((prev) => !prev)}
-            className="hidden sm:inline-flex items-center rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.1em] text-slate-200 hover:border-sky-400/45 hover:text-white transition-colors"
+            className="hidden sm:inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-slate-200 hover:border-sky-400/45 hover:text-white transition-colors"
             title={locale === 'pt' ? 'Selecionar corpo celeste' : 'Select celestial body'}
           >
             {badgeCount}
@@ -311,6 +328,21 @@ export function TopNavbar({
           aria-label={locale === 'pt' ? 'Menu móvel' : 'Mobile menu'}
           className="xl:hidden mt-2.5 mx-auto max-w-md max-h-[75vh] overflow-y-auto rounded-2xl p-3 hud-glass flex flex-col gap-1"
         >
+          {onReturnHome && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onReturnHome();
+              }}
+              className="flex items-center justify-between rounded-xl px-3.5 py-2 text-xs font-semibold tracking-wider text-amber-300 hover:bg-white/5 transition-colors"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Home className="h-3.5 w-3.5" />
+                <span>{locale === 'pt' ? 'INÍCIO (CAPA)' : 'HOME (COVER)'}</span>
+              </span>
+            </button>
+          )}
           {(
             [
               ['home', locale === 'pt' ? 'VISÃO GERAL' : 'OVERVIEW'],

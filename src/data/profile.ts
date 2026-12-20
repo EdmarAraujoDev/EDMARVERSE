@@ -15,9 +15,49 @@ export const profileData: ProfileData = {
   links: {
     github: 'https://github.com/EdmarAraujoDev',
     linkedin: 'https://linkedin.com/in/edmarasajunior',
-    email: undefined,
+    instagram: undefined,
+    whatsapp: 'https://wa.me/5531993824991',
+    email: 'edmar.junioraraujo@gmail.com',
     website: undefined,
-    resumeUrl: undefined,
+    resumeUrl: '/cv/curriculo-edmar-araujo.pdf',
+  },
+  hero: {
+    greeting: {
+      pt: 'Olá, eu sou',
+      en: 'Hi, I am',
+    },
+    headlineRole: {
+      pt: 'Engenheiro de Software',
+      en: 'Software Engineer',
+    },
+    subtitle: {
+      pt: 'Desenvolvedor Full Stack especializado em sistemas 3D interativos, APIs e Inteligência Artificial.',
+      en: 'Full Stack Developer focused on interactive 3D systems, APIs, and Artificial Intelligence.',
+    },
+    portraitUrl: '/assets/edmar-hero.jpg',
+    credentials: [
+      {
+        title: { pt: 'Bacharel', en: 'Bachelor’s' },
+        description: {
+          pt: 'Engenharia de Software (Faculdade Pitágoras)',
+          en: 'Software Engineering (Faculdade Pitágoras)',
+        },
+      },
+      {
+        title: { pt: 'Técnico', en: 'Technician' },
+        description: {
+          pt: 'Eletrotécnica (SENAI)',
+          en: 'Electrotechnics (SENAI)',
+        },
+      },
+      {
+        title: { pt: 'Full Stack', en: 'Full Stack' },
+        description: {
+          pt: 'Aplicações, APIs & IA',
+          en: 'Applications, APIs & AI',
+        },
+      },
+    ],
   },
   about: {
     headline: {

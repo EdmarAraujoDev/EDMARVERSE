@@ -1,5 +1,15 @@
 import { motion } from 'framer-motion';
-import { ExternalLink, FileText, Github, Linkedin, Mail, MapPin, Radio, X } from 'lucide-react';
+import {
+  ExternalLink,
+  FileText,
+  Github,
+  Linkedin,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Radio,
+  X,
+} from 'lucide-react';
 import { profileData } from '../../data/profile';
 import { uiStrings } from '../../data/i18n';
 import type { Locale } from '../../types/portfolio';
@@ -93,6 +103,24 @@ export function ContactPanel({ locale, onClose }: ContactPanelProps) {
               <ExternalLink className="h-4 w-4 text-slate-400" />
             </a>
 
+            {profileData.links.whatsapp && (
+              <a
+                href={profileData.links.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 hover:border-emerald-400/50 hover:bg-emerald-500/10 transition-colors"
+              >
+                <div className="flex items-center gap-3">
+                  <MessageCircle className="h-5 w-5 text-emerald-400" />
+                  <div>
+                    <div className="text-sm font-semibold text-white">WhatsApp</div>
+                    <div className="text-xs text-slate-300">(31) 99382-4991</div>
+                  </div>
+                </div>
+                <ExternalLink className="h-4 w-4 text-slate-400" />
+              </a>
+            )}
+
             {profileData.links.email && (
               <a
                 href={`mailto:${profileData.links.email}`}
@@ -109,8 +137,7 @@ export function ContactPanel({ locale, onClose }: ContactPanelProps) {
             {profileData.links.resumeUrl && (
               <a
                 href={profileData.links.resumeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+                download="Curriculo-Edmar-Araujo.pdf"
                 className="flex items-center justify-between rounded-xl border border-sky-400/35 bg-sky-500/15 px-4 py-3 hover:bg-sky-500/25 transition-colors"
               >
                 <div className="flex items-center gap-3">

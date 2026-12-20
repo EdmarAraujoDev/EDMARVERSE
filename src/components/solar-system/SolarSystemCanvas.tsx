@@ -55,6 +55,7 @@ interface SolarSystemCanvasProps {
   selectedTechId: string | null;
   isOverview: boolean;
   isOrbitPaused: boolean;
+  isPaused?: boolean;
   resetTrigger: number;
   cameraRigRef?: RefObject<CameraRigHandle>;
   telemetryRef?: MutableRefObject<RuntimeTelemetrySnapshot>;
@@ -645,6 +646,7 @@ export function SolarSystemCanvas({
   selectedTechId,
   isOverview,
   isOrbitPaused,
+  isPaused = false,
   resetTrigger,
   cameraRigRef,
   telemetryRef,
@@ -670,7 +672,8 @@ export function SolarSystemCanvas({
     };
   }, []);
 
-  const isAnimating = perf.isPageVisible && !perf.prefersReducedMotion && !isOrbitPaused;
+  const isAnimating =
+    perf.isPageVisible && !perf.prefersReducedMotion && !isOrbitPaused && !isPaused;
 
   if (!perf.webglSupported) {
     return <>{fallback}</>;
@@ -685,7 +688,7 @@ export function SolarSystemCanvas({
         <Canvas
           dpr={perf.dpr}
           shadows={false}
-          frameloop={perf.isPageVisible ? 'always' : 'demand'}
+          frameloop={perf.isPageVisible && !isPaused ? 'always' : 'demand'}
           camera={{
             position: [0, perf.isMobile ? 14.5 : 11.8, perf.isMobile ? 42 : 36],
             fov: perf.isMobile ? 54 : 46,

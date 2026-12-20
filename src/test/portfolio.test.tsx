@@ -107,12 +107,52 @@ describe('Orbital Math', () => {
 });
 
 describe('Digital Universe 2.0 HUD & Integration', () => {
-  it('renders HUD header, 10/10 badge, left Sun card, Knowledge switch, and navigates panels cleanly', async () => {
+  it('renders Hero Landing initially with resume download and transitions into 3D Universe', async () => {
     render(<App />);
 
     expect(screen.getByText('DIGITAL UNIVERSE 2.0')).toBeInTheDocument();
-    expect(screen.getByText('SOL: EDMAR ARAÚJO')).toBeInTheDocument();
-    expect(screen.getByText('10/10 CORPOS')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Edmar Araújo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Engenheiro de Software' })).toBeInTheDocument();
+
+    const resumeLink = screen.getByRole('link', { name: /Baixar Currículo/i });
+    expect(resumeLink).toHaveAttribute('href', '/cv/curriculo-edmar-araujo.pdf');
+    expect(resumeLink).toHaveAttribute('download', 'Curriculo-Edmar-Araujo.pdf');
+
+    expect(screen.getByText('Bacharel')).toBeInTheDocument();
+    expect(screen.getByText('Técnico')).toBeInTheDocument();
+    expect(screen.getByText('Full Stack')).toBeInTheDocument();
+
+    // Enter 3D Universe from Hero CTA
+    fireEvent.click(screen.getByRole('button', { name: /Explorar Universo 3D/i }));
+
+    await waitFor(
+      () => {
+        expect(screen.getByText('SOL: EDMAR ARAÚJO')).toBeInTheDocument();
+        expect(screen.getByText('10/10 CORPOS')).toBeInTheDocument();
+      },
+      { timeout: 2500 },
+    );
+
+    // Return to Hero cover via INÍCIO button in HUD header
+    fireEvent.click(screen.getByRole('button', { name: 'INÍCIO' }));
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /Baixar Currículo/i })).toBeInTheDocument();
+    });
+  });
+
+  it('renders HUD header, 10/10 badge, left Sun card, Knowledge switch, and navigates panels cleanly', async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Explorar Universo 3D/i }));
+
+    await waitFor(
+      () => {
+        expect(screen.getByText('DIGITAL UNIVERSE 2.0')).toBeInTheDocument();
+        expect(screen.getByText('SOL: EDMAR ARAÚJO')).toBeInTheDocument();
+        expect(screen.getByText('10/10 CORPOS')).toBeInTheDocument();
+      },
+      { timeout: 2500 },
+    );
 
     // Toggle Knowledge Constellations switch
     const constellationSwitch = screen.getByRole('switch');
@@ -225,11 +265,19 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('toggles language between PT and EN', () => {
+  it('toggles language between PT and EN', async () => {
     render(<App />);
     const toggleBtn = screen.getByRole('button', { name: /Alternar idioma/i });
     fireEvent.click(toggleBtn);
-    expect(screen.getByText('SUN: EDMAR ARAÚJO')).toBeInTheDocument();
-    expect(screen.getByText('PROJECTS')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Software Engineer' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Explore 3D Universe/i }));
+    await waitFor(
+      () => {
+        expect(screen.getByText('SUN: EDMAR ARAÚJO')).toBeInTheDocument();
+        expect(screen.getByText('PROJECTS')).toBeInTheDocument();
+      },
+      { timeout: 2500 },
+    );
   });
 });

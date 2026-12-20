@@ -81,12 +81,24 @@ export interface ProfileData {
   links: {
     github: string;
     linkedin: string;
-    /** Campo preparado para edição futura — não preenchido automaticamente */
+    instagram?: string;
+    whatsapp?: string;
+    /** E-mail profissional verificado */
     email?: string;
     /** Campo preparado para edição futura */
     website?: string;
-    /** Caminho opcional para currículo em PDF em public/ */
+    /** Caminho para currículo em PDF em public/ */
     resumeUrl?: string;
+  };
+  hero: {
+    greeting: LocalizedText;
+    headlineRole: LocalizedText;
+    subtitle: LocalizedText;
+    portraitUrl: string;
+    credentials: Array<{
+      title: LocalizedText;
+      description: LocalizedText;
+    }>;
   };
   about: {
     headline: LocalizedText;

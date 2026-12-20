@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Rocket, Trophy } from 'lucide-react';
+import { HeroLanding, type HeroNavigationTarget } from './components/hero/HeroLanding';
 import { TopNavbar } from './components/navigation/TopNavbar';
 import { CelestialContextCard } from './components/panels/CelestialContextCard';
 import { UniverseBottomRightControls } from './components/controls/UniverseBottomRightControls';
@@ -70,6 +71,9 @@ type ActivePanel =
   | { kind: 'technical' };
 
 export function App() {
+  const [showHero, setShowHero] = useState(true);
+  const [isHeroExiting, setIsHeroExiting] = useState(false);
+  const [hasEnteredUniverse, setHasEnteredUniverse] = useState(false);
   const [locale, setLocale] = useState<Locale>('pt');
   const [selectedBody, setSelectedBody] = useState<CelestialBodyId | null>(null);
   const [activePanel, setActivePanel] = useState<ActivePanel>(null);
@@ -96,6 +100,7 @@ export function App() {
   } | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
+  const heroExitTimerRef = useRef<number | null>(null);
   const cameraRigRef = useRef<CameraRigHandle>(null);
   const perf = useUniversePerformance();
   const telemetryRef = useRef<RuntimeTelemetrySnapshot>({
@@ -175,8 +180,34 @@ export function App() {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
+      if (heroExitTimerRef.current !== null) {
+        window.clearTimeout(heroExitTimerRef.current);
+      }
     };
   }, []);
+
+  // Silent background preload while visitor is on the Hero cover (no 3D frame loop runs)
+  useEffect(() => {
+    if (!showHero || hasEnteredUniverse) return;
+
+    const triggerPreload = () => {
+      void import('./components/solar-system/SolarSystemCanvas');
+      void import('./lib/solarModels');
+      const img = new Image();
+      img.src = '/assets/cosmic-background.jpg';
+    };
+
+    const idleWin = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (idleWin.requestIdleCallback) {
+      const idleId = idleWin.requestIdleCallback(triggerPreload, { timeout: 1200 });
+      return () => idleWin.cancelIdleCallback?.(idleId);
+    }
+    const timer = window.setTimeout(triggerPreload, 300);
+    return () => window.clearTimeout(timer);
+  }, [hasEnteredUniverse, showHero]);
 
   const handleResetOverview = useCallback(() => {
     setIsFlightMode(false);
@@ -318,13 +349,59 @@ export function App() {
     [openBodyDetailDrawer],
   );
 
+  const handleEnterUniverse = useCallback(
+    (target: HeroNavigationTarget = 'overview') => {
+      if (heroExitTimerRef.current !== null) {
+        window.clearTimeout(heroExitTimerRef.current);
+      }
+
+      setHasEnteredUniverse(true);
+      if (target === 'about') {
+        openBodyDetailDrawer('mercury');
+      } else if (target === 'journey') {
+        setActivePanel({ kind: 'journey' });
+      } else if (target === 'projects') {
+        setActivePanel({ kind: 'projects' });
+      } else if (target === 'contact') {
+        setActivePanel({ kind: 'contact' });
+      } else {
+        handleResetOverview();
+      }
+
+      if (perf.prefersReducedMotion) {
+        setShowHero(false);
+        setIsHeroExiting(false);
+        return;
+      }
+
+      setIsHeroExiting(true);
+      heroExitTimerRef.current = window.setTimeout(() => {
+        setShowHero(false);
+        setIsHeroExiting(false);
+      }, 380);
+    },
+    [handleResetOverview, openBodyDetailDrawer, perf.prefersReducedMotion],
+  );
+
+  const handleReturnHome = useCallback(() => {
+    if (heroExitTimerRef.current !== null) {
+      window.clearTimeout(heroExitTimerRef.current);
+    }
+    setIsFlightMode(false);
+    setFlightNearestBody(null);
+    setFlightAtBoundary(false);
+    setHoveredBody(null);
+    setIsHeroExiting(false);
+    setShowHero(true);
+  }, []);
+
   // Reset cursor on panel change & handle Escape + Left/Right keyboard body navigation
   useEffect(() => {
     document.body.style.cursor = 'auto';
   }, [activePanel, selectedBody]);
 
   useEffect(() => {
-    if (isFlightMode) return;
+    if (isFlightMode || showHero) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const isEditable =
@@ -357,7 +434,14 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleResetOverview, isDetailDrawerOpen, isFlightMode, openBodyDetailDrawer, selectedBody]);
+  }, [
+    handleResetOverview,
+    isDetailDrawerOpen,
+    isFlightMode,
+    openBodyDetailDrawer,
+    selectedBody,
+    showHero,
+  ]);
 
   const effectiveWebgl = perf.webglSupported ? webglVersion : '2D';
   const nearestFlightBodyConfig = flightNearestBody
@@ -366,265 +450,283 @@ export function App() {
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#030712] text-slate-100">
-      {/* Top Translucent HUD Header */}
-      <TopNavbar
-        locale={locale}
-        activeNav={activeNav}
-        selectedBody={selectedBody}
-        loadedBodiesCount={loadedBodiesCount}
-        isOverview={isOverview}
-        isOrbitPaused={isOrbitPaused}
-        isFlightMode={isFlightMode}
-        canUseFlightMode={canUseFlightMode}
-        onSelectNav={handleSelectNav}
-        onSelectBody={openBodyDetailDrawer}
-        onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
-        onToggleOrbitPause={() => setIsOrbitPaused((prev) => !prev)}
-        onToggleFlightMode={handleToggleFlightMode}
-        onResetOverview={handleResetOverview}
-      />
-
-      {/* Main 3D Solar System & Cosmic Stage */}
-      <main className="relative h-full w-full">
-        <Suspense
-          fallback={
-            <Universe2DFallback
-              locale={locale}
-              selectedPlanet={selectedPlanet}
-              onSelectPlanet={openBodyDetailDrawer}
-              onSelectSun={() => openBodyDetailDrawer('sun')}
-            />
-          }
-        >
-          <SolarSystemCanvas
-            locale={locale}
-            perf={perf}
-            selectedBody={selectedBody}
-            activeContextBody={activeContextBody}
-            hoveredBody={hoveredBody}
-            isDetailDrawerOpen={isDetailDrawerOpen}
-            isFlightMode={isFlightMode}
-            hasActivatedFlight={hasActivatedFlight}
-            resetFlightTrigger={resetFlightTrigger}
-            collectedTechIds={collectedTechs.map((t) => t.id)}
-            showConstellations={showConstellations}
-            selectedTechId={selectedTechId}
-            isOverview={isOverview}
-            isOrbitPaused={isOrbitPaused}
-            resetTrigger={resetTrigger}
-            cameraRigRef={cameraRigRef}
-            telemetryRef={telemetryRef}
-            onLoadedBodiesCount={setLoadedBodiesCount}
-            onWebglContextDetected={setWebglVersion}
-            onSelectBody={handleSelectBodyInScene}
-            onHoverBodyChange={setHoveredBody}
-            onSelectTech={handleSelectTech}
-            onClearSelection={handleResetOverview}
-            onCollectTechnology={handleCollectTechnology}
-            onFlightNearestBodyChange={setFlightNearestBody}
-            onFlightBoundaryWarningChange={setFlightAtBoundary}
-            onFlightExploreNearest={openBodyDetailDrawer}
-            onExitFlight={handleExitFlight}
-            fallback={
-              <Universe2DFallback
-                locale={locale}
-                selectedPlanet={selectedPlanet}
-                onSelectPlanet={openBodyDetailDrawer}
-                onSelectSun={() => openBodyDetailDrawer('sun')}
-              />
-            }
-          />
-        </Suspense>
-
-        {/* Top-Left Contextual Celestial Body Card */}
-        {!isFlightMode &&
-          (!isDetailDrawerOpen ||
-            activePanel?.kind === 'planet' ||
-            activePanel?.kind === 'sun') && (
-            <CelestialContextCard
-              locale={locale}
-              activeBodyId={activeContextBody}
-              isSelectedInScene={selectedBody !== null}
-              onExploreBody={openBodyDetailDrawer}
-              onNavigateSection={handleSelectNav}
-              onResetOverview={handleResetOverview}
-            />
-          )}
-
-        {/* Trophy Notification Toast (pure CSS transform & opacity, zero blur) */}
-        {trophyToast && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="pointer-events-none fixed top-[68px] left-1/2 z-40 animate-toast-in flex items-center gap-2.5 rounded-xl border border-amber-400/45 bg-[#080d1a]/95 px-4 py-2 shadow-xl"
-          >
-            <Trophy
-              className={`h-4 w-4 shrink-0 ${
-                trophyToast.completedAll ? 'text-amber-300' : 'text-sky-300'
-              }`}
-            />
-            <div className="leading-tight">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-white">
-                {trophyToast.title}
-              </div>
-              <div className="text-xs font-medium text-amber-200">{trophyToast.subtitle}</div>
-            </div>
-          </div>
-        )}
-
-        {/* Flight Mode Minimal Key Guide, Left Collected Stack List & Proximity / Boundary Pills */}
-        {isFlightMode && (
-          <>
-            {/* Compact Vertical Collected Stack List (left side, pointer-events: none, no blur) */}
-            <div className="pointer-events-none fixed left-3 sm:left-6 top-[74px] z-20 rounded-xl border border-white/12 bg-[#080d1a]/80 px-3 py-2 text-[10px] sm:text-[11px] text-slate-200 min-w-[132px]">
-              <div className="font-mono font-bold tracking-wider text-sky-300">
-                STACK {collectedTechs.length}/12
-              </div>
-              {collectedTechs.length > 0 && (
-                <ul className="mt-1.5 space-y-0.5">
-                  {collectedTechs.map((tech) => (
-                    <li key={tech.id} className="flex items-center gap-1.5 text-slate-100">
-                      <span
-                        className="h-1.5 w-1.5 rounded-full shrink-0"
-                        style={{ backgroundColor: tech.color }}
-                      />
-                      <span className="truncate">{tech.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div
-              onPointerDown={(e) => e.stopPropagation()}
-              onWheel={(e) => e.stopPropagation()}
-              className="fixed bottom-4 left-3 sm:left-6 z-30 flex items-center gap-2.5 rounded-xl px-3.5 py-2 hud-glass text-[11px] text-slate-200"
-            >
-              <Rocket className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-              <span>
-                {locale === 'pt'
-                  ? 'WASD Mover • Espaço/Ctrl Altura • Shift Boost • Clique/X Laser • F Explorar • R Reset • Esc Sair'
-                  : 'WASD Move • Space/Ctrl Altitude • Shift Boost • Click/X Laser • F Explore • R Reset • Esc Exit'}
-              </span>
-            </div>
-
-            {(nearestFlightBodyConfig || flightAtBoundary) && (
-              <div
-                onPointerDown={(e) => e.stopPropagation()}
-                onWheel={(e) => e.stopPropagation()}
-                aria-live="polite"
-                className="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5"
-              >
-                {flightAtBoundary && (
-                  <button
-                    type="button"
-                    onClick={() => setResetFlightTrigger((prev) => prev + 1)}
-                    className="rounded-full border border-amber-400/50 bg-amber-950/90 px-4 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-900/95 transition-colors"
-                  >
-                    {locale === 'pt'
-                      ? 'Limite do Sistema Solar — Pressione [R] para retornar'
-                      : 'Solar System Boundary — Press [R] to return'}
-                  </button>
-                )}
-
-                {nearestFlightBodyConfig && (
-                  <button
-                    type="button"
-                    onClick={() => openBodyDetailDrawer(nearestFlightBodyConfig.id)}
-                    className="rounded-full border border-sky-400/50 px-4 py-1.5 text-xs font-semibold text-white hud-glass hover:border-sky-300 transition-colors"
-                  >
-                    <span
-                      className="mr-2 inline-block h-2 w-2 rounded-full align-middle"
-                      style={{ backgroundColor: nearestFlightBodyConfig.primaryColor }}
-                    />
-                    <span>
-                      {locale === 'pt'
-                        ? `Perto de ${nearestFlightBodyConfig.name.pt} — Pressione [F] para explorar`
-                        : `Near ${nearestFlightBodyConfig.name.en} — Press [F] to explore`}
-                    </span>
-                  </button>
-                )}
-              </div>
-            )}
-          </>
-        )}
-
-        {/* Contextual Detailed Panels */}
-        <Suspense fallback={null}>
-          {activePanel?.kind === 'planet' && (
-            <PlanetDetailPanel
-              key={`planet-${activePanel.planetId}`}
-              planetId={activePanel.planetId}
-              locale={locale}
-              onClose={handleResetOverview}
-              onNavigateSection={handleSelectNav}
-              onSelectPlanet={openBodyDetailDrawer}
-            />
-          )}
-          {activePanel?.kind === 'projects' && (
-            <ProjectsPanel key="projects" locale={locale} onClose={handleResetOverview} />
-          )}
-          {activePanel?.kind === 'technologies' && (
-            <TechnologiesPanel
-              key="technologies"
-              locale={locale}
-              selectedTechId={selectedTechId}
-              onSelectTechId={setSelectedTechId}
-              onClose={handleResetOverview}
-            />
-          )}
-          {activePanel?.kind === 'journey' && (
-            <JourneyPanel key="journey" locale={locale} onClose={handleResetOverview} />
-          )}
-          {activePanel?.kind === 'contact' && (
-            <ContactPanel key="contact" locale={locale} onClose={handleResetOverview} />
-          )}
-          {activePanel?.kind === 'sun' && (
-            <SunIdentityPanel
-              key="sun"
-              locale={locale}
-              onClose={handleResetOverview}
-              onSelectPlanet={openBodyDetailDrawer}
-              onNavigateSection={handleSelectNav}
-            />
-          )}
-          {activePanel?.kind === 'technical' && (
-            <TechnicalOverviewPanel
-              key="technical"
-              locale={locale}
-              perf={perf}
-              telemetryRef={telemetryRef}
-              onClose={handleResetOverview}
-            />
-          )}
-        </Suspense>
-      </main>
-
-      {/* Bottom-Center Chronological Timeline */}
-      {!isFlightMode && (
-        <JourneyTimeline
+      {showHero && (
+        <HeroLanding
           locale={locale}
-          selectedMilestoneId={selectedMilestoneId}
-          prefersReducedMotion={perf.prefersReducedMotion}
-          onSelectMilestone={handleSelectMilestone}
-          onOpenFullJourney={() => handleSelectNav('journey')}
-          onNavigateTarget={handleNavigateTimelineTarget}
+          isExiting={isHeroExiting}
+          onExplore3D={handleEnterUniverse}
+          onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
         />
       )}
 
-      {/* Bottom-Right Camera D-Pad, Knowledge Constellations Switch & Telemetry */}
-      <UniverseBottomRightControls
-        locale={locale}
-        webglVersion={effectiveWebgl}
-        showConstellations={showConstellations}
-        isFlightMode={isFlightMode}
-        telemetryRef={telemetryRef}
-        onNudgeCamera={(az, pol) => cameraRigRef.current?.nudgeOrbit(az, pol)}
-        onFocusSun={() => setSelectedBody('sun')}
-        onResetOverview={handleResetOverview}
-        onToggleConstellations={() => setShowConstellations((prev) => !prev)}
-        onOpenTechnicalOverview={() => handleSelectNav('technical')}
-      />
+      {hasEnteredUniverse && (
+        <>
+          {/* Top Translucent HUD Header */}
+          <TopNavbar
+            locale={locale}
+            activeNav={activeNav}
+            selectedBody={selectedBody}
+            loadedBodiesCount={loadedBodiesCount}
+            isOverview={isOverview}
+            isOrbitPaused={isOrbitPaused}
+            isFlightMode={isFlightMode}
+            canUseFlightMode={canUseFlightMode}
+            onSelectNav={handleSelectNav}
+            onSelectBody={openBodyDetailDrawer}
+            onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
+            onToggleOrbitPause={() => setIsOrbitPaused((prev) => !prev)}
+            onToggleFlightMode={handleToggleFlightMode}
+            onResetOverview={handleResetOverview}
+            onReturnHome={handleReturnHome}
+          />
+
+          {/* Main 3D Solar System & Cosmic Stage */}
+          <main
+            aria-hidden={showHero}
+            className={`relative h-full w-full ${showHero ? 'pointer-events-none invisible' : ''}`}
+          >
+            <Suspense
+              fallback={
+                <Universe2DFallback
+                  locale={locale}
+                  selectedPlanet={selectedPlanet}
+                  onSelectPlanet={openBodyDetailDrawer}
+                  onSelectSun={() => openBodyDetailDrawer('sun')}
+                />
+              }
+            >
+              <SolarSystemCanvas
+                locale={locale}
+                perf={perf}
+                selectedBody={selectedBody}
+                activeContextBody={activeContextBody}
+                hoveredBody={hoveredBody}
+                isDetailDrawerOpen={isDetailDrawerOpen}
+                isFlightMode={isFlightMode}
+                hasActivatedFlight={hasActivatedFlight}
+                resetFlightTrigger={resetFlightTrigger}
+                collectedTechIds={collectedTechs.map((t) => t.id)}
+                showConstellations={showConstellations}
+                selectedTechId={selectedTechId}
+                isOverview={isOverview}
+                isOrbitPaused={isOrbitPaused}
+                isPaused={showHero}
+                resetTrigger={resetTrigger}
+                cameraRigRef={cameraRigRef}
+                telemetryRef={telemetryRef}
+                onLoadedBodiesCount={setLoadedBodiesCount}
+                onWebglContextDetected={setWebglVersion}
+                onSelectBody={handleSelectBodyInScene}
+                onHoverBodyChange={setHoveredBody}
+                onSelectTech={handleSelectTech}
+                onClearSelection={handleResetOverview}
+                onCollectTechnology={handleCollectTechnology}
+                onFlightNearestBodyChange={setFlightNearestBody}
+                onFlightBoundaryWarningChange={setFlightAtBoundary}
+                onFlightExploreNearest={openBodyDetailDrawer}
+                onExitFlight={handleExitFlight}
+                fallback={
+                  <Universe2DFallback
+                    locale={locale}
+                    selectedPlanet={selectedPlanet}
+                    onSelectPlanet={openBodyDetailDrawer}
+                    onSelectSun={() => openBodyDetailDrawer('sun')}
+                  />
+                }
+              />
+            </Suspense>
+
+            {/* Top-Left Contextual Celestial Body Card */}
+            {!isFlightMode &&
+              (!isDetailDrawerOpen ||
+                activePanel?.kind === 'planet' ||
+                activePanel?.kind === 'sun') && (
+                <CelestialContextCard
+                  locale={locale}
+                  activeBodyId={activeContextBody}
+                  isSelectedInScene={selectedBody !== null}
+                  onExploreBody={openBodyDetailDrawer}
+                  onNavigateSection={handleSelectNav}
+                  onResetOverview={handleResetOverview}
+                />
+              )}
+
+            {/* Trophy Notification Toast (pure CSS transform & opacity, zero blur) */}
+            {trophyToast && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="pointer-events-none fixed top-[68px] left-1/2 z-40 animate-toast-in flex items-center gap-2.5 rounded-xl border border-amber-400/45 bg-[#080d1a]/95 px-4 py-2 shadow-xl"
+              >
+                <Trophy
+                  className={`h-4 w-4 shrink-0 ${
+                    trophyToast.completedAll ? 'text-amber-300' : 'text-sky-300'
+                  }`}
+                />
+                <div className="leading-tight">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-white">
+                    {trophyToast.title}
+                  </div>
+                  <div className="text-xs font-medium text-amber-200">{trophyToast.subtitle}</div>
+                </div>
+              </div>
+            )}
+
+            {/* Flight Mode Minimal Key Guide, Left Collected Stack List & Proximity / Boundary Pills */}
+            {isFlightMode && (
+              <>
+                {/* Compact Vertical Collected Stack List (left side, pointer-events: none, no blur) */}
+                <div className="pointer-events-none fixed left-3 sm:left-6 top-[74px] z-20 rounded-xl border border-white/12 bg-[#080d1a]/80 px-3 py-2 text-[10px] sm:text-[11px] text-slate-200 min-w-[132px]">
+                  <div className="font-mono font-bold tracking-wider text-sky-300">
+                    STACK {collectedTechs.length}/12
+                  </div>
+                  {collectedTechs.length > 0 && (
+                    <ul className="mt-1.5 space-y-0.5">
+                      {collectedTechs.map((tech) => (
+                        <li key={tech.id} className="flex items-center gap-1.5 text-slate-100">
+                          <span
+                            className="h-1.5 w-1.5 rounded-full shrink-0"
+                            style={{ backgroundColor: tech.color }}
+                          />
+                          <span className="truncate">{tech.name}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onWheel={(e) => e.stopPropagation()}
+                  className="fixed bottom-4 left-3 sm:left-6 z-30 flex items-center gap-2.5 rounded-xl px-3.5 py-2 hud-glass text-[11px] text-slate-200"
+                >
+                  <Rocket className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                  <span>
+                    {locale === 'pt'
+                      ? 'WASD Mover • Espaço/Ctrl Altura • Shift Boost • Clique/X Laser • F Explorar • R Reset • Esc Sair'
+                      : 'WASD Move • Space/Ctrl Altitude • Shift Boost • Click/X Laser • F Explore • R Reset • Esc Exit'}
+                  </span>
+                </div>
+
+                {(nearestFlightBodyConfig || flightAtBoundary) && (
+                  <div
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onWheel={(e) => e.stopPropagation()}
+                    aria-live="polite"
+                    className="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5"
+                  >
+                    {flightAtBoundary && (
+                      <button
+                        type="button"
+                        onClick={() => setResetFlightTrigger((prev) => prev + 1)}
+                        className="rounded-full border border-amber-400/50 bg-amber-950/90 px-4 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-900/95 transition-colors"
+                      >
+                        {locale === 'pt'
+                          ? 'Limite do Sistema Solar — Pressione [R] para retornar'
+                          : 'Solar System Boundary — Press [R] to return'}
+                      </button>
+                    )}
+
+                    {nearestFlightBodyConfig && (
+                      <button
+                        type="button"
+                        onClick={() => openBodyDetailDrawer(nearestFlightBodyConfig.id)}
+                        className="rounded-full border border-sky-400/50 px-4 py-1.5 text-xs font-semibold text-white hud-glass hover:border-sky-300 transition-colors"
+                      >
+                        <span
+                          className="mr-2 inline-block h-2 w-2 rounded-full align-middle"
+                          style={{ backgroundColor: nearestFlightBodyConfig.primaryColor }}
+                        />
+                        <span>
+                          {locale === 'pt'
+                            ? `Perto de ${nearestFlightBodyConfig.name.pt} — Pressione [F] para explorar`
+                            : `Near ${nearestFlightBodyConfig.name.en} — Press [F] to explore`}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Contextual Detailed Panels */}
+            <Suspense fallback={null}>
+              {activePanel?.kind === 'planet' && (
+                <PlanetDetailPanel
+                  key={`planet-${activePanel.planetId}`}
+                  planetId={activePanel.planetId}
+                  locale={locale}
+                  onClose={handleResetOverview}
+                  onNavigateSection={handleSelectNav}
+                  onSelectPlanet={openBodyDetailDrawer}
+                />
+              )}
+              {activePanel?.kind === 'projects' && (
+                <ProjectsPanel key="projects" locale={locale} onClose={handleResetOverview} />
+              )}
+              {activePanel?.kind === 'technologies' && (
+                <TechnologiesPanel
+                  key="technologies"
+                  locale={locale}
+                  selectedTechId={selectedTechId}
+                  onSelectTechId={setSelectedTechId}
+                  onClose={handleResetOverview}
+                />
+              )}
+              {activePanel?.kind === 'journey' && (
+                <JourneyPanel key="journey" locale={locale} onClose={handleResetOverview} />
+              )}
+              {activePanel?.kind === 'contact' && (
+                <ContactPanel key="contact" locale={locale} onClose={handleResetOverview} />
+              )}
+              {activePanel?.kind === 'sun' && (
+                <SunIdentityPanel
+                  key="sun"
+                  locale={locale}
+                  onClose={handleResetOverview}
+                  onSelectPlanet={openBodyDetailDrawer}
+                  onNavigateSection={handleSelectNav}
+                />
+              )}
+              {activePanel?.kind === 'technical' && (
+                <TechnicalOverviewPanel
+                  key="technical"
+                  locale={locale}
+                  perf={perf}
+                  telemetryRef={telemetryRef}
+                  onClose={handleResetOverview}
+                />
+              )}
+            </Suspense>
+          </main>
+
+          {/* Bottom-Center Chronological Timeline */}
+          {!isFlightMode && (
+            <JourneyTimeline
+              locale={locale}
+              selectedMilestoneId={selectedMilestoneId}
+              prefersReducedMotion={perf.prefersReducedMotion}
+              onSelectMilestone={handleSelectMilestone}
+              onOpenFullJourney={() => handleSelectNav('journey')}
+              onNavigateTarget={handleNavigateTimelineTarget}
+            />
+          )}
+
+          {/* Bottom-Right Camera D-Pad, Knowledge Constellations Switch & Telemetry */}
+          <UniverseBottomRightControls
+            locale={locale}
+            webglVersion={effectiveWebgl}
+            showConstellations={showConstellations}
+            isFlightMode={isFlightMode}
+            telemetryRef={telemetryRef}
+            onNudgeCamera={(az, pol) => cameraRigRef.current?.nudgeOrbit(az, pol)}
+            onFocusSun={() => setSelectedBody('sun')}
+            onResetOverview={handleResetOverview}
+            onToggleConstellations={() => setShowConstellations((prev) => !prev)}
+            onOpenTechnicalOverview={() => handleSelectNav('technical')}
+          />
+        </>
+      )}
     </div>
   );
 }
