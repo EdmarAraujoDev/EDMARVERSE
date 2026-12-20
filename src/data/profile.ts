@@ -31,8 +31,8 @@ export const profileData: ProfileData = {
       en: 'Software Engineer',
     },
     subtitle: {
-      pt: 'Desenvolvedor de Software em formação, com foco em desenvolvimento Full Stack, arquitetura de software, APIs, bancos de dados, integração de sistemas e Inteligência Artificial, criando soluções digitais eficientes, escaláveis e inovadoras.',
-      en: 'Software Developer in training focused on Full Stack development, software architecture, APIs, databases, systems integration, and Artificial Intelligence, building efficient, scalable, and innovative digital solutions.',
+      pt: 'Desenvolvedor de Software em formação, com foco em desenvolvimento Full Stack, arquitetura de software, APIs, bancos de dados, integração de sistemas e Inteligência Artificial.',
+      en: 'Software Developer in training focused on Full Stack development, software architecture, APIs, databases, systems integration, and Artificial Intelligence.',
     },
     portraitUrl: '/assets/edmar-hero-cutout.png',
     credentials: [
