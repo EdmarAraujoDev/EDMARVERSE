@@ -5,8 +5,8 @@ import type { CelestialBodyId, Locale } from '../../types/portfolio';
 
 export interface FlightHudDomRefs {
   speedText: HTMLSpanElement | null;
-  speedBar: HTMLDivElement | null;
-  boostTag: HTMLSpanElement | null;
+  rpmText: HTMLSpanElement | null;
+  impactBanner: HTMLDivElement | null;
   lockBox: HTMLDivElement | null;
   lockLabel: HTMLSpanElement | null;
 }
@@ -29,14 +29,45 @@ export function FlightFighterHud({ locale, lockedBodyId, hudRefs }: FlightFighte
       {/* Fixed Center Starfighter Reticle */}
       <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
         <div className="relative flex h-14 w-14 items-center justify-center">
-          {/* Thin Outer Arcs */}
           <span className="absolute left-0 top-1/2 h-[1px] w-3 -translate-y-1/2 bg-cyan-400/55" />
           <span className="absolute right-0 top-1/2 h-[1px] w-3 -translate-y-1/2 bg-cyan-400/55" />
           <span className="absolute top-0 left-1/2 h-3 w-[1px] -translate-x-1/2 bg-cyan-400/55" />
           <span className="absolute bottom-0 left-1/2 h-3 w-[1px] -translate-x-1/2 bg-cyan-400/55" />
-          {/* Center Pip */}
           <span className="h-1.5 w-1.5 rounded-full border border-cyan-300/90 bg-cyan-300/30" />
         </div>
+      </div>
+
+      {/* Centered Numeric Speed + RPM Readout directly below reticle (numbers only, zero blur, zero setState) */}
+      <div className="fixed left-1/2 top-[calc(50%+44px)] -translate-x-1/2 flex flex-col items-center text-center font-mono">
+        <span
+          ref={(el) => {
+            hudRefs.current.speedText = el;
+          }}
+          className="text-2xl sm:text-[28px] font-bold leading-none tracking-[0.14em] text-cyan-300 drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]"
+        >
+          000
+        </span>
+        <span
+          ref={(el) => {
+            hudRefs.current.rpmText = el;
+          }}
+          className="mt-1 text-[11px] font-semibold leading-none tracking-[0.18em] text-amber-300/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]"
+        >
+          0800 RPM
+        </span>
+      </div>
+
+      {/* Centered Tactical Impact Alert (toggled solely via opacity DOM ref, zero blur) */}
+      <div
+        ref={(el) => {
+          hudRefs.current.impactBanner = el;
+        }}
+        className="fixed left-1/2 top-[28%] -translate-x-1/2 opacity-0 transition-opacity duration-150 rounded-lg border border-amber-400/70 px-4 py-1.5 font-mono text-xs font-bold uppercase tracking-[0.18em] text-amber-200 whitespace-nowrap"
+        style={{ background: 'rgba(12, 8, 6, 0.88)' }}
+      >
+        {locale === 'pt'
+          ? 'IMPACTO DETECTADO — REPOSICIONANDO...'
+          : 'IMPACT DETECTED — REPOSITIONING...'}
       </div>
 
       {/* Dynamic 2D Target Lock Brackets ([ ]) updated solely via transform: translate3d */}
@@ -62,40 +93,6 @@ export function FlightFighterHud({ locale, lockedBodyId, hudRefs }: FlightFighte
           >
             TARGET • 000u
           </span>
-        </div>
-      </div>
-
-      {/* Tactical Cockpit Speedometer (bottom-left above key guide, zero setState) */}
-      <div
-        className="fixed bottom-[60px] left-3 sm:left-6 w-[210px] rounded-xl border border-cyan-400/35 px-3 py-2"
-        style={{ background: 'rgba(5, 12, 22, 0.78)' }}
-      >
-        <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-          <span
-            ref={(el) => {
-              hudRefs.current.speedText = el;
-            }}
-            className="font-bold tracking-wider text-cyan-200"
-          >
-            VEL 000 KM/S
-          </span>
-          <span
-            ref={(el) => {
-              hudRefs.current.boostTag = el;
-            }}
-            className="rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold tracking-widest text-amber-300 opacity-30"
-          >
-            BOOST
-          </span>
-        </div>
-        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-900/90 border border-white/10">
-          <div
-            ref={(el) => {
-              hudRefs.current.speedBar = el;
-            }}
-            className="h-full w-full origin-left bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-400 will-change-transform"
-            style={{ transform: 'scaleX(0.02)' }}
-          />
         </div>
       </div>
 

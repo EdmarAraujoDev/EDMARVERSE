@@ -109,8 +109,8 @@ export function App() {
   const cameraRigRef = useRef<CameraRigHandle>(null);
   const flightHudRefs = useRef<FlightHudDomRefs>({
     speedText: null,
-    speedBar: null,
-    boostTag: null,
+    rpmText: null,
+    impactBanner: null,
     lockBox: null,
     lockLabel: null,
   });
@@ -357,7 +357,18 @@ export function App() {
       }
 
       setHasEnteredUniverse(true);
-      if (target === 'about') {
+      if (target === 'flight') {
+        setHasActivatedFlight(true);
+        setActivePanel(null);
+        setSelectedBody(null);
+        setSelectedMilestoneId(null);
+        setSelectedTechId(null);
+        setHoveredBody(null);
+        setFlightNearestBody(null);
+        setFlightLockedBody(null);
+        setFlightAtBoundary(false);
+        setIsFlightMode(true);
+      } else if (target === 'about') {
         openBodyDetailDrawer('mercury');
       } else if (target === 'journey') {
         setActivePanel({ kind: 'journey' });
@@ -456,6 +467,7 @@ export function App() {
         isVisible={showHero}
         locale={locale}
         isExiting={isHeroExiting}
+        canUseFlightMode={canUseFlightMode}
         onExplore3D={handleEnterUniverse}
         onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
       />

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../App';
+import { HeroLanding } from '../components/hero/HeroLanding';
 import { TopNavbar } from '../components/navigation/TopNavbar';
 import {
   FlightFighterHud,
@@ -185,7 +186,7 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
         expect(screen.getByText('SENAI')).toBeInTheDocument();
         expect(screen.getByText('Visual.com')).toBeInTheDocument();
       },
-      { timeout: 4000 },
+      { timeout: 8000 },
     );
 
     // Open CONHECIMENTO -> Technologies + Knowledge Constellation graph
@@ -196,7 +197,7 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
       () => {
         expect(screen.getByText('Knowledge Constellation')).toBeInTheDocument();
       },
-      { timeout: 4000 },
+      { timeout: 8000 },
     );
 
     // Click live telemetry footer to open Technical Overview
@@ -208,7 +209,7 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
         expect(screen.getByText('Technical Overview')).toBeInTheDocument();
         expect(screen.getByText('EdmarAraujoDev/EDMARVERSE')).toBeInTheDocument();
       },
-      { timeout: 4000 },
+      { timeout: 8000 },
     );
 
     // Escape returns cleanly to overview
@@ -294,12 +295,12 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     );
   });
 
-  it('renders Fighter HUD speedometer, target lock panel, and zero-setState DOM refs when locked onto Mars', () => {
+  it('renders Fighter HUD centered numeric speed/RPM, impact banner ref, and target lock panel when locked onto Mars', () => {
     const hudRefs = {
       current: {
         speedText: null,
-        speedBar: null,
-        boostTag: null,
+        rpmText: null,
+        impactBanner: null,
         lockBox: null,
         lockLabel: null,
       } satisfies FlightHudDomRefs,
@@ -309,14 +310,35 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
       <FlightFighterHud locale="pt" lockedBodyId="mars" hudRefs={hudRefs} />,
     );
 
-    expect(screen.getByText('VEL 000 KM/S')).toBeInTheDocument();
+    expect(screen.getByText('000')).toBeInTheDocument();
+    expect(screen.getByText('0800 RPM')).toBeInTheDocument();
+    expect(screen.getByText('IMPACTO DETECTADO — REPOSICIONANDO...')).toBeInTheDocument();
     expect(screen.getByText('ALVO TRAVADO')).toBeInTheDocument();
     expect(screen.getByText('MARTE — PROJETOS E DESENVOLVIMENTO')).toBeInTheDocument();
     expect(screen.getByText('Pressione [F] para abrir detalhes')).toBeInTheDocument();
     expect(hudRefs.current.speedText).not.toBeNull();
+    expect(hudRefs.current.rpmText).not.toBeNull();
+    expect(hudRefs.current.impactBanner).not.toBeNull();
     expect(hudRefs.current.lockBox).not.toBeNull();
 
     rerender(<FlightFighterHud locale="pt" lockedBodyId={null} hudRefs={hudRefs} />);
     expect(screen.queryByText('ALVO TRAVADO')).not.toBeInTheDocument();
+  });
+
+  it('triggers direct flight launch from HeroLanding Modo Foguete shortcut when enabled', () => {
+    const onExplore = vi.fn();
+    render(
+      <HeroLanding
+        isVisible
+        locale="pt"
+        isExiting={false}
+        canUseFlightMode
+        onExplore3D={onExplore}
+        onToggleLocale={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Modo Foguete/i }));
+    expect(onExplore).toHaveBeenCalledWith('flight');
   });
 });

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Crosshair,
   Download,
   Github,
   Instagram,
@@ -14,12 +15,14 @@ import {
 import { profileData } from '../../data/profile';
 import type { Locale } from '../../types/portfolio';
 
-export type HeroNavigationTarget = 'overview' | 'about' | 'journey' | 'projects' | 'contact';
+export type HeroNavigationTarget =
+  'overview' | 'flight' | 'about' | 'journey' | 'projects' | 'contact';
 
 interface HeroLandingProps {
   isVisible: boolean;
   locale: Locale;
   isExiting: boolean;
+  canUseFlightMode?: boolean;
   onExplore3D: (target?: HeroNavigationTarget) => void;
   onToggleLocale: () => void;
 }
@@ -28,6 +31,7 @@ export function HeroLanding({
   isVisible,
   locale,
   isExiting,
+  canUseFlightMode = true,
   onExplore3D,
   onToggleLocale,
 }: HeroLandingProps) {
@@ -329,16 +333,29 @@ export function HeroLanding({
               })}
             </div>
 
-            {/* Primary & Secondary Action CTAs */}
+            {/* Primary & Secondary Action CTAs + Direct Rocket Flight Shortcut */}
             <div className="mt-7 flex w-full flex-col sm:w-auto sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3.5">
               <button
                 type="button"
                 onClick={() => onExplore3D('overview')}
                 className="inline-flex min-h-[46px] items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#FF7A00] to-[#FF6B00] px-6 py-3 text-sm font-semibold text-white shadow-[0_0_24px_rgba(255,107,0,0.3)] hover:shadow-[0_0_32px_rgba(255,107,0,0.5)] hover:brightness-105 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
               >
-                <Rocket className="h-4 w-4 shrink-0" />
+                <Orbit className="h-4 w-4 shrink-0" />
                 <span>{locale === 'pt' ? 'Explorar Universo 3D' : 'Explore 3D Universe'}</span>
               </button>
+
+              {canUseFlightMode && (
+                <button
+                  type="button"
+                  onClick={() => onExplore3D('flight')}
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-cyan-400/45 px-5 py-3 text-sm font-semibold text-cyan-200 hover:border-cyan-300 hover:bg-cyan-500/15 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  style={{ backgroundColor: 'rgba(10, 14, 24, 0.92)' }}
+                >
+                  <Rocket className="h-4 w-4 shrink-0 text-cyan-300" />
+                  <span>{locale === 'pt' ? 'Modo Foguete' : 'Rocket Mode'}</span>
+                  <Crosshair className="h-3.5 w-3.5 shrink-0 text-amber-300/90" />
+                </button>
+              )}
 
               <a
                 href={resumeHref}
