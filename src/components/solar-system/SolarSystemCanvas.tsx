@@ -32,6 +32,7 @@ import type { TouchFlightInputState } from './MobileFlightControls';
 import { CameraRig, type CameraRigHandle } from './CameraRig';
 import { CosmicEnvironment } from './CosmicEnvironment';
 import { Sun } from './Sun';
+import { VoyagerProbe } from './VoyagerProbe';
 
 const RocketFlightActor = lazy(() =>
   import('./RocketFlightActor').then((m) => ({
@@ -48,6 +49,10 @@ interface SolarSystemCanvasProps {
   isDetailDrawerOpen: boolean;
   isFlightMode: boolean;
   isTouchFlight?: boolean;
+  isAutoTourActive?: boolean;
+  isCockpitCam?: boolean;
+  isWireframeMode?: boolean;
+  shipThemeColor?: string;
   hasActivatedFlight: boolean;
   resetFlightTrigger: number;
   collectedTechIds: string[];
@@ -71,9 +76,12 @@ interface SolarSystemCanvasProps {
   onClearSelection: () => void;
   onCollectTechnology: (tech: { id: string; name: string; color: string }) => void;
   onFlightNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
-  onFlightLockedTargetChange?: (bodyId: CelestialBodyId | null) => void;
+  onFlightLockedTargetChange?: (bodyId: string | null) => void;
   onFlightBoundaryWarningChange: (atBoundary: boolean) => void;
-  onFlightExploreNearest: (bodyId: CelestialBodyId) => void;
+  onFlightExploreNearest: (bodyId: string) => void;
+  onCancelAutoTour?: () => void;
+  onMeteorDestroyed?: () => void;
+  onSurviveSolarHeat?: () => void;
   onExitFlight: () => void;
   fallback: ReactNode;
 }
@@ -108,6 +116,10 @@ interface SolarSystemStageProps {
   isDetailDrawerOpen: boolean;
   isFlightMode: boolean;
   isTouchFlight?: boolean;
+  isAutoTourActive?: boolean;
+  isCockpitCam?: boolean;
+  isWireframeMode?: boolean;
+  shipThemeColor?: string;
   hasActivatedFlight: boolean;
   resetFlightTrigger: number;
   collectedTechIds: string[];
@@ -128,9 +140,12 @@ interface SolarSystemStageProps {
   onSelectTech: (tech: TechnologyNode) => void;
   onCollectTechnology: (tech: { id: string; name: string; color: string }) => void;
   onFlightNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
-  onFlightLockedTargetChange?: (bodyId: CelestialBodyId | null) => void;
+  onFlightLockedTargetChange?: (bodyId: string | null) => void;
   onFlightBoundaryWarningChange: (atBoundary: boolean) => void;
-  onFlightExploreNearest: (bodyId: CelestialBodyId) => void;
+  onFlightExploreNearest: (bodyId: string) => void;
+  onCancelAutoTour?: () => void;
+  onMeteorDestroyed?: () => void;
+  onSurviveSolarHeat?: () => void;
   onExitFlight: () => void;
 }
 
@@ -150,6 +165,10 @@ function SolarSystemStage({
   isDetailDrawerOpen,
   isFlightMode,
   isTouchFlight = false,
+  isAutoTourActive = false,
+  isCockpitCam = false,
+  isWireframeMode = false,
+  shipThemeColor = '#ff7a00',
   hasActivatedFlight,
   resetFlightTrigger,
   collectedTechIds,
@@ -173,10 +192,28 @@ function SolarSystemStage({
   onFlightLockedTargetChange,
   onFlightBoundaryWarningChange,
   onFlightExploreNearest,
+  onCancelAutoTour,
+  onMeteorDestroyed,
+  onSurviveSolarHeat,
   onExitFlight,
 }: SolarSystemStageProps) {
   const models = useSolarSystemModels();
-  const { camera, gl } = useThree();
+  const { camera, gl, clock } = useThree();
+  const voyagerPosRef = useRef(new THREE.Vector3(18, 1.25, 16));
+
+  useEffect(() => {
+    gl.setPixelRatio(perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
+  }, [gl, perf.maxPixelRatio, perf.qualityMode]);
+
+  useEffect(() => {
+    const handleVisibilityReset = () => {
+      if (!document.hidden) {
+        clock.getDelta();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityReset);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityReset);
+  }, [clock]);
 
   useEffect(() => {
     onLoadedBodiesCount?.(Object.keys(models).length);
@@ -461,6 +498,7 @@ function SolarSystemStage({
 
   // Single unified orbital animation + proxy update + adaptive DPR loop
   useFrame((_, rawDelta) => {
+    if (document.hidden) return;
     const delta = Math.min(rawDelta, 0.05);
     const damp = 1 - Math.exp(-8 * delta);
     const mobileMoonScale = perf.isMobile ? 0.84 : 1;
@@ -585,6 +623,7 @@ function SolarSystemStage({
         radius={sunBody.radius}
         isAnimating={isAnimating}
         isMobile={perf.isMobile}
+        isWireframeMode={isWireframeMode}
         isSelected={selectedBody === 'sun'}
         isHovered={hoveredBody === 'sun' && !isDetailDrawerOpen}
         pillLabel={locale === 'pt' ? 'SOL — EDMAR ARAÚJO' : 'SUN — EDMAR ARAÚJO'}
@@ -603,6 +642,7 @@ function SolarSystemStage({
           isSelected={selectedBody === body.id}
           isHovered={hoveredBody === body.id && !isDetailDrawerOpen}
           isMobile={perf.isMobile}
+          isWireframeMode={isWireframeMode}
           hitboxGeometry={proxyHitboxGeo}
           hitboxMaterial={proxyHitboxMat}
           onRegisterHitbox={handleRegisterHitbox}
@@ -638,6 +678,14 @@ function SolarSystemStage({
         onCameraStateChange={onCameraStateChange}
       />
 
+      {/* Distant Low-Poly Voyager Easter Egg Probe */}
+      <VoyagerProbe
+        isAnimating={isAnimating}
+        isMobile={perf.isMobile}
+        isWireframeMode={isWireframeMode}
+        voyagerPosRef={voyagerPosRef}
+      />
+
       {hasActivatedFlight && (
         <Suspense fallback={null}>
           <RocketFlightActor
@@ -645,8 +693,14 @@ function SolarSystemStage({
             locale={locale}
             isMobile={perf.isMobile}
             isTouchFlight={isTouchFlight}
+            isLightQuality={perf.qualityMode === 'light'}
+            isAutoTourActive={isAutoTourActive}
+            isCockpitCam={isCockpitCam}
+            isWireframeMode={isWireframeMode}
+            shipThemeColor={shipThemeColor}
             prefersReducedMotion={perf.prefersReducedMotion}
             bodyPositionsRef={bodyPositionsRef}
+            voyagerPosRef={voyagerPosRef}
             resetFlightTrigger={resetFlightTrigger}
             collectedTechIds={collectedTechIds}
             flightHudRefs={flightHudRefs}
@@ -656,6 +710,9 @@ function SolarSystemStage({
             onLockedTargetChange={onFlightLockedTargetChange}
             onBoundaryWarningChange={onFlightBoundaryWarningChange}
             onExploreNearest={onFlightExploreNearest}
+            onCancelAutoTour={onCancelAutoTour}
+            onMeteorDestroyed={onMeteorDestroyed}
+            onSurviveSolarHeat={onSurviveSolarHeat}
             onExitFlight={onExitFlight}
           />
         </Suspense>
@@ -673,6 +730,10 @@ export function SolarSystemCanvas({
   isDetailDrawerOpen,
   isFlightMode,
   isTouchFlight = false,
+  isAutoTourActive = false,
+  isCockpitCam = false,
+  isWireframeMode = false,
+  shipThemeColor = '#ff7a00',
   hasActivatedFlight,
   resetFlightTrigger,
   collectedTechIds,
@@ -699,6 +760,9 @@ export function SolarSystemCanvas({
   onFlightLockedTargetChange,
   onFlightBoundaryWarningChange,
   onFlightExploreNearest,
+  onCancelAutoTour,
+  onMeteorDestroyed,
+  onSurviveSolarHeat,
   onExitFlight,
   fallback,
 }: SolarSystemCanvasProps) {
@@ -767,6 +831,10 @@ export function SolarSystemCanvas({
               isDetailDrawerOpen={isDetailDrawerOpen}
               isFlightMode={isFlightMode}
               isTouchFlight={isTouchFlight}
+              isAutoTourActive={isAutoTourActive}
+              isCockpitCam={isCockpitCam}
+              isWireframeMode={isWireframeMode}
+              shipThemeColor={shipThemeColor}
               hasActivatedFlight={hasActivatedFlight}
               resetFlightTrigger={resetFlightTrigger}
               collectedTechIds={collectedTechIds}
@@ -790,6 +858,9 @@ export function SolarSystemCanvas({
               onFlightLockedTargetChange={onFlightLockedTargetChange}
               onFlightBoundaryWarningChange={onFlightBoundaryWarningChange}
               onFlightExploreNearest={onFlightExploreNearest}
+              onCancelAutoTour={onCancelAutoTour}
+              onMeteorDestroyed={onMeteorDestroyed}
+              onSurviveSolarHeat={onSurviveSolarHeat}
               onExitFlight={onExitFlight}
             />
           </Suspense>

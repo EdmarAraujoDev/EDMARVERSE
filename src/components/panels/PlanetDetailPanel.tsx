@@ -35,6 +35,7 @@ import type { CourseStatus, Locale, NavSection, OrbitingBodyId } from '../../typ
 interface PlanetDetailPanelProps {
   planetId: OrbitingBodyId;
   locale: Locale;
+  onExploreProject?: (projectId: string) => void;
   onClose: () => void;
   onNavigateSection: (section: NavSection) => void;
   onSelectPlanet: (id: OrbitingBodyId) => void;
@@ -66,6 +67,7 @@ function getBodyIcon(id: OrbitingBodyId) {
 export function PlanetDetailPanel({
   planetId,
   locale,
+  onExploreProject,
   onClose,
   onNavigateSection,
   onSelectPlanet,
@@ -329,6 +331,7 @@ export function PlanetDetailPanel({
                         href={proj.liveUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => onExploreProject?.(proj.id)}
                         className="pointer-events-auto inline-flex items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/25"
                       >
                         <span>{strings.viewLive}</span>
@@ -340,6 +343,7 @@ export function PlanetDetailPanel({
                         href={proj.repoUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => onExploreProject?.(proj.id)}
                         className="pointer-events-auto inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10"
                       >
                         <Github className="h-3 w-3" />
@@ -347,9 +351,13 @@ export function PlanetDetailPanel({
                       </a>
                     )}
                     {!proj.liveUrl && !proj.repoUrl && (
-                      <span className="rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-[10px] text-slate-400">
+                      <button
+                        type="button"
+                        onClick={() => onExploreProject?.(proj.id)}
+                        className="rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-[10px] text-slate-300 hover:border-white/25 hover:text-white transition-colors"
+                      >
                         {strings.repoPrivateOrPending}
-                      </span>
+                      </button>
                     )}
                   </div>
                 </div>

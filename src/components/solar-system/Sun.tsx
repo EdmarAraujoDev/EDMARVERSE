@@ -11,6 +11,7 @@ interface SunProps {
   radius: number;
   isAnimating: boolean;
   isMobile: boolean;
+  isWireframeMode?: boolean;
   isSelected: boolean;
   isHovered: boolean;
   pillLabel: string;
@@ -25,6 +26,7 @@ export const Sun = memo(function Sun({
   radius,
   isAnimating,
   isMobile,
+  isWireframeMode = false,
   isSelected,
   isHovered,
   pillLabel,
@@ -36,6 +38,16 @@ export const Sun = memo(function Sun({
   const coreRef = useRef<THREE.Mesh>(null);
   const hitboxRef = useRef<THREE.Mesh>(null);
   const coronaTexture = useMemo(() => getSunCoronaTexture(), []);
+
+  useEffect(() => {
+    if (!asset) return;
+    const mats = Array.isArray(asset.material) ? asset.material : [asset.material];
+    mats.forEach((m) => {
+      if ('wireframe' in m) {
+        (m as THREE.MeshStandardMaterial).wireframe = isWireframeMode;
+      }
+    });
+  }, [asset, isWireframeMode]);
 
   useEffect(() => {
     const mesh = hitboxRef.current;

@@ -1,6 +1,7 @@
 import type { MutableRefObject } from 'react';
-import { Crosshair } from 'lucide-react';
-import { celestialBodiesMap } from '../../data/celestialBodies';
+import { AlertTriangle, Crosshair, ExternalLink, MessageCircle, Radio } from 'lucide-react';
+import { celestialBodiesData, celestialBodiesMap } from '../../data/celestialBodies';
+import { profileData } from '../../data/profile';
 import type { CelestialBodyId, Locale } from '../../types/portfolio';
 
 export interface FlightHudDomRefs {
@@ -8,15 +9,19 @@ export interface FlightHudDomRefs {
   rpmText: HTMLSpanElement | null;
   rpmBarMask: HTMLDivElement | null;
   impactBanner: HTMLDivElement | null;
+  solarVignette: HTMLDivElement | null;
+  solarWarningBanner: HTMLDivElement | null;
   lockBox: HTMLDivElement | null;
   lockLabel: HTMLSpanElement | null;
+  radarDots: Record<string, HTMLSpanElement | null>;
 }
 
 interface FlightFighterHudProps {
   locale: Locale;
-  lockedBodyId: CelestialBodyId | null;
+  lockedBodyId: string | null;
   hudRefs: MutableRefObject<FlightHudDomRefs>;
   isTouchFlight?: boolean;
+  isCinemaMode?: boolean;
 }
 
 export function FlightFighterHud({
@@ -24,8 +29,15 @@ export function FlightFighterHud({
   lockedBodyId,
   hudRefs,
   isTouchFlight = false,
+  isCinemaMode = false,
 }: FlightFighterHudProps) {
-  const lockedBody = lockedBodyId ? celestialBodiesMap.get(lockedBodyId) : undefined;
+  if (isCinemaMode) return null;
+
+  const isVoyagerLocked = lockedBodyId === 'voyager';
+  const lockedBody =
+    !isVoyagerLocked && lockedBodyId
+      ? celestialBodiesMap.get(lockedBodyId as CelestialBodyId)
+      : undefined;
 
   return (
     <div
@@ -33,6 +45,32 @@ export function FlightFighterHud({
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-20 overflow-hidden select-none"
     >
+      {/* Solar Critical Proximity Red Vignette (opacity controlled strictly via DOM ref) */}
+      <div
+        ref={(el) => {
+          hudRefs.current.solarVignette = el;
+        }}
+        className="pointer-events-none fixed inset-0 opacity-0 transition-opacity duration-150"
+        style={{
+          boxShadow: 'inset 0 0 110px rgba(239, 68, 68, 0.72)',
+          background:
+            'radial-gradient(circle at center, transparent 58%, rgba(220, 38, 38, 0.24) 100%)',
+        }}
+      />
+
+      {/* Blinking Critical Solar Temperature Warning Banner */}
+      <div
+        ref={(el) => {
+          hudRefs.current.solarWarningBanner = el;
+        }}
+        className="pointer-events-none fixed left-1/2 top-[21%] -translate-x-1/2 opacity-0 transition-opacity duration-150 flex items-center gap-2 rounded-lg border border-rose-500/80 bg-[#1f070a]/92 px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-rose-200 animate-pulse whitespace-nowrap"
+      >
+        <AlertTriangle className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+        <span>
+          {locale === 'pt' ? 'ALERTA: TEMPERATURA CRÍTICA' : 'ALERT: CRITICAL SOLAR HEAT'}
+        </span>
+      </div>
+
       {/* Fixed Center Starfighter Reticle */}
       <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
         <div className="relative flex h-14 w-14 items-center justify-center">
@@ -42,6 +80,44 @@ export function FlightFighterHud({
           <span className="absolute bottom-0 left-1/2 h-3 w-[1px] -translate-x-1/2 bg-cyan-400/55" />
           <span className="h-1.5 w-1.5 rounded-full border border-cyan-300/90 bg-cyan-300/30" />
         </div>
+      </div>
+
+      {/* 2D Orbital Mini-Radar (~86-96px, ship centered, blips moved solely via translate3d) */}
+      <div
+        aria-label="Radar orbital 2D"
+        className="pointer-events-none fixed bottom-[152px] right-3 md:right-auto md:bottom-[108px] md:left-6 h-[86px] w-[86px] md:h-[96px] md:w-[96px] rounded-full border border-cyan-400/40 bg-[#050c16]/88 overflow-hidden"
+      >
+        <span className="absolute left-1/2 top-1 -translate-x-1/2 font-mono text-[8px] font-bold tracking-widest text-cyan-400/75">
+          RADAR
+        </span>
+        <span className="absolute left-1/2 top-1/2 h-[54px] w-[54px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-400/15" />
+        <span className="absolute inset-x-2 top-1/2 h-[1px] bg-cyan-400/15" />
+        <span className="absolute inset-y-2 left-1/2 w-[1px] bg-cyan-400/15" />
+        {/* Player craft fixed at center */}
+        <span className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_6px_#ffffff]" />
+
+        {/* 10 Celestial Blips */}
+        {celestialBodiesData.map((body) => (
+          <span
+            key={body.id}
+            ref={(el) => {
+              hudRefs.current.radarDots[body.id] = el;
+            }}
+            className="absolute left-1/2 top-1/2 -ml-[2.5px] -mt-[2.5px] h-[5px] w-[5px] rounded-full will-change-transform"
+            style={{
+              backgroundColor: body.id === 'sun' ? '#fbbf24' : body.primaryColor,
+              transform: 'translate3d(0px, 0px, 0)',
+            }}
+          />
+        ))}
+        {/* Voyager Secret Blip */}
+        <span
+          ref={(el) => {
+            hudRefs.current.radarDots.voyager = el;
+          }}
+          className="absolute left-1/2 top-1/2 -ml-[2.5px] -mt-[2.5px] h-[5px] w-[5px] rounded-full bg-emerald-400 will-change-transform"
+          style={{ transform: 'translate3d(0px, 0px, 0)' }}
+        />
       </div>
 
       {/* Bottom-Center Numeric Speed (KM/H) + RPM + Dynamic Gradient Bar (zero blur, zero setState) */}
@@ -131,6 +207,60 @@ export function FlightFighterHud({
           </span>
         </div>
       </div>
+
+      {/* Voyager Easter Egg Secret Lock Panel */}
+      {isVoyagerLocked && (
+        <aside
+          aria-label="Sonda Voyager"
+          onPointerDown={(e) => e.stopPropagation()}
+          className="pointer-events-auto fixed inset-x-3 top-[114px] md:inset-x-auto md:right-6 md:top-[74px] md:w-[328px] rounded-xl border border-emerald-400/50 p-3 md:p-3.5"
+          style={{ background: 'rgba(5, 16, 20, 0.88)' }}
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-emerald-400/25 pb-1.5">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-emerald-300">
+              <Radio className="h-3.5 w-3.5 text-emerald-400" />
+              <span>EASTER EGG • VOYAGER</span>
+            </span>
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+          </div>
+          <h3 className="mt-2 font-display text-xs md:text-sm font-bold text-white">
+            {locale === 'pt'
+              ? 'SONDA VOYAGER DETECTADA — Sinal direto para Edmar Araújo'
+              : 'VOYAGER PROBE DETECTED — Direct link to Edmar Araújo'}
+          </h3>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {profileData.links.whatsapp && (
+              <a
+                href={profileData.links.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 hover:bg-emerald-500/30"
+              >
+                <MessageCircle className="h-3 w-3" />
+                <span>WhatsApp</span>
+              </a>
+            )}
+            <a
+              href={profileData.links.linkedin}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/45 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-100 hover:bg-sky-500/25"
+            >
+              <ExternalLink className="h-3 w-3" />
+              <span>LinkedIn</span>
+            </a>
+          </div>
+          <div className="hidden md:block mt-2 border-t border-white/10 pt-1.5 font-mono text-[10px] font-semibold text-emerald-300">
+            {isTouchFlight
+              ? locale === 'pt'
+                ? 'Toque em [ABRIR] para ver contatos'
+                : 'Tap [OPEN] for contacts'
+              : locale === 'pt'
+                ? 'Pressione [F] para abrir contatos'
+                : 'Press [F] to open contacts'}
+          </div>
+        </aside>
+      )}
 
       {/* Right-Side Desktop / Compact Top Mobile Target Telemetry Panel */}
       {lockedBody && (

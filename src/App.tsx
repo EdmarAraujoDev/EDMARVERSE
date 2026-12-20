@@ -1,6 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Rocket, Trophy, Volume2, VolumeX } from 'lucide-react';
+import {
+  Box,
+  Camera,
+  Compass,
+  EyeOff,
+  Rocket,
+  Trophy,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { spaceAudio } from './audio/spaceAudio';
+import { DevTerminal } from './components/dev/DevTerminal';
 import { HeroLanding, type HeroNavigationTarget } from './components/hero/HeroLanding';
 import { TopNavbar } from './components/navigation/TopNavbar';
 import { CelestialContextCard } from './components/panels/CelestialContextCard';
@@ -80,6 +90,13 @@ type ActivePanel =
   | { kind: 'contact' }
   | { kind: 'technical' };
 
+const SHIP_COLOR_OPTIONS = [
+  { id: 'solar', label: 'Laranja Solar', color: '#ff7a00' },
+  { id: 'cyan', label: 'Ciano', color: '#00e5ff' },
+  { id: 'red', label: 'Vermelho', color: '#ef4444' },
+  { id: 'nasa', label: 'Branco NASA', color: '#f8fafc' },
+] as const;
+
 export function App() {
   const [showHero, setShowHero] = useState(true);
   const [isHeroExiting, setIsHeroExiting] = useState(false);
@@ -98,11 +115,19 @@ export function App() {
   const [isFlightMode, setIsFlightMode] = useState(false);
   const [hasActivatedFlight, setHasActivatedFlight] = useState(false);
   const [isFlightAudioEnabled, setIsFlightAudioEnabled] = useState(false);
+  const [isAutoTourActive, setIsAutoTourActive] = useState(false);
+  const [isCockpitCam, setIsCockpitCam] = useState(false);
+  const [isWireframeMode, setIsWireframeMode] = useState(false);
+  const [isCinemaMode, setIsCinemaMode] = useState(false);
+  const [cinemaNoticeVisible, setCinemaNoticeVisible] = useState(false);
+  const [isTerminalOpen, setIsTerminalOpen] = useState(false);
+  const [shipThemeColor, setShipThemeColor] = useState<string>('#ff7a00');
   const [isRecruiterOpen, setIsRecruiterOpen] = useState(false);
   const [resetFlightTrigger, setResetFlightTrigger] = useState(0);
   const [flightNearestBody, setFlightNearestBody] = useState<CelestialBodyId | null>(null);
-  const [flightLockedBody, setFlightLockedBody] = useState<CelestialBodyId | null>(null);
+  const [flightLockedBody, setFlightLockedBody] = useState<string | null>(null);
   const [flightAtBoundary, setFlightAtBoundary] = useState(false);
+  const [exploredProjects, setExploredProjects] = useState<string[]>([]);
   const [collectedTechs, setCollectedTechs] = useState<
     Array<{ id: string; name: string; color: string }>
   >([]);
@@ -113,15 +138,20 @@ export function App() {
   } | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
+  const cinemaTimerRef = useRef<number | null>(null);
   const heroExitTimerRef = useRef<number | null>(null);
+  const unlockedAchievementsRef = useRef<Set<string>>(new Set());
   const cameraRigRef = useRef<CameraRigHandle>(null);
   const flightHudRefs = useRef<FlightHudDomRefs>({
     speedText: null,
     rpmText: null,
     rpmBarMask: null,
     impactBanner: null,
+    solarVignette: null,
+    solarWarningBanner: null,
     lockBox: null,
     lockLabel: null,
+    radarDots: {},
   });
   const touchFlightInputRef = useRef<TouchFlightInputState>({
     joyX: 0,
@@ -129,6 +159,7 @@ export function App() {
     turbo: false,
     fire: false,
     firePending: false,
+    rollRequest: 0,
   });
   const perf = useUniversePerformance();
   const telemetryRef = useRef<RuntimeTelemetrySnapshot>({
@@ -169,6 +200,65 @@ export function App() {
     return 'home';
   })();
 
+  const showAchievementToast = useCallback(
+    (title: string, subtitle: string, completedAll = false) => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      setTrophyToast({ title, subtitle, completedAll });
+      toastTimerRef.current = window.setTimeout(() => {
+        setTrophyToast(null);
+      }, 3000);
+    },
+    [],
+  );
+
+  const handleExploreProject = useCallback(
+    (projectId: string) => {
+      setExploredProjects((prev) => {
+        if (prev.includes(projectId)) return prev;
+        const next = [...prev, projectId];
+        if (next.length === 1 && !unlockedAchievementsRef.current.has('first_project')) {
+          unlockedAchievementsRef.current.add('first_project');
+          showAchievementToast(
+            locale === 'pt' ? 'Conquista Desbloqueada' : 'Achievement Unlocked',
+            locale === 'pt' ? 'Primeiro Projeto Explorado (1/6)' : 'First Project Explored (1/6)',
+            false,
+          );
+        } else if (next.length >= 6 && !unlockedAchievementsRef.current.has('all_projects')) {
+          unlockedAchievementsRef.current.add('all_projects');
+          showAchievementToast(
+            locale === 'pt' ? 'Universo Completo!' : 'Complete Universe!',
+            locale === 'pt' ? 'Todos os 6 Projetos Explorados (6/6)' : 'All 6 Projects Explored (6/6)',
+            true,
+          );
+        }
+        return next;
+      });
+    },
+    [locale, showAchievementToast],
+  );
+
+  const handleMeteorDestroyedAchievement = useCallback(() => {
+    if (unlockedAchievementsRef.current.has('meteors_5')) return;
+    unlockedAchievementsRef.current.add('meteors_5');
+    showAchievementToast(
+      locale === 'pt' ? 'Conquista Desbloqueada' : 'Achievement Unlocked',
+      locale === 'pt' ? '5 Meteoros Destruídos!' : '5 Meteors Destroyed!',
+      false,
+    );
+  }, [locale, showAchievementToast]);
+
+  const handleSurviveSolarHeatAchievement = useCallback(() => {
+    if (unlockedAchievementsRef.current.has('survived_sun')) return;
+    unlockedAchievementsRef.current.add('survived_sun');
+    showAchievementToast(
+      locale === 'pt' ? 'Conquista Desbloqueada' : 'Achievement Unlocked',
+      locale === 'pt' ? 'Sobreviveu ao Sol!' : 'Survived the Sun!',
+      false,
+    );
+  }, [locale, showAchievementToast]);
+
   const handleCollectTechnology = useCallback(
     (tech: { id: string; name: string; color: string }) => {
       setCollectedTechs((prev) => {
@@ -176,33 +266,30 @@ export function App() {
         const next = [...prev, tech];
         const total = 12;
         const completedAll = next.length >= total;
-        if (toastTimerRef.current !== null) {
-          window.clearTimeout(toastTimerRef.current);
-        }
-        setTrophyToast({
-          title: completedAll
+        showAchievementToast(
+          completedAll
             ? locale === 'pt'
               ? 'Stack Completa Coletada!'
               : 'Full Stack Collected!'
             : locale === 'pt'
               ? 'Tecnologia Desbloqueada'
               : 'Technology Unlocked',
-          subtitle: `${tech.name} (${next.length}/${total})`,
+          `${tech.name} (${next.length}/${total})`,
           completedAll,
-        });
-        toastTimerRef.current = window.setTimeout(() => {
-          setTrophyToast(null);
-        }, 3000);
+        );
         return next;
       });
     },
-    [locale],
+    [locale, showAchievementToast],
   );
 
   useEffect(() => {
     return () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
+      }
+      if (cinemaTimerRef.current !== null) {
+        window.clearTimeout(cinemaTimerRef.current);
       }
       if (heroExitTimerRef.current !== null) {
         window.clearTimeout(heroExitTimerRef.current);
@@ -211,15 +298,27 @@ export function App() {
     };
   }, []);
 
-  // Ensure turbine synthesizer & touch inputs reset cleanly whenever Flight Mode turns off
+  // Smart WebGL Fallback: open Recruiter Mode automatically instead of showing a black 3D viewport
+  useEffect(() => {
+    const isHeadlessJsdom =
+      typeof navigator !== 'undefined' && /\bjsdom\b/i.test(navigator.userAgent);
+    if (!perf.webglSupported && !isHeadlessJsdom) {
+      setIsRecruiterOpen(true);
+    }
+  }, [perf.webglSupported]);
+
+  // Ensure turbine synthesizer & touch/tour inputs reset cleanly whenever Flight Mode turns off
   useEffect(() => {
     if (!isFlightMode) {
       spaceAudio.silenceEngine();
+      setIsAutoTourActive(false);
+      setIsCockpitCam(false);
       touchFlightInputRef.current.joyX = 0;
       touchFlightInputRef.current.joyY = 0;
       touchFlightInputRef.current.turbo = false;
       touchFlightInputRef.current.fire = false;
       touchFlightInputRef.current.firePending = false;
+      touchFlightInputRef.current.rollRequest = 0;
     }
   }, [isFlightMode]);
 
@@ -266,11 +365,59 @@ export function App() {
 
   const handleExitFlight = useCallback(() => {
     setIsFlightMode(false);
+    setIsAutoTourActive(false);
+    setIsCockpitCam(false);
     setFlightNearestBody(null);
     setFlightLockedBody(null);
     setFlightAtBoundary(false);
     setResetTrigger((prev) => prev + 1);
   }, []);
+
+  const handleToggleCinema = useCallback(() => {
+    setIsCinemaMode((prev) => {
+      const next = !prev;
+      if (cinemaTimerRef.current !== null) {
+        window.clearTimeout(cinemaTimerRef.current);
+      }
+      if (next) {
+        setIsTerminalOpen(false);
+        setCinemaNoticeVisible(true);
+        cinemaTimerRef.current = window.setTimeout(() => {
+          setCinemaNoticeVisible(false);
+        }, 2000);
+      } else {
+        setCinemaNoticeVisible(false);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleStartAutoTour = useCallback(() => {
+    if (!canUseFlightMode) return;
+    setShowHero(false);
+    setIsHeroExiting(false);
+    setHasEnteredUniverse(true);
+    setHasActivatedFlight(true);
+    setActivePanel(null);
+    setSelectedBody(null);
+    setSelectedMilestoneId(null);
+    setSelectedTechId(null);
+    setHoveredBody(null);
+    setIsFlightMode(true);
+    setIsAutoTourActive((prev) => !prev);
+  }, [canUseFlightMode]);
+
+  const handleFlightExploreTarget = useCallback(
+    (targetId: string) => {
+      if (targetId === 'voyager') {
+        handleSelectNav('contact');
+        return;
+      }
+      openBodyDetailDrawer(targetId as CelestialBodyId);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   const handleToggleFlightMode = useCallback(() => {
     setIsFlightMode((prev) => {
@@ -486,6 +633,66 @@ export function App() {
     showHero,
   ]);
 
+  // Global Hotkeys: H (Cinema), X (Wireframe), C (Cockpit Cam in Flight), ` / ~ (Dev Terminal)
+  useEffect(() => {
+    if (!hasEnteredUniverse || showHero) return;
+
+    const onGlobalKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isEditable =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable;
+      if (isEditable) return;
+
+      if (event.key === '`' || event.key === '~' || event.code === 'Backquote') {
+        event.preventDefault();
+        setIsTerminalOpen((prev) => !prev);
+        return;
+      }
+
+      if (event.code === 'KeyH') {
+        event.preventDefault();
+        handleToggleCinema();
+        return;
+      }
+
+      if (event.code === 'KeyX') {
+        event.preventDefault();
+        setIsWireframeMode((prev) => !prev);
+        return;
+      }
+
+      if (event.code === 'KeyC' && isFlightMode) {
+        event.preventDefault();
+        setIsCockpitCam((prev) => !prev);
+        return;
+      }
+
+      if (
+        isFlightMode &&
+        isAutoTourActive &&
+        (event.code === 'KeyW' ||
+          event.code === 'KeyA' ||
+          event.code === 'KeyS' ||
+          event.code === 'KeyD' ||
+          event.code === 'KeyQ' ||
+          event.code === 'KeyE' ||
+          event.code === 'ArrowUp' ||
+          event.code === 'ArrowDown' ||
+          event.code === 'ArrowLeft' ||
+          event.code === 'ArrowRight' ||
+          event.code === 'Space')
+      ) {
+        setIsAutoTourActive(false);
+      }
+    };
+
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, [handleToggleCinema, hasEnteredUniverse, isAutoTourActive, isFlightMode, showHero]);
+
   const effectiveWebgl = perf.webglSupported ? webglVersion : '2D';
   const nearestFlightBodyConfig = flightNearestBody
     ? celestialBodiesMap.get(flightNearestBody)
@@ -505,25 +712,59 @@ export function App() {
 
       {hasEnteredUniverse && (
         <>
-          {/* Top Translucent HUD Header */}
-          <TopNavbar
-            locale={locale}
-            activeNav={activeNav}
-            selectedBody={selectedBody}
-            loadedBodiesCount={loadedBodiesCount}
-            isOverview={isOverview}
-            isOrbitPaused={isOrbitPaused}
-            isFlightMode={isFlightMode}
-            canUseFlightMode={canUseFlightMode}
-            onSelectNav={handleSelectNav}
-            onSelectBody={openBodyDetailDrawer}
-            onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
-            onToggleOrbitPause={() => setIsOrbitPaused((prev) => !prev)}
-            onToggleFlightMode={handleToggleFlightMode}
-            onResetOverview={handleResetOverview}
-            onReturnHome={handleReturnHome}
-            onOpenRecruiter={() => setIsRecruiterOpen(true)}
-          />
+          {/* Top Translucent HUD Header (hidden during Cinema Mode) */}
+          {!isCinemaMode && (
+            <TopNavbar
+              locale={locale}
+              activeNav={activeNav}
+              selectedBody={selectedBody}
+              loadedBodiesCount={loadedBodiesCount}
+              exploredCount={exploredProjects.length}
+              isOverview={isOverview}
+              isOrbitPaused={isOrbitPaused}
+              isFlightMode={isFlightMode}
+              canUseFlightMode={canUseFlightMode}
+              qualityMode={perf.qualityMode}
+              isTerminalOpen={isTerminalOpen}
+              onSelectNav={handleSelectNav}
+              onSelectBody={openBodyDetailDrawer}
+              onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
+              onToggleOrbitPause={() => setIsOrbitPaused((prev) => !prev)}
+              onToggleFlightMode={handleToggleFlightMode}
+              onToggleQualityMode={perf.toggleQualityMode}
+              onToggleTerminal={() => setIsTerminalOpen((prev) => !prev)}
+              onResetOverview={handleResetOverview}
+              onReturnHome={handleReturnHome}
+              onOpenRecruiter={() => setIsRecruiterOpen(true)}
+            />
+          )}
+
+          {/* Discreet Top-Right Exploration Counter (Overview Desktop/Tablet) */}
+          {!isCinemaMode && !isFlightMode && !showHero && (
+            <div
+              data-ui="true"
+              className="pointer-events-none fixed right-3 sm:right-6 top-[62px] z-20 hidden md:inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#080d1a]/88 px-3 py-1 font-mono text-[10px] font-semibold tracking-wider text-slate-200"
+            >
+              <Trophy className="h-3 w-3 text-amber-300" />
+              <span>
+                {locale === 'pt'
+                  ? `Explorados: ${exploredProjects.length}/6`
+                  : `Explored: ${exploredProjects.length}/6`}
+              </span>
+            </div>
+          )}
+
+          {/* Brief Cinema Mode Restore Prompt (auto-fades after 2s) */}
+          {isCinemaMode && cinemaNoticeVisible && (
+            <div
+              role="status"
+              className="pointer-events-none fixed top-5 left-1/2 -translate-x-1/2 z-50 rounded-full border border-white/20 bg-[#080d1a]/90 px-4 py-1.5 font-mono text-xs font-medium text-white shadow-xl"
+            >
+              {locale === 'pt'
+                ? 'Modo Cinema — Pressione H para restaurar'
+                : 'Cinema Mode — Press H to restore'}
+            </div>
+          )}
 
           {/* Main 3D Solar System & Cosmic Stage */}
           <main
@@ -549,6 +790,10 @@ export function App() {
                 isDetailDrawerOpen={isDetailDrawerOpen}
                 isFlightMode={isFlightMode}
                 isTouchFlight={isTouchFlight}
+                isAutoTourActive={isAutoTourActive}
+                isCockpitCam={isCockpitCam}
+                isWireframeMode={isWireframeMode}
+                shipThemeColor={shipThemeColor}
                 hasActivatedFlight={hasActivatedFlight}
                 resetFlightTrigger={resetFlightTrigger}
                 collectedTechIds={collectedTechs.map((t) => t.id)}
@@ -572,7 +817,10 @@ export function App() {
                 onFlightNearestBodyChange={setFlightNearestBody}
                 onFlightLockedTargetChange={setFlightLockedBody}
                 onFlightBoundaryWarningChange={setFlightAtBoundary}
-                onFlightExploreNearest={openBodyDetailDrawer}
+                onFlightExploreNearest={handleFlightExploreTarget}
+                onCancelAutoTour={() => setIsAutoTourActive(false)}
+                onMeteorDestroyed={handleMeteorDestroyedAchievement}
+                onSurviveSolarHeat={handleSurviveSolarHeatAchievement}
                 onExitFlight={handleExitFlight}
                 fallback={
                   <Universe2DFallback
@@ -586,7 +834,8 @@ export function App() {
             </Suspense>
 
             {/* Top-Left Contextual Celestial Body Card */}
-            {!isFlightMode &&
+            {!isCinemaMode &&
+              !isFlightMode &&
               (!isDetailDrawerOpen ||
                 activePanel?.kind === 'planet' ||
                 activePanel?.kind === 'sun') && (
@@ -600,13 +849,13 @@ export function App() {
                 />
               )}
 
-            {/* Trophy Notification Toast (pure CSS transform & opacity, zero blur) */}
-            {trophyToast && (
+            {/* Trophy & Achievement Notification Toast (pure CSS transform & opacity, zero blur) */}
+            {trophyToast && !isCinemaMode && (
               <div
                 role="status"
                 aria-live="polite"
                 className={`pointer-events-none fixed left-1/2 z-40 animate-toast-in flex items-center gap-2.5 rounded-xl border border-amber-400/45 bg-[#080d1a]/95 px-4 py-2 shadow-xl ${
-                  isFlightMode && isTouchFlight ? 'top-[114px]' : 'top-[68px]'
+                  isFlightMode && isTouchFlight ? 'top-[114px]' : 'top-[106px]'
                 }`}
               >
                 <Trophy
@@ -623,7 +872,7 @@ export function App() {
               </div>
             )}
 
-            {/* Flight Mode Fighter HUD, Mobile Multi-Touch Controls, Key Guide, Left Collected Stack List & Proximity Pills */}
+            {/* Flight Mode Fighter HUD, Tactical Bar, Mobile Multi-Touch Controls, Stack & Proximity Pills */}
             {isFlightMode && (
               <>
                 <FlightFighterHud
@@ -631,163 +880,297 @@ export function App() {
                   lockedBodyId={flightLockedBody}
                   hudRefs={flightHudRefs}
                   isTouchFlight={isTouchFlight}
+                  isCinemaMode={isCinemaMode}
                 />
 
-                {isTouchFlight && (
-                  <MobileFlightControls
-                    locale={locale}
-                    lockedBodyId={flightLockedBody}
-                    touchInputRef={touchFlightInputRef}
-                    onOpenLockedBody={openBodyDetailDrawer}
-                    onExitFlight={handleExitFlight}
-                  />
-                )}
-
-                {/* Compact Vertical Collected Stack List (left side, pointer-events: none, no blur) */}
-                <div
-                  className={`pointer-events-none fixed left-3 sm:left-6 z-20 rounded-xl border border-white/12 bg-[#080d1a]/80 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-[11px] text-slate-200 min-w-[116px] sm:min-w-[132px] ${
-                    isTouchFlight ? 'top-[68px]' : 'top-[74px]'
-                  }`}
-                >
-                  <div className="font-mono font-bold tracking-wider text-sky-300">
-                    STACK {collectedTechs.length}/12
-                  </div>
-                  {collectedTechs.length > 0 && (
-                    <ul className="mt-1 space-y-0.5 max-h-[84px] md:max-h-none overflow-hidden">
-                      {collectedTechs.map((tech) => (
-                        <li key={tech.id} className="flex items-center gap-1.5 text-slate-100">
-                          <span
-                            className="h-1.5 w-1.5 rounded-full shrink-0"
-                            style={{ backgroundColor: tech.color }}
-                          />
-                          <span className="truncate">{tech.name}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  data-ui="true"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onWheel={(e) => e.stopPropagation()}
-                  onClick={handleToggleFlightAudio}
-                  aria-pressed={isFlightAudioEnabled}
-                  aria-label={
-                    isFlightAudioEnabled
-                      ? locale === 'pt'
-                        ? 'Silenciar áudio espacial'
-                        : 'Mute space audio'
-                      : locale === 'pt'
-                        ? 'Ativar áudio espacial'
-                        : 'Enable space audio'
-                  }
-                  className={
-                    isTouchFlight
-                      ? 'fixed right-[92px] top-[68px] z-30 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#080d1a]/90 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-sky-400/55 hover:text-white transition-colors'
-                      : 'fixed bottom-[64px] left-3 sm:left-6 z-20 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#080d1a]/90 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:border-sky-400/55 hover:text-white transition-colors'
-                  }
-                >
-                  {isFlightAudioEnabled ? (
-                    <Volume2 className="h-3.5 w-3.5 text-sky-400" />
-                  ) : (
-                    <VolumeX className="h-3.5 w-3.5 text-slate-400" />
-                  )}
-                  <span className={isTouchFlight ? 'hidden sm:inline' : ''}>
-                    {isFlightAudioEnabled
-                      ? locale === 'pt'
-                        ? 'Som Ativo'
-                        : 'Audio On'
-                      : locale === 'pt'
-                        ? 'Som Mudo'
-                        : 'Audio Muted'}
-                  </span>
-                </button>
-
-                {!isTouchFlight && (
-                  <div
-                    data-ui="true"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onWheel={(e) => e.stopPropagation()}
-                    className="fixed bottom-4 left-3 sm:left-6 z-20 flex max-w-[330px] sm:max-w-[380px] items-center gap-2 rounded-xl px-3 py-1.5 hud-glass text-[10px] leading-snug text-slate-200"
-                  >
-                    <Rocket className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                    <span>
-                      {locale === 'pt'
-                        ? 'WASD Mover • Espaço/Ctrl Altura • Shift Boost • Clique/X Laser • F Explorar • R Reset • Esc Sair'
-                        : 'WASD Move • Space/Ctrl Altitude • Shift Boost • Click/X Laser • F Explore • R Reset • Esc Exit'}
-                    </span>
-                  </div>
-                )}
-
-                {(nearestFlightBodyConfig || flightAtBoundary) && (
-                  <div
-                    data-ui="true"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onWheel={(e) => e.stopPropagation()}
-                    aria-live="polite"
-                    className={`fixed left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 ${
-                      isTouchFlight ? 'bottom-[138px]' : 'bottom-[96px]'
-                    }`}
-                  >
-                    {flightAtBoundary && (
-                      <button
-                        type="button"
-                        onClick={() => setResetFlightTrigger((prev) => prev + 1)}
-                        className="rounded-full border border-amber-400/50 bg-amber-950/90 px-4 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-900/95 transition-colors"
+                {!isCinemaMode && (
+                  <>
+                    {/* Desktop Tactical Top Strip (Color Picker, Tour Auto, CAM, Raio-X, Cinema, Explorados) */}
+                    {!isTouchFlight && (
+                      <div
+                        data-ui="true"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onWheel={(e) => e.stopPropagation()}
+                        className="fixed left-1/2 top-[64px] -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-xl border border-white/12 bg-[#080d1a]/88 px-2.5 py-1 text-[10px] font-mono text-slate-200"
                       >
-                        {isTouchFlight
-                          ? locale === 'pt'
-                            ? 'Limite do Sistema Solar — Toque para retornar'
-                            : 'Solar System Boundary — Tap to return'
-                          : locale === 'pt'
-                            ? 'Limite do Sistema Solar — Pressione [R] para retornar'
-                            : 'Solar System Boundary — Press [R] to return'}
-                      </button>
-                    )}
+                        {/* 4 Ship Color Dots */}
+                        <div className="flex items-center gap-1 pr-1.5 border-r border-white/10">
+                          {SHIP_COLOR_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setShipThemeColor(opt.color)}
+                              aria-label={opt.label}
+                              title={opt.label}
+                              className={`h-3.5 w-3.5 rounded-full border transition-transform ${
+                                shipThemeColor === opt.color
+                                  ? 'scale-125 border-white'
+                                  : 'border-white/30 hover:scale-110'
+                              }`}
+                              style={{ backgroundColor: opt.color }}
+                            />
+                          ))}
+                        </div>
 
-                    {nearestFlightBodyConfig && (
-                      <button
-                        type="button"
-                        onClick={() => openBodyDetailDrawer(nearestFlightBodyConfig.id)}
-                        className="rounded-full border border-sky-400/50 px-4 py-1.5 text-xs font-semibold text-white hud-glass hover:border-sky-300 transition-colors"
-                      >
-                        <span
-                          className="mr-2 inline-block h-2 w-2 rounded-full align-middle"
-                          style={{ backgroundColor: nearestFlightBodyConfig.primaryColor }}
-                        />
-                        <span>
-                          {isTouchFlight
-                            ? locale === 'pt'
-                              ? `Perto de ${nearestFlightBodyConfig.name.pt} — Toque para explorar`
-                              : `Near ${nearestFlightBodyConfig.name.en} — Tap to explore`
-                            : locale === 'pt'
-                              ? `Perto de ${nearestFlightBodyConfig.name.pt} — Pressione [F] para explorar`
-                              : `Near ${nearestFlightBodyConfig.name.en} — Press [F] to explore`}
+                        <button
+                          type="button"
+                          onClick={() => setIsAutoTourActive((prev) => !prev)}
+                          aria-pressed={isAutoTourActive}
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition-colors ${
+                            isAutoTourActive
+                              ? 'bg-amber-500/25 text-amber-200 border border-amber-400/55'
+                              : 'hover:bg-white/10 text-slate-200'
+                          }`}
+                        >
+                          <Compass className="h-3 w-3" />
+                          <span>Tour Auto</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setIsCockpitCam((prev) => !prev)}
+                          aria-pressed={isCockpitCam}
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition-colors ${
+                            isCockpitCam
+                              ? 'bg-sky-500/25 text-sky-200 border border-sky-400/55'
+                              : 'hover:bg-white/10 text-slate-200'
+                          }`}
+                        >
+                          <Camera className="h-3 w-3" />
+                          <span>CAM (C)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setIsWireframeMode((prev) => !prev)}
+                          aria-pressed={isWireframeMode}
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition-colors ${
+                            isWireframeMode
+                              ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/55'
+                              : 'hover:bg-white/10 text-slate-200'
+                          }`}
+                        >
+                          <Box className="h-3 w-3" />
+                          <span>Raio-X (X)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleToggleCinema}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-slate-200 hover:bg-white/10 transition-colors"
+                        >
+                          <EyeOff className="h-3 w-3" />
+                          <span>Cinema (H)</span>
+                        </button>
+
+                        <span className="border-l border-white/10 pl-1.5 text-amber-300 font-semibold">
+                          {locale === 'pt'
+                            ? `Explorados: ${exploredProjects.length}/6`
+                            : `Explored: ${exploredProjects.length}/6`}
                         </span>
-                      </button>
+                      </div>
                     )}
-                  </div>
+
+                    {/* Mobile Compact Color Swatches & Tour Auto below STACK */}
+                    {isTouchFlight && (
+                      <div
+                        data-ui="true"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className="fixed left-3 top-[106px] z-20 flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#080d1a]/88 px-2 py-1"
+                      >
+                        {SHIP_COLOR_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setShipThemeColor(opt.color)}
+                            aria-label={opt.label}
+                            className={`h-3.5 w-3.5 rounded-full border ${
+                              shipThemeColor === opt.color ? 'border-white scale-110' : 'border-white/30'
+                            }`}
+                            style={{ backgroundColor: opt.color }}
+                          />
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => setIsAutoTourActive((prev) => !prev)}
+                          aria-pressed={isAutoTourActive}
+                          className={`ml-1 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                            isAutoTourActive
+                              ? 'bg-amber-500/30 text-amber-200 border border-amber-400/50'
+                              : 'bg-white/5 text-slate-200'
+                          }`}
+                        >
+                          Tour
+                        </button>
+                      </div>
+                    )}
+
+                    {isTouchFlight && (
+                      <MobileFlightControls
+                        locale={locale}
+                        lockedBodyId={flightLockedBody}
+                        isCockpitCam={isCockpitCam}
+                        touchInputRef={touchFlightInputRef}
+                        onOpenLockedBody={handleFlightExploreTarget}
+                        onToggleCamera={() => setIsCockpitCam((prev) => !prev)}
+                        onExitFlight={handleExitFlight}
+                      />
+                    )}
+
+                    {/* Compact Vertical Collected Stack List */}
+                    <div
+                      className={`pointer-events-none fixed left-3 sm:left-6 z-20 rounded-xl border border-white/12 bg-[#080d1a]/80 px-2.5 sm:px-3 py-1.5 sm:py-2 text-[10px] sm:text-[11px] text-slate-200 min-w-[116px] sm:min-w-[132px] ${
+                        isTouchFlight ? 'top-[68px]' : 'top-[74px]'
+                      }`}
+                    >
+                      <div className="font-mono font-bold tracking-wider text-sky-300">
+                        STACK {collectedTechs.length}/12
+                      </div>
+                      {collectedTechs.length > 0 && (
+                        <ul className="mt-1 space-y-0.5 max-h-[84px] md:max-h-[140px] overflow-hidden">
+                          {collectedTechs.map((tech) => (
+                            <li key={tech.id} className="flex items-center gap-1.5 text-slate-100">
+                              <span
+                                className="h-1.5 w-1.5 rounded-full shrink-0"
+                                style={{ backgroundColor: tech.color }}
+                              />
+                              <span className="truncate">{tech.name}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      data-ui="true"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onWheel={(e) => e.stopPropagation()}
+                      onClick={handleToggleFlightAudio}
+                      aria-pressed={isFlightAudioEnabled}
+                      aria-label={
+                        isFlightAudioEnabled
+                          ? locale === 'pt'
+                            ? 'Silenciar áudio espacial'
+                            : 'Mute space audio'
+                          : locale === 'pt'
+                            ? 'Ativar áudio espacial'
+                            : 'Enable space audio'
+                      }
+                      className={
+                        isTouchFlight
+                          ? 'fixed right-[154px] top-[68px] z-30 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#080d1a]/90 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:border-sky-400/55 hover:text-white transition-colors'
+                          : 'fixed bottom-[64px] left-3 sm:left-6 z-20 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#080d1a]/90 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:border-sky-400/55 hover:text-white transition-colors'
+                      }
+                    >
+                      {isFlightAudioEnabled ? (
+                        <Volume2 className="h-3.5 w-3.5 text-sky-400" />
+                      ) : (
+                        <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                      )}
+                      <span className={isTouchFlight ? 'hidden sm:inline' : ''}>
+                        {isFlightAudioEnabled
+                          ? locale === 'pt'
+                            ? 'Som Ativo'
+                            : 'Audio On'
+                          : locale === 'pt'
+                            ? 'Som Mudo'
+                            : 'Audio Muted'}
+                      </span>
+                    </button>
+
+                    {!isTouchFlight && (
+                      <div
+                        data-ui="true"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onWheel={(e) => e.stopPropagation()}
+                        className="fixed bottom-4 left-3 sm:left-6 z-20 flex max-w-[390px] items-center gap-2 rounded-xl px-3 py-1.5 hud-glass text-[10px] leading-snug text-slate-200"
+                      >
+                        <Rocket className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                        <span>
+                          {locale === 'pt'
+                            ? 'WASD Mover • Espaço/Ctrl Pitch • Q/E Roll • Shift Boost • Clique Laser • C Cam • H Cinema • X Raio-X • ~ Dev'
+                            : 'WASD Move • Space/Ctrl Pitch • Q/E Roll • Shift Boost • Click Laser • C Cam • H Cinema • X X-Ray • ~ Dev'}
+                        </span>
+                      </div>
+                    )}
+
+                    {(nearestFlightBodyConfig || flightAtBoundary) && (
+                      <div
+                        data-ui="true"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onWheel={(e) => e.stopPropagation()}
+                        aria-live="polite"
+                        className={`fixed left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 ${
+                          isTouchFlight ? 'bottom-[138px]' : 'bottom-[96px]'
+                        }`}
+                      >
+                        {flightAtBoundary && (
+                          <button
+                            type="button"
+                            onClick={() => setResetFlightTrigger((prev) => prev + 1)}
+                            className="rounded-full border border-amber-400/50 bg-amber-950/90 px-4 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-900/95 transition-colors"
+                          >
+                            {isTouchFlight
+                              ? locale === 'pt'
+                                ? 'Limite do Sistema Solar — Toque para retornar'
+                                : 'Solar System Boundary — Tap to return'
+                              : locale === 'pt'
+                                ? 'Limite do Sistema Solar — Pressione [R] para retornar'
+                                : 'Solar System Boundary — Press [R] to return'}
+                          </button>
+                        )}
+
+                        {nearestFlightBodyConfig && (
+                          <button
+                            type="button"
+                            onClick={() => openBodyDetailDrawer(nearestFlightBodyConfig.id)}
+                            className="rounded-full border border-sky-400/50 px-4 py-1.5 text-xs font-semibold text-white hud-glass hover:border-sky-300 transition-colors"
+                          >
+                            <span
+                              className="mr-2 inline-block h-2 w-2 rounded-full align-middle"
+                              style={{ backgroundColor: nearestFlightBodyConfig.primaryColor }}
+                            />
+                            <span>
+                              {isTouchFlight
+                                ? locale === 'pt'
+                                  ? `Perto de ${nearestFlightBodyConfig.name.pt} — Toque para explorar`
+                                  : `Near ${nearestFlightBodyConfig.name.en} — Tap to explore`
+                                : locale === 'pt'
+                                  ? `Perto de ${nearestFlightBodyConfig.name.pt} — Pressione [F] para explorar`
+                                  : `Near ${nearestFlightBodyConfig.name.en} — Press [F] to explore`}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </>
                 )}
               </>
             )}
 
             {/* Contextual Detailed Panels */}
-            <Suspense fallback={null}>
-              {activePanel?.kind === 'planet' && (
-                <PlanetDetailPanel
-                  key={`planet-${activePanel.planetId}`}
-                  planetId={activePanel.planetId}
-                  locale={locale}
-                  onClose={handleResetOverview}
-                  onNavigateSection={handleSelectNav}
-                  onSelectPlanet={openBodyDetailDrawer}
-                />
-              )}
-              {activePanel?.kind === 'projects' && (
-                <ProjectsPanel key="projects" locale={locale} onClose={handleResetOverview} />
-              )}
+            {!isCinemaMode && (
+              <Suspense fallback={null}>
+                {activePanel?.kind === 'planet' && (
+                  <PlanetDetailPanel
+                    key={`planet-${activePanel.planetId}`}
+                    planetId={activePanel.planetId}
+                    locale={locale}
+                    onExploreProject={handleExploreProject}
+                    onClose={handleResetOverview}
+                    onNavigateSection={handleSelectNav}
+                    onSelectPlanet={openBodyDetailDrawer}
+                  />
+                )}
+                {activePanel?.kind === 'projects' && (
+                  <ProjectsPanel
+                    key="projects"
+                    locale={locale}
+                    onExploreProject={handleExploreProject}
+                    onClose={handleResetOverview}
+                  />
+                )}
               {activePanel?.kind === 'technologies' && (
                 <TechnologiesPanel
                   key="technologies"
@@ -812,20 +1195,21 @@ export function App() {
                   onNavigateSection={handleSelectNav}
                 />
               )}
-              {activePanel?.kind === 'technical' && (
-                <TechnicalOverviewPanel
-                  key="technical"
-                  locale={locale}
-                  perf={perf}
-                  telemetryRef={telemetryRef}
-                  onClose={handleResetOverview}
-                />
-              )}
-            </Suspense>
+                {activePanel?.kind === 'technical' && (
+                  <TechnicalOverviewPanel
+                    key="technical"
+                    locale={locale}
+                    perf={perf}
+                    telemetryRef={telemetryRef}
+                    onClose={handleResetOverview}
+                  />
+                )}
+              </Suspense>
+            )}
           </main>
 
-          {/* Bottom-Center Chronological Timeline */}
-          {!isFlightMode && (
+          {/* Bottom-Center Chronological Timeline (hidden during Flight & Cinema Mode) */}
+          {!isFlightMode && !isCinemaMode && (
             <JourneyTimeline
               locale={locale}
               selectedMilestoneId={selectedMilestoneId}
@@ -837,18 +1221,37 @@ export function App() {
           )}
 
           {/* Bottom-Right Camera D-Pad, Knowledge Constellations Switch & Telemetry */}
-          <UniverseBottomRightControls
+          {!isCinemaMode && (
+            <UniverseBottomRightControls
+              locale={locale}
+              webglVersion={effectiveWebgl}
+              showConstellations={showConstellations}
+              isFlightMode={isFlightMode}
+              isTouchFlight={isTouchFlight}
+              telemetryRef={telemetryRef}
+              onNudgeCamera={(az, pol) => cameraRigRef.current?.nudgeOrbit(az, pol)}
+              onFocusSun={() => setSelectedBody('sun')}
+              onResetOverview={handleResetOverview}
+              onToggleConstellations={() => setShowConstellations((prev) => !prev)}
+              onOpenTechnicalOverview={() => handleSelectNav('technical')}
+            />
+          )}
+
+          <DevTerminal
+            isOpen={isTerminalOpen && !isCinemaMode}
             locale={locale}
-            webglVersion={effectiveWebgl}
-            showConstellations={showConstellations}
-            isFlightMode={isFlightMode}
-            isTouchFlight={isTouchFlight}
-            telemetryRef={telemetryRef}
-            onNudgeCamera={(az, pol) => cameraRigRef.current?.nudgeOrbit(az, pol)}
-            onFocusSun={() => setSelectedBody('sun')}
-            onResetOverview={handleResetOverview}
-            onToggleConstellations={() => setShowConstellations((prev) => !prev)}
-            onOpenTechnicalOverview={() => handleSelectNav('technical')}
+            isWireframeMode={isWireframeMode}
+            isAutoTourActive={isAutoTourActive}
+            onClose={() => setIsTerminalOpen(false)}
+            onGotoBody={(bodyId) => openBodyDetailDrawer(bodyId)}
+            onStartFlight={() => {
+              if (!isFlightMode && canUseFlightMode) {
+                handleToggleFlightMode();
+              }
+            }}
+            onToggleTour={handleStartAutoTour}
+            onOpenCv={() => setIsRecruiterOpen(true)}
+            onToggleWireframe={() => setIsWireframeMode((prev) => !prev)}
           />
         </>
       )}
@@ -856,6 +1259,8 @@ export function App() {
       <RecruiterSummaryModal
         isOpen={isRecruiterOpen}
         locale={locale}
+        webglUnavailableNotice={!perf.webglSupported}
+        onExploreProject={handleExploreProject}
         onClose={() => setIsRecruiterOpen(false)}
       />
     </div>

@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { isWebGLAvailable } from '../lib/webgl';
 
+export type QualityMode = 'high' | 'light';
+
 export interface UniversePerformanceProfile {
   viewport: 'mobile' | 'tablet' | 'desktop';
   isMobile: boolean;
   isTablet: boolean;
   isTouchDevice: boolean;
   isLowPower: boolean;
+  qualityMode: QualityMode;
+  setQualityMode: (mode: QualityMode) => void;
+  toggleQualityMode: () => void;
   prefersReducedMotion: boolean;
   isPageVisible: boolean;
   webglSupported: boolean;
@@ -43,6 +48,7 @@ export function useUniversePerformance(): UniversePerformanceProfile {
     typeof window !== 'undefined' ? getViewportCategory(window.innerWidth) : 'desktop',
   );
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(() => detectTouchDevice());
+  const [qualityMode, setQualityMode] = useState<QualityMode>('high');
   const [isLowPower] = useState<boolean>(() => detectLowPowerDevice());
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() =>
     typeof window !== 'undefined'
@@ -89,12 +95,17 @@ export function useUniversePerformance(): UniversePerformanceProfile {
 
   const isMobile = viewport === 'mobile';
   const isTablet = viewport === 'tablet';
-  const constrainGpu = isMobile || isLowPower;
+  const isLightMode = qualityMode === 'light';
+  const constrainGpu = isMobile || isLowPower || isLightMode;
   const rawDeviceDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
 
-  // Strict DPR cap: max 1.5 across mobile & desktop; disable MSAA on mobile/low-power or high-DPR
-  const maxPixelRatio = Math.min(rawDeviceDpr, 1.5);
-  const antialias = !isMobile && !isLowPower && rawDeviceDpr <= 1.5;
+  // Strict DPR cap: forced 1.0 in Light Performance Mode, <= 1.5 otherwise
+  const maxPixelRatio = isLightMode ? 1 : Math.min(rawDeviceDpr, 1.5);
+  const antialias = !isMobile && !isLowPower && !isLightMode && rawDeviceDpr <= 1.5;
+
+  const toggleQualityMode = () => {
+    setQualityMode((prev) => (prev === 'high' ? 'light' : 'high'));
+  };
 
   return {
     viewport,
@@ -102,15 +113,18 @@ export function useUniversePerformance(): UniversePerformanceProfile {
     isTablet,
     isTouchDevice,
     isLowPower,
+    qualityMode,
+    setQualityMode,
+    toggleQualityMode,
     prefersReducedMotion,
     isPageVisible,
     webglSupported,
     dpr: [1, maxPixelRatio],
     maxPixelRatio,
     antialias,
-    starCount: isMobile ? 480 : isLowPower ? 720 : isTablet ? 900 : 1150,
+    starCount: isLightMode ? 240 : isMobile ? 480 : isLowPower ? 720 : isTablet ? 900 : 1150,
     dustCount: 0,
-    asteroidCount: isMobile ? 16 : isLowPower ? 24 : isTablet ? 32 : 42,
+    asteroidCount: isLightMode ? 0 : isMobile ? 16 : isLowPower ? 24 : isTablet ? 32 : 42,
     orbitScale: isMobile ? 0.62 : isTablet ? 0.82 : 1,
     textureScale: constrainGpu ? 'low' : 'standard',
   };

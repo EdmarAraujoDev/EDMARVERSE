@@ -6,6 +6,7 @@ import type { Locale, ProjectItem } from '../../types/portfolio';
 
 interface ProjectsPanelProps {
   locale: Locale;
+  onExploreProject?: (projectId: string) => void;
   onClose: () => void;
 }
 
@@ -61,7 +62,7 @@ function ProjectVisualPreview({ project }: { project: ProjectItem }) {
   );
 }
 
-export function ProjectsPanel({ locale, onClose }: ProjectsPanelProps) {
+export function ProjectsPanel({ locale, onExploreProject, onClose }: ProjectsPanelProps) {
   const strings = uiStrings[locale];
 
   return (
@@ -172,6 +173,7 @@ export function ProjectsPanel({ locale, onClose }: ProjectsPanelProps) {
                         href={project.liveUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => onExploreProject?.(project.id)}
                         className="pointer-events-auto inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-500/20 border border-sky-400/40 px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-500/30 transition-colors"
                       >
                         <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -183,6 +185,7 @@ export function ProjectsPanel({ locale, onClose }: ProjectsPanelProps) {
                         href={project.repoUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => onExploreProject?.(project.id)}
                         className="pointer-events-auto inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition-colors"
                       >
                         <Github className="h-3.5 w-3.5 shrink-0" />
@@ -190,10 +193,14 @@ export function ProjectsPanel({ locale, onClose }: ProjectsPanelProps) {
                       </a>
                     )}
                     {!project.liveUrl && !project.repoUrl && (
-                      <span className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] font-medium text-slate-400 text-center">
+                      <button
+                        type="button"
+                        onClick={() => onExploreProject?.(project.id)}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] font-medium text-slate-300 hover:border-white/25 hover:text-white text-center transition-colors"
+                      >
                         <Lock className="h-3 w-3 shrink-0" />
                         <span>{strings.repoPrivateOrPending}</span>
-                      </span>
+                      </button>
                     )}
                   </div>
                 </div>

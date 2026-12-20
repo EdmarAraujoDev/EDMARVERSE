@@ -23,10 +23,18 @@ import type { Locale } from '../../types/portfolio';
 interface RecruiterSummaryModalProps {
   isOpen: boolean;
   locale: Locale;
+  webglUnavailableNotice?: boolean;
+  onExploreProject?: (projectId: string) => void;
   onClose: () => void;
 }
 
-export function RecruiterSummaryModal({ isOpen, locale, onClose }: RecruiterSummaryModalProps) {
+export function RecruiterSummaryModal({
+  isOpen,
+  locale,
+  webglUnavailableNotice = false,
+  onExploreProject,
+  onClose,
+}: RecruiterSummaryModalProps) {
   useEffect(() => {
     if (!isOpen) return;
 
@@ -67,6 +75,17 @@ export function RecruiterSummaryModal({ isOpen, locale, onClose }: RecruiterSumm
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
+        {webglUnavailableNotice && (
+          <div
+            role="status"
+            className="border-b border-amber-400/35 bg-amber-500/15 px-5 py-2 text-xs font-medium text-amber-200 sm:px-7"
+          >
+            {locale === 'pt'
+              ? 'WebGL indisponível neste dispositivo — exibindo o Modo Recrutador completo sem renderização 3D.'
+              : 'WebGL is unavailable on this device — displaying the full Recruiter Summary without 3D rendering.'}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 bg-[#0b1121] px-5 py-4 sm:px-7 sm:py-5">
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[#FF7A00]/35 bg-[#FF6B00]/12 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#FF9B3D]">
@@ -309,6 +328,7 @@ export function RecruiterSummaryModal({ isOpen, locale, onClose }: RecruiterSumm
                         href={project.liveUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => onExploreProject?.(project.id)}
                         className="pointer-events-auto inline-flex items-center gap-1.5 rounded-md bg-sky-500/20 border border-sky-400/40 px-2.5 py-1 text-[11px] font-semibold text-sky-100 hover:bg-sky-500/30 transition-colors"
                       >
                         <ExternalLink className="h-3 w-3" />
@@ -320,6 +340,7 @@ export function RecruiterSummaryModal({ isOpen, locale, onClose }: RecruiterSumm
                         href={project.repoUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => onExploreProject?.(project.id)}
                         className="pointer-events-auto inline-flex items-center gap-1.5 rounded-md border border-white/14 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:border-white/30 hover:text-white transition-colors"
                       >
                         <Github className="h-3 w-3" />
@@ -327,9 +348,13 @@ export function RecruiterSummaryModal({ isOpen, locale, onClose }: RecruiterSumm
                       </a>
                     )}
                     {!project.liveUrl && !project.repoUrl && (
-                      <span className="text-[11px] font-medium text-slate-400">
+                      <button
+                        type="button"
+                        onClick={() => onExploreProject?.(project.id)}
+                        className="text-[11px] font-medium text-slate-300 hover:text-white transition-colors"
+                      >
                         {locale === 'pt' ? 'Projeto Privado / Em Portfólio' : 'Private / Portfolio Project'}
-                      </span>
+                      </button>
                     )}
                   </div>
                 </article>

@@ -24,6 +24,7 @@ interface PlanetMeshProps {
   isSelected: boolean;
   isHovered: boolean;
   isMobile: boolean;
+  isWireframeMode?: boolean;
   hitboxGeometry: THREE.BufferGeometry;
   hitboxMaterial: THREE.Material;
   onRegisterHitbox: (id: CelestialBodyId, mesh: THREE.Mesh | null) => void;
@@ -38,6 +39,7 @@ export const PlanetMesh = memo(function PlanetMesh({
   isSelected,
   isHovered,
   isMobile,
+  isWireframeMode = false,
   hitboxGeometry,
   hitboxMaterial,
   onRegisterHitbox,
@@ -89,6 +91,20 @@ export const PlanetMesh = memo(function PlanetMesh({
     }),
     [],
   );
+
+  useEffect(() => {
+    if (!asset) return;
+    const applyWireframe = (mat: THREE.Material | THREE.Material[]) => {
+      const list = Array.isArray(mat) ? mat : [mat];
+      list.forEach((m) => {
+        if ('wireframe' in m) {
+          (m as THREE.MeshStandardMaterial).wireframe = isWireframeMode;
+        }
+      });
+    };
+    applyWireframe(asset.material);
+    if (asset.extraMaterial) applyWireframe(asset.extraMaterial);
+  }, [asset, isWireframeMode]);
 
   useEffect(() => {
     handleEntry.hovered = isHovered;

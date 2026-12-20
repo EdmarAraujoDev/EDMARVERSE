@@ -4,7 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { celestialBodiesData, celestialBodiesMap } from '../../data/celestialBodies';
 import { technologiesData } from '../../data/technologies';
-import type { CelestialBodyId, Locale } from '../../types/portfolio';
+import type { CelestialBodyId, Locale, OrbitingBodyId } from '../../types/portfolio';
 import { spaceAudio } from '../../audio/spaceAudio';
 import type { FlightHudDomRefs } from './FlightFighterHud';
 import type { TouchFlightInputState } from './MobileFlightControls';
@@ -39,10 +39,34 @@ const EXPLOSION_FRAGMENTS = 14;
 const EXPLOSION_TOTAL_DURATION = 1.5;
 const INVULNERABILITY_DURATION = 1.5;
 
+const TRAIL_POINTS = 18;
+const SOLAR_HEAT_WARN_SQ = 4.6 * 4.6;
+const SOLAR_HEAT_SAFE_SQ = 5.3 * 5.3;
+const BARREL_ROLL_DURATION = 0.6;
+const VOYAGER_LOCK_RADIUS_SQ = 0.35 * 0.35;
+const RADAR_MAX_WORLD = 24;
+const SLINGSHOT_PLANETS = new Set<CelestialBodyId>(['jupiter', 'saturn', 'uranus', 'neptune']);
+const AUTO_TOUR_ORDER: OrbitingBodyId[] = [
+  'mercury',
+  'venus',
+  'earth',
+  'mars',
+  'jupiter',
+  'saturn',
+  'uranus',
+  'neptune',
+  'moon',
+];
+
 // Module-level pre-allocated math scratch objects (zero GC allocations inside useFrame)
 const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
+const _vSide = new THREE.Vector3();
+const _vFwd = new THREE.Vector3();
+const _vTrail = new THREE.Vector3();
+const _tourTarget = new THREE.Vector3();
+const _tourDir = new THREE.Vector3();
 const _desiredVel = new THREE.Vector3();
 const _camOffset = new THREE.Vector3();
 const _desiredCamPos = new THREE.Vector3();
@@ -53,13 +77,22 @@ const _camForward = new THREE.Vector3();
 const _toBody = new THREE.Vector3();
 const _projVec = new THREE.Vector3();
 const _scaleVec = new THREE.Vector3();
+const _axisX = new THREE.Vector3(1, 0, 0);
+const _axisY = new THREE.Vector3(0, 1, 0);
+const _axisZ = new THREE.Vector3(0, 0, 1);
 const _quat = new THREE.Quaternion();
+const _qStep = new THREE.Quaternion();
+const _qRoll = new THREE.Quaternion();
+const _qVisual = new THREE.Quaternion();
+const _qTarget = new THREE.Quaternion();
 const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _mat4 = new THREE.Matrix4();
 const _upAxis = new THREE.Vector3(0, 1, 0);
 const _zeroVec = new THREE.Vector3(0, 0, 0);
 const _scaleOne = new THREE.Vector3(1, 1, 1);
 const _scaleZero = new THREE.Vector3(0, 0, 0);
+const _tmpColor = new THREE.Color();
+const _whiteColor = new THREE.Color('#ffffff');
 
 export interface CollectibleTechItem {
   id: string;
@@ -89,17 +122,26 @@ interface RocketFlightActorProps {
   locale: Locale;
   isMobile: boolean;
   isTouchFlight?: boolean;
+  isLightQuality?: boolean;
+  isAutoTourActive?: boolean;
+  isCockpitCam?: boolean;
+  isWireframeMode?: boolean;
+  shipThemeColor?: string;
   prefersReducedMotion: boolean;
   bodyPositionsRef: React.MutableRefObject<Record<CelestialBodyId, THREE.Vector3>>;
+  voyagerPosRef?: React.MutableRefObject<THREE.Vector3>;
   resetFlightTrigger: number;
   collectedTechIds: string[];
   flightHudRefs?: MutableRefObject<FlightHudDomRefs>;
   touchInputRef?: MutableRefObject<TouchFlightInputState>;
   onCollectTechnology: (tech: { id: string; name: string; color: string }) => void;
   onNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
-  onLockedTargetChange?: (bodyId: CelestialBodyId | null) => void;
+  onLockedTargetChange?: (bodyId: string | null) => void;
   onBoundaryWarningChange: (atBoundary: boolean) => void;
-  onExploreNearest: (bodyId: CelestialBodyId) => void;
+  onExploreNearest: (bodyId: string) => void;
+  onCancelAutoTour?: () => void;
+  onMeteorDestroyed?: () => void;
+  onSurviveSolarHeat?: () => void;
   onExitFlight: () => void;
 }
 
@@ -132,8 +174,14 @@ export function RocketFlightActor({
   locale,
   isMobile,
   isTouchFlight = false,
+  isLightQuality = false,
+  isAutoTourActive = false,
+  isCockpitCam = false,
+  isWireframeMode = false,
+  shipThemeColor = '#ff7a00',
   prefersReducedMotion,
   bodyPositionsRef,
+  voyagerPosRef,
   resetFlightTrigger,
   collectedTechIds,
   flightHudRefs,
@@ -143,10 +191,13 @@ export function RocketFlightActor({
   onLockedTargetChange,
   onBoundaryWarningChange,
   onExploreNearest,
+  onCancelAutoTour,
+  onMeteorDestroyed,
+  onSurviveSolarHeat,
   onExitFlight,
 }: RocketFlightActorProps) {
   const gltf = useGLTF(MINI_ROCKET_MODEL_URL);
-  const { camera, gl } = useThree();
+  const { camera, gl, clock } = useThree();
 
   const rocketRootRef = useRef<THREE.Group>(null);
   const thrusterConeRef = useRef<THREE.Mesh>(null);
@@ -173,15 +224,20 @@ export function RocketFlightActor({
   const physicsRef = useRef({
     pos: SAFE_SPAWN.clone(),
     vel: new THREE.Vector3(),
-    yaw: 0,
-    yawVel: 0,
-    pitch: 0,
-    bank: 0,
+    shipQuat: new THREE.Quaternion(),
+    yawRate: 0,
+    pitchRate: 0,
+    bankAngle: 0,
+    barrelRollTimer: 0,
+    barrelRollDir: 1 as -1 | 1,
+    manualAxisIdleTime: 0,
     nearestId: null as CelestialBodyId | null,
-    lockedId: null as CelestialBodyId | null,
+    lockedId: null as string | null,
     atBoundary: false,
     crystalSpin: 0,
+    trailSampleTimer: 0,
     lastHudTime: 0,
+    lastRadarTime: 0,
     lockScreenX: 0,
     lockScreenY: 0,
     lockVisible: false,
@@ -192,6 +248,11 @@ export function RocketFlightActor({
     explosionTimer: 0,
     miniFlashTimer: 0,
     invulnTimer: 0,
+    enteredSolarHeat: false,
+    solarWarnVisible: false,
+    destroyedMeteors: 0,
+    tourIndex: 0,
+    tourDwellTimer: 0,
   });
 
   // Pre-allocated fixed pool of 12 lasers (1 single InstancedMesh draw call)
@@ -366,6 +427,30 @@ export function RocketFlightActor({
     }
   }, [isMobile]);
 
+  // Fixed 18-point Ring-Buffer Engine Trail (THREE.Line + AdditiveBlending, Zero-GC)
+  const trailObj = useMemo(() => {
+    const positions = new Float32Array(TRAIL_POINTS * 3);
+    for (let i = 0; i < TRAIL_POINTS; i += 1) {
+      positions[i * 3] = SAFE_SPAWN.x;
+      positions[i * 3 + 1] = SAFE_SPAWN.y;
+      positions[i * 3 + 2] = SAFE_SPAWN.z;
+    }
+    const geo = new THREE.BufferGeometry();
+    const attr = new THREE.BufferAttribute(positions, 3);
+    attr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', attr);
+    const mat = new THREE.LineBasicMaterial({
+      color: '#ff7a00',
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const line = new THREE.Line(geo, mat);
+    line.frustumCulled = false;
+    return { positions, attr, geo, mat, line };
+  }, []);
+
   const thrusterConeGeo = useMemo(() => {
     const geo = new THREE.ConeGeometry(0.012, 0.08, 10);
     geo.translate(0, 0.04, 0);
@@ -448,6 +533,8 @@ export function RocketFlightActor({
       crystalMat.dispose();
       meteorsData.geo.dispose();
       meteorsData.mat.dispose();
+      trailObj.geo.dispose();
+      trailObj.mat.dispose();
       explosionPool.flashGeo.dispose();
       explosionPool.flashMat.dispose();
       explosionPool.fragGeo.dispose();
@@ -462,8 +549,45 @@ export function RocketFlightActor({
     crystalGeo,
     crystalMat,
     meteorsData,
+    trailObj,
     explosionPool,
   ]);
+
+  // Apply ship theme color cleanly without allocating materials (color.set only)
+  useEffect(() => {
+    laserMat.color.set(shipThemeColor);
+    trailObj.mat.color.set(shipThemeColor);
+    if (thrusterMatRef.current) {
+      thrusterMatRef.current.color.set(shipThemeColor);
+    }
+    normalizedCraft.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          if (m instanceof THREE.MeshStandardMaterial) {
+            m.emissive.set(shipThemeColor);
+            m.emissiveIntensity = 0.22;
+          }
+        });
+      }
+    });
+  }, [laserMat, normalizedCraft, shipThemeColor, trailObj]);
+
+  // Toggle Wireframe / X-Ray cleanly across craft & meteors
+  useEffect(() => {
+    normalizedCraft.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          if ('wireframe' in m) {
+            (m as THREE.MeshStandardMaterial).wireframe = isWireframeMode;
+          }
+        });
+      }
+    });
+    meteorsData.mat.wireframe = isWireframeMode;
+    crystalMat.wireframe = isWireframeMode;
+  }, [crystalMat, isWireframeMode, meteorsData, normalizedCraft]);
 
   const fireLaserFromPool = () => {
     if (physicsRef.current.exploding) return;
@@ -476,19 +600,34 @@ export function RocketFlightActor({
       if (!slot || slot.active) continue;
 
       const phys = physicsRef.current;
-      _euler.set(phys.pitch, phys.yaw, phys.bank, 'YXZ');
-      _quat.setFromEuler(_euler);
-      _v1.set(0, 0, -1).applyQuaternion(_quat).normalize();
+      _v1.set(0, 0, -1).applyQuaternion(phys.shipQuat).normalize();
 
       slot.active = true;
       slot.dir.copy(_v1);
       slot.pos.copy(phys.pos).addScaledVector(_v1, 0.18);
-      slot.quat.copy(_quat);
+      slot.quat.copy(phys.shipQuat);
       slot.traveled = 0;
       lastFireTimeRef.current = now;
       spaceAudio.playLaser();
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        try {
+          navigator.vibrate(15);
+        } catch {
+          // Ignore devices without vibration permission
+        }
+      }
       return;
     }
+  };
+
+  const triggerBarrelRoll = (dir: -1 | 1) => {
+    const phys = physicsRef.current;
+    if (phys.exploding || phys.barrelRollTimer > 0) return;
+    phys.barrelRollTimer = BARREL_ROLL_DURATION;
+    phys.barrelRollDir = dir;
+    phys.manualAxisIdleTime = 0;
+    _vSide.set(dir, 0, 0).applyQuaternion(phys.shipQuat).multiplyScalar(3.4);
+    phys.vel.add(_vSide);
   };
 
   const resetPositionSafe = () => {
@@ -496,28 +635,45 @@ export function RocketFlightActor({
     phys.pos.copy(SAFE_SPAWN);
     phys.vel.set(0, 0, 0);
     // Offset initial touch auto-cruise heading past solar corona so mobile flight starts with a safe flyby
-    phys.yaw = isTouchFlight ? -0.36 : 0;
-    phys.yawVel = 0;
-    phys.pitch = 0;
-    phys.bank = 0;
+    const startYaw = isTouchFlight ? -0.36 : 0;
+    phys.shipQuat.setFromAxisAngle(_axisY, startYaw);
+    phys.yawRate = 0;
+    phys.pitchRate = 0;
+    phys.bankAngle = 0;
+    phys.barrelRollTimer = 0;
+    phys.manualAxisIdleTime = 0;
     phys.exploding = false;
     phys.explosionTimer = 0;
     phys.miniFlashTimer = 0;
+    phys.enteredSolarHeat = false;
+    phys.solarWarnVisible = false;
     if (phys.atBoundary) {
       phys.atBoundary = false;
       onBoundaryWarningChange(false);
     }
     if (rocketRootRef.current) {
-      rocketRootRef.current.visible = true;
+      rocketRootRef.current.visible = !isCockpitCam;
       rocketRootRef.current.position.copy(phys.pos);
-      rocketRootRef.current.rotation.set(0, 0, 0);
+      rocketRootRef.current.quaternion.copy(phys.shipQuat);
     }
+    for (let i = 0; i < TRAIL_POINTS; i += 1) {
+      trailObj.positions[i * 3] = phys.pos.x;
+      trailObj.positions[i * 3 + 1] = phys.pos.y;
+      trailObj.positions[i * 3 + 2] = phys.pos.z;
+    }
+    trailObj.attr.needsUpdate = true;
     if (explosionGroupRef.current) {
       explosionGroupRef.current.visible = false;
     }
     const hud = flightHudRefs?.current;
     if (hud?.impactBanner) {
       hud.impactBanner.style.opacity = '0';
+    }
+    if (hud?.solarVignette) {
+      hud.solarVignette.style.opacity = '0';
+    }
+    if (hud?.solarWarningBanner) {
+      hud.solarWarningBanner.style.opacity = '0';
     }
     _currentLookAt.copy(phys.pos);
 
@@ -533,8 +689,11 @@ export function RocketFlightActor({
     phys.exploding = true;
     phys.explosionTimer = 0;
     phys.miniFlashTimer = 0;
+    phys.enteredSolarHeat = false;
     phys.vel.set(0, 0, 0);
-    phys.yawVel = 0;
+    phys.yawRate = 0;
+    phys.pitchRate = 0;
+    phys.barrelRollTimer = 0;
     if (rocketRootRef.current) {
       rocketRootRef.current.visible = false;
     }
@@ -554,7 +713,20 @@ export function RocketFlightActor({
     if (hud?.impactBanner) {
       hud.impactBanner.style.opacity = '1';
     }
+    if (hud?.solarVignette) {
+      hud.solarVignette.style.opacity = '0';
+    }
+    if (hud?.solarWarningBanner) {
+      hud.solarWarningBanner.style.opacity = '0';
+    }
     spaceAudio.playExplosion();
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate([40, 30, 80]);
+      } catch {
+        // Ignore devices without vibration permission
+      }
+    }
   };
 
   useEffect(() => {
@@ -579,10 +751,34 @@ export function RocketFlightActor({
     };
   }, [active, camera]);
 
+  // Visibility change clock guard + cleanup when Flight Mode turns off
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        spaceAudio.silenceEngine();
+      } else {
+        clock.getDelta();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [clock]);
+
+  // Keep craft mesh hidden in Cockpit Cam
+  useEffect(() => {
+    if (rocketRootRef.current && active) {
+      rocketRootRef.current.visible = !isCockpitCam && !physicsRef.current.exploding;
+    }
+    if (!isCockpitCam) {
+      camera.up.set(0, 1, 0);
+    }
+  }, [active, camera, isCockpitCam]);
+
   // Keyboard + Canvas left-click fire listeners
   useEffect(() => {
     if (!active) {
       spaceAudio.silenceEngine();
+      camera.up.set(0, 1, 0);
       if (physicsRef.current.lockedId !== null) {
         physicsRef.current.lockedId = null;
         onLockedTargetChange?.(null);
@@ -605,8 +801,15 @@ export function RocketFlightActor({
       if (hud?.impactBanner) {
         hud.impactBanner.style.opacity = '0';
       }
+      if (hud?.solarVignette) {
+        hud.solarVignette.style.opacity = '0';
+      }
+      if (hud?.solarWarningBanner) {
+        hud.solarWarningBanner.style.opacity = '0';
+      }
       physicsRef.current.lockVisible = false;
       physicsRef.current.exploding = false;
+      physicsRef.current.solarWarnVisible = false;
       physicsRef.current.lastSpeedStr = '';
       physicsRef.current.lastRpmStr = '';
       physicsRef.current.lastLockStr = '';
@@ -635,20 +838,15 @@ export function RocketFlightActor({
           k.right = pressed;
           return true;
         case 'Space':
-        case 'KeyE':
           k.up = pressed;
           return true;
         case 'ControlLeft':
         case 'ControlRight':
-        case 'KeyQ':
           k.down = pressed;
           return true;
         case 'ShiftLeft':
         case 'ShiftRight':
           k.boost = pressed;
-          return true;
-        case 'KeyX':
-          k.fire = pressed;
           return true;
         default:
           return false;
@@ -673,7 +871,8 @@ export function RocketFlightActor({
       if (
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable
       ) {
         return;
       }
@@ -696,16 +895,24 @@ export function RocketFlightActor({
         }
         return;
       }
-
-      if (event.code === 'KeyX') {
+      if (event.code === 'KeyQ' && !event.repeat) {
         event.preventDefault();
-        keysRef.current.fire = true;
-        fireLaserFromPool();
+        if (isAutoTourActive) onCancelAutoTour?.();
+        triggerBarrelRoll(-1);
+        return;
+      }
+      if (event.code === 'KeyE' && !event.repeat) {
+        event.preventDefault();
+        if (isAutoTourActive) onCancelAutoTour?.();
+        triggerBarrelRoll(1);
         return;
       }
 
       if (updateKey(event.code, true)) {
         event.preventDefault();
+        if (isAutoTourActive) {
+          onCancelAutoTour?.();
+        }
       }
     };
 
@@ -739,20 +946,35 @@ export function RocketFlightActor({
       window.removeEventListener('pointerup', onCanvasPointerUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, gl, onExitFlight, onExploreNearest]);
+  }, [active, gl, isAutoTourActive, onCancelAutoTour, onExitFlight, onExploreNearest]);
 
-  // Single-loop flight physics, explosion pool, meteors, lasers, collectibles & Fighter HUD (Zero GC)
+  // Single-loop flight physics, Quaternions, Engine Trail, Slingshot, Meteors, Radar & HUD (Zero GC)
   useFrame((_, rawDelta) => {
-    // Early-return outside Flight Mode: zero CPU cost during normal 3D overview
-    if (!active || !rocketRootRef.current) return;
+    if (!active || !rocketRootRef.current || document.hidden) return;
 
     const delta = Math.min(rawDelta, 0.05);
     const phys = physicsRef.current;
     const keys = keysRef.current;
 
-    const activeMeteorCount = isMobile ? 10 : METEOR_COUNT;
+    const activeMeteorCount = isLightQuality ? 0 : isMobile ? 10 : METEOR_COUNT;
     const touch = touchInputRef?.current;
     const isBoost = keys.boost || Boolean(touch?.turbo);
+
+    if (touch?.rollRequest) {
+      const dir = touch.rollRequest;
+      touch.rollRequest = 0;
+      if (isAutoTourActive) onCancelAutoTour?.();
+      triggerBarrelRoll(dir);
+    }
+
+    // Cancel Auto Tour immediately on manual touch joystick / boost input
+    if (
+      isAutoTourActive &&
+      touch &&
+      (Math.abs(touch.joyX) > 0.05 || Math.abs(touch.joyY) > 0.05 || touch.turbo)
+    ) {
+      onCancelAutoTour?.();
+    }
 
     if (touch?.firePending) {
       touch.firePending = false;
@@ -830,52 +1052,116 @@ export function RocketFlightActor({
         fireLaserFromPool();
       }
 
-      // 1. Slower, Precise Starfighter Turning with Multiplicative Angular Damping (Keyboard + Multi-Touch Joystick)
-      const kbYaw = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-      const kbPitch = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
-      const touchYaw = touch ? -touch.joyX : 0;
-      const touchPitch = touch ? touch.joyY : 0;
-      const yawInput = Math.max(-1, Math.min(1, kbYaw + touchYaw));
-      const pitchInput = Math.max(-1, Math.min(1, kbPitch + touchPitch));
-
-      // Touch mobile flight maintains steady forward auto-cruise so thumb steers smoothly
-      const throttleInput = keys.forward
-        ? 1
-        : keys.backward
-          ? -0.55
-          : isTouchFlight
-            ? isBoost
-              ? 1
-              : 0.72
-            : 0;
-
       const angDamp = prefersReducedMotion ? 1 : 1 - Math.exp(-8 * delta);
-      phys.yawVel = THREE.MathUtils.lerp(phys.yawVel, yawInput * MAX_YAW_RATE, angDamp);
-      phys.yaw += phys.yawVel * delta;
+      let throttleInput = 0;
 
-      phys.bank = THREE.MathUtils.lerp(phys.bank, yawInput * 0.34, angDamp);
-      phys.pitch = THREE.MathUtils.lerp(phys.pitch, pitchInput * 0.22, angDamp);
+      if (isAutoTourActive) {
+        // Automated Scenic Tour between planets with slow-down & Target Lock dwell
+        const tourId = AUTO_TOUR_ORDER[phys.tourIndex % AUTO_TOUR_ORDER.length] ?? 'mars';
+        const targetPos = bodyPositionsRef.current[tourId];
+        const targetCfg = celestialBodiesMap.get(tourId);
+        const safeStandOff = (targetCfg?.radius ?? 0.6) * (isMobile ? 0.84 : 1) + 2.15;
 
-      _euler.set(phys.pitch, phys.yaw, phys.bank, 'YXZ');
-      _quat.setFromEuler(_euler);
-      rocketRootRef.current.quaternion.copy(_quat);
+        if (targetPos) {
+          _tourDir.copy(targetPos).normalize();
+          _tourTarget.copy(targetPos).addScaledVector(_tourDir, safeStandOff);
+          _tourTarget.y += 0.38;
+
+          _diff.copy(_tourTarget).sub(phys.pos);
+          const distToWaypoint = _diff.length();
+
+          _vFwd.copy(targetPos).sub(phys.pos);
+          if (_vFwd.lengthSq() > 0.001) {
+            _vFwd.normalize();
+            _mat4.lookAt(_zeroVec, _vFwd, _upAxis);
+            _qTarget.setFromRotationMatrix(_mat4);
+            phys.shipQuat.slerp(_qTarget, 1 - Math.exp(-3.2 * delta));
+          }
+
+          if (distToWaypoint < 1.35) {
+            phys.tourDwellTimer += delta;
+            throttleInput = 0.22;
+            if (phys.tourDwellTimer >= 3.4) {
+              phys.tourDwellTimer = 0;
+              phys.tourIndex = (phys.tourIndex + 1) % AUTO_TOUR_ORDER.length;
+            }
+          } else {
+            throttleInput = distToWaypoint > 5 ? 0.82 : 0.48;
+          }
+        }
+        phys.bankAngle = THREE.MathUtils.lerp(phys.bankAngle, 0, angDamp);
+      } else {
+        // 1. Quaternion 360° Flight Physics (Barrel Roll Q/E + Vertical Loop + Horizon Auto-Leveling)
+        const kbYaw = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+        const kbPitch = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+        const touchYaw = touch ? -touch.joyX : 0;
+        const touchPitch = touch ? touch.joyY : 0;
+        const yawInput = Math.max(-1, Math.min(1, kbYaw + touchYaw));
+        const pitchInput = Math.max(-1, Math.min(1, kbPitch + touchPitch));
+
+        throttleInput = keys.forward
+          ? 1
+          : keys.backward
+            ? -0.55
+            : isTouchFlight
+              ? isBoost
+                ? 1
+                : 0.72
+              : 0;
+
+        phys.yawRate = THREE.MathUtils.lerp(phys.yawRate, yawInput * MAX_YAW_RATE, angDamp);
+        phys.pitchRate = THREE.MathUtils.lerp(phys.pitchRate, pitchInput * 1.48, angDamp);
+
+        _qStep.setFromAxisAngle(_axisY, phys.yawRate * delta);
+        phys.shipQuat.multiply(_qStep);
+        _qStep.setFromAxisAngle(_axisX, phys.pitchRate * delta);
+        phys.shipQuat.multiply(_qStep);
+        phys.shipQuat.normalize();
+
+        // Horizon roll auto-leveling once pitch/roll controls released > 0.5s
+        if (Math.abs(pitchInput) > 0.05 || phys.barrelRollTimer > 0) {
+          phys.manualAxisIdleTime = 0;
+        } else {
+          phys.manualAxisIdleTime += delta;
+          if (phys.manualAxisIdleTime > 0.5) {
+            _vFwd.set(0, 0, -1).applyQuaternion(phys.shipQuat);
+            if (Math.abs(_vFwd.y) < 0.96) {
+              _mat4.lookAt(_zeroVec, _vFwd, _upAxis);
+              _qTarget.setFromRotationMatrix(_mat4);
+              phys.shipQuat.slerp(_qTarget, 1 - Math.exp(-2.2 * delta));
+            }
+          }
+        }
+
+        phys.bankAngle = THREE.MathUtils.lerp(phys.bankAngle, yawInput * 0.32, angDamp);
+      }
+
+      // Compute visual ship orientation (stable camera vs 360° Barrel Roll on mesh only)
+      if (phys.barrelRollTimer > 0) {
+        phys.barrelRollTimer = Math.max(0, phys.barrelRollTimer - delta);
+      }
+      const rollProgress =
+        phys.barrelRollTimer > 0 ? 1 - phys.barrelRollTimer / BARREL_ROLL_DURATION : 0;
+      const barrelRollAngle =
+        phys.barrelRollTimer > 0 ? phys.barrelRollDir * rollProgress * Math.PI * 2 : 0;
+
+      _qRoll.setFromAxisAngle(_axisZ, phys.bankAngle + barrelRollAngle);
+      _qVisual.copy(phys.shipQuat).multiply(_qRoll);
+      rocketRootRef.current.quaternion.copy(_qVisual);
 
       // 2. Cadenced Acceleration & Heavy Space Feel
-      _v1.set(0, 0, -1).applyQuaternion(_quat).normalize();
+      _v1.set(0, 0, -1).applyQuaternion(phys.shipQuat).normalize();
       const maxSpeed = isBoost ? BOOST_MAX_SPEED : CRUISE_MAX_SPEED;
       const accel = isBoost ? 10.5 : 6.5;
 
       _desiredVel.copy(_v1).multiplyScalar(throttleInput * maxSpeed);
-      _desiredVel.y += pitchInput * (isBoost ? 2.8 : 1.9);
 
       const velDamp =
-        throttleInput !== 0 || pitchInput !== 0
-          ? 1 - Math.exp(-accel * 0.32 * delta)
-          : 1 - Math.exp(-2.4 * delta);
+        throttleInput !== 0 ? 1 - Math.exp(-accel * 0.32 * delta) : 1 - Math.exp(-2.4 * delta);
       phys.vel.lerp(_desiredVel, velDamp);
       phys.pos.addScaledVector(phys.vel, delta);
 
-      // 3. Planet/Sun/Moon Collision -> Explosion (or soft slide while invulnerable)
+      // 3. Planet/Sun/Moon Collision + Giant Planet Slingshot Gravity Assist
       const mobileScale = isMobile ? 0.84 : 1;
       let closestId: CelestialBodyId | null = null;
       let closestDistSq = Infinity;
@@ -896,7 +1182,7 @@ export function RocketFlightActor({
         const distSq = _diff.lengthSq();
 
         if (distSq < safeRadius * safeRadius) {
-          if (phys.invulnTimer <= 0) {
+          if (phys.invulnTimer <= 0 && !isAutoTourActive) {
             triggerCrashExplosion(phys.pos);
             break;
           }
@@ -907,6 +1193,18 @@ export function RocketFlightActor({
           const inwardSpeed = phys.vel.dot(_diff);
           if (inwardSpeed < 0) {
             phys.vel.addScaledVector(_diff, -inwardSpeed);
+          }
+        } else if (SLINGSHOT_PLANETS.has(body.id) && !isAutoTourActive) {
+          // Giant planet gravity pull + subtle tangential slingshot boost on flyby
+          const gravRadius = bodyR * 3.8 + 1.4;
+          if (distSq < gravRadius * gravRadius && distSq > 0.05) {
+            const dist = Math.sqrt(distSq);
+            const falloff = 1 - dist / gravRadius;
+            _diff.divideScalar(dist);
+            phys.vel.addScaledVector(_diff, -falloff * 2.2 * delta);
+            if (phys.vel.lengthSq() > 1.2) {
+              phys.vel.addScaledVector(_v1, falloff * 0.42 * delta);
+            }
           }
         }
 
@@ -946,11 +1244,39 @@ export function RocketFlightActor({
       rocketRootRef.current.position.copy(phys.pos);
     }
 
-    // 5. Update Active Meteors in ONE InstancedMesh Draw Call (10 mobile / 20 desktop)
+    // Ring-buffer 18-point Engine Trail update (skipped cleanly in Light Quality or Cockpit Cam)
+    trailObj.line.visible = active && !isLightQuality && !isCockpitCam && !phys.exploding;
+    if (trailObj.line.visible) {
+      phys.trailSampleTimer += delta;
+      if (phys.trailSampleTimer >= 0.024) {
+        phys.trailSampleTimer = 0;
+        _vTrail.set(0, -0.003, 0.085).applyQuaternion(phys.shipQuat).add(phys.pos);
+        const arr = trailObj.positions;
+        for (let i = TRAIL_POINTS - 1; i > 0; i -= 1) {
+          const dst = i * 3;
+          const src = (i - 1) * 3;
+          arr[dst] = arr[src] ?? 0;
+          arr[dst + 1] = arr[src + 1] ?? 0;
+          arr[dst + 2] = arr[src + 2] ?? 0;
+        }
+        arr[0] = _vTrail.x;
+        arr[1] = _vTrail.y;
+        arr[2] = _vTrail.z;
+        trailObj.attr.needsUpdate = true;
+
+        _tmpColor.set(shipThemeColor);
+        if (isBoost) _tmpColor.lerp(_whiteColor, 0.45);
+        trailObj.mat.color.copy(_tmpColor);
+        trailObj.mat.opacity = isBoost ? 0.95 : 0.72;
+      }
+    }
+
+    // 5. Update Active Meteors in ONE InstancedMesh Draw Call (0 light / 10 mobile / 20 desktop)
     const metInst = meteorsInstancedRef.current;
     const pool = laserPoolRef.current;
 
     if (metInst) {
+      metInst.visible = active && !isLightQuality;
       metInst.count = activeMeteorCount;
       for (let i = 0; i < activeMeteorCount; i += 1) {
         let mx = (meteorsData.px[i] ?? 0) + (meteorsData.vx[i] ?? 0) * delta;
@@ -1037,6 +1363,10 @@ export function RocketFlightActor({
               const hitR = LASER_METEOR_PAD + mScale;
               if (slot.pos.distanceToSquared(_v3) <= hitR * hitR) {
                 slot.active = false;
+                phys.destroyedMeteors += 1;
+                if (phys.destroyedMeteors === 5) {
+                  onMeteorDestroyed?.();
+                }
                 // Trigger pooled quick mini-flash at impact point (if no full crash active)
                 if (!phys.exploding && explosionGroupRef.current && flashMeshRef.current) {
                   explosionGroupRef.current.position.copy(_v3);
@@ -1114,23 +1444,33 @@ export function RocketFlightActor({
       );
     }
 
-    // 9. Close Chase Camera (also stays framing explosion nicely on crash)
-    _euler.set(phys.pitch, phys.yaw, phys.bank, 'YXZ');
-    _quat.setFromEuler(_euler);
-    _v1.set(0, 0, -1).applyQuaternion(_quat).normalize();
+    // 9. Third-Person Chase Camera vs Cockpit First-Person Camera
+    _v1.set(0, 0, -1).applyQuaternion(phys.shipQuat).normalize();
 
     const speedMag = phys.vel.length();
     const speedRatio = Math.min(1, speedMag / BOOST_MAX_SPEED);
-    const followDist = (phys.exploding ? 1.15 : 0.56) + speedRatio * 0.16;
-    _camOffset.set(0, 0.18 + speedRatio * 0.04, followDist).applyAxisAngle(_upAxis, phys.yaw);
 
-    _desiredCamPos.copy(phys.pos).add(_camOffset);
-    _desiredLookAt.copy(phys.pos).addScaledVector(_v1, 0.95);
+    if (isCockpitCam && !phys.exploding) {
+      _desiredCamPos.copy(phys.pos).addScaledVector(_v1, 0.14);
+      camera.position.copy(_desiredCamPos);
+      camera.quaternion.copy(phys.shipQuat);
+    } else {
+      const followDist = (phys.exploding ? 1.15 : 0.56) + speedRatio * 0.16;
+      _vSide.set(0, 1, 0).applyQuaternion(phys.shipQuat);
+      _camOffset
+        .copy(_v1)
+        .multiplyScalar(-followDist)
+        .addScaledVector(_vSide, 0.18 + speedRatio * 0.04);
 
-    const camDamp = prefersReducedMotion ? 1 : 1 - Math.exp(-7.8 * delta);
-    camera.position.lerp(_desiredCamPos, camDamp);
-    _currentLookAt.lerp(_desiredLookAt, prefersReducedMotion ? 1 : 1 - Math.exp(-10.5 * delta));
-    camera.lookAt(_currentLookAt);
+      _desiredCamPos.copy(phys.pos).add(_camOffset);
+      _desiredLookAt.copy(phys.pos).addScaledVector(_v1, 0.95);
+
+      const camDamp = prefersReducedMotion ? 1 : 1 - Math.exp(-7.8 * delta);
+      camera.position.lerp(_desiredCamPos, camDamp);
+      camera.up.lerp(_vSide, prefersReducedMotion ? 1 : 1 - Math.exp(-6.5 * delta)).normalize();
+      _currentLookAt.lerp(_desiredLookAt, prefersReducedMotion ? 1 : 1 - Math.exp(-10.5 * delta));
+      camera.lookAt(_currentLookAt);
+    }
 
     // Subtle Warp FOV transition when Boost (Shift / Touch TURBO) is held (only updates projection matrix while interpolating)
     if (camera instanceof THREE.PerspectiveCamera) {
@@ -1152,9 +1492,78 @@ export function RocketFlightActor({
       spaceAudio.updateEngine(speedRatio, isBoost);
     }
 
-    // 10. Zero-SetState Bottom-Center Telemetry HUD (Speed KM/H + RPM + Bar throttled at 100ms) + 2D Target Lock
+    // Solar Critical Heat Proximity Vignette & Warning (pure DOM ref opacity)
     const hud = flightHudRefs?.current;
+    const sunDistSq = phys.pos.lengthSq();
+    if (!phys.exploding && sunDistSq < SOLAR_HEAT_WARN_SQ) {
+      phys.enteredSolarHeat = true;
+      const sunDist = Math.sqrt(Math.max(0.1, sunDistSq));
+      const heatRatio = Math.min(1, Math.max(0.18, (4.6 - sunDist) / 2.2));
+      if (hud?.solarVignette) hud.solarVignette.style.opacity = heatRatio.toFixed(2);
+      if (hud?.solarWarningBanner && !phys.solarWarnVisible) {
+        phys.solarWarnVisible = true;
+        hud.solarWarningBanner.style.opacity = '1';
+      }
+    } else {
+      if (phys.solarWarnVisible) {
+        phys.solarWarnVisible = false;
+        if (hud?.solarVignette) hud.solarVignette.style.opacity = '0';
+        if (hud?.solarWarningBanner) hud.solarWarningBanner.style.opacity = '0';
+      }
+      if (phys.enteredSolarHeat && !phys.exploding && sunDistSq > SOLAR_HEAT_SAFE_SQ) {
+        phys.enteredSolarHeat = false;
+        onSurviveSolarHeat?.();
+      }
+    }
+
+    // 10. Zero-SetState Telemetry HUD (Speed KM/H + RPM + Bar + Mini-Radar 80-100ms) + Target Lock
     const nowMs = performance.now();
+    if (hud && nowMs - phys.lastRadarTime > 80) {
+      phys.lastRadarTime = nowMs;
+      const shipHeading = Math.atan2(_v1.x, -_v1.z);
+      const cosH = Math.cos(-shipHeading);
+      const sinH = Math.sin(-shipHeading);
+      const radarRadiusPx = isMobile ? 35 : 40;
+
+      for (let i = 0; i < celestialBodiesData.length; i += 1) {
+        const body = celestialBodiesData[i];
+        if (!body) continue;
+        const dot = hud.radarDots[body.id];
+        const bPos = bodyPositionsRef.current[body.id];
+        if (!dot || !bPos) continue;
+        const dx = bPos.x - phys.pos.x;
+        const dz = bPos.z - phys.pos.z;
+        const rx = dx * cosH - dz * sinH;
+        const rz = dx * sinH + dz * cosH;
+        let px = (rx / RADAR_MAX_WORLD) * radarRadiusPx;
+        let py = (rz / RADAR_MAX_WORLD) * radarRadiusPx;
+        const mag = Math.hypot(px, py);
+        if (mag > radarRadiusPx && mag > 0.001) {
+          const clampRatio = radarRadiusPx / mag;
+          px *= clampRatio;
+          py *= clampRatio;
+        }
+        dot.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+      }
+
+      const vDot = hud.radarDots.voyager;
+      if (vDot && voyagerPosRef) {
+        const dx = voyagerPosRef.current.x - phys.pos.x;
+        const dz = voyagerPosRef.current.z - phys.pos.z;
+        const rx = dx * cosH - dz * sinH;
+        const rz = dx * sinH + dz * cosH;
+        let px = (rx / RADAR_MAX_WORLD) * radarRadiusPx;
+        let py = (rz / RADAR_MAX_WORLD) * radarRadiusPx;
+        const mag = Math.hypot(px, py);
+        if (mag > radarRadiusPx && mag > 0.001) {
+          const clampRatio = radarRadiusPx / mag;
+          px *= clampRatio;
+          py *= clampRatio;
+        }
+        vDot.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+      }
+    }
+
     const shouldRefreshHud = nowMs - phys.lastHudTime > 100;
     if (shouldRefreshHud) {
       phys.lastHudTime = nowMs;
@@ -1185,9 +1594,9 @@ export function RocketFlightActor({
       }
     }
 
-    // Target Lock detection across the 10 celestial bodies
+    // Target Lock detection across the 10 celestial bodies + Voyager Probe Easter Egg
     camera.getWorldDirection(_camForward);
-    let bestTargetId: CelestialBodyId | null = null;
+    let bestTargetId: string | null = null;
     let bestNdcDistSq = TARGET_LOCK_NDC_RADIUS_SQ;
     let bestNdcX = 0;
     let bestNdcY = 0;
@@ -1212,6 +1621,23 @@ export function RocketFlightActor({
         bestNdcX = _projVec.x;
         bestNdcY = _projVec.y;
         bestBodyDistSq = _diff.copy(phys.pos).sub(bodyPos).lengthSq();
+      }
+    }
+
+    if (voyagerPosRef) {
+      _toBody.copy(voyagerPosRef.current).sub(camera.position);
+      if (_toBody.dot(_camForward) > 0.25) {
+        _projVec.copy(voyagerPosRef.current).project(camera);
+        if (_projVec.z >= -1 && _projVec.z < 1) {
+          const vNdcSq = _projVec.x * _projVec.x + _projVec.y * _projVec.y;
+          if (vNdcSq <= Math.min(bestNdcDistSq, VOYAGER_LOCK_RADIUS_SQ)) {
+            bestNdcDistSq = vNdcSq;
+            bestTargetId = 'voyager';
+            bestNdcX = _projVec.x;
+            bestNdcY = _projVec.y;
+            bestBodyDistSq = _diff.copy(phys.pos).sub(voyagerPosRef.current).lengthSq();
+          }
+        }
       }
     }
 
@@ -1244,8 +1670,14 @@ export function RocketFlightActor({
         }
 
         if (hud.lockLabel && (shouldRefreshHud || lockChanged)) {
-          const bodyConfig = celestialBodiesMap.get(bestTargetId);
-          const shortName = (bodyConfig?.shortName[locale] ?? bestTargetId).toUpperCase();
+          const bodyConfig =
+            bestTargetId !== 'voyager'
+              ? celestialBodiesMap.get(bestTargetId as CelestialBodyId)
+              : undefined;
+          const shortName =
+            bestTargetId === 'voyager'
+              ? 'VOYAGER'
+              : (bodyConfig?.shortName[locale] ?? bestTargetId).toUpperCase();
           const distUnits = Math.round(Math.sqrt(bestBodyDistSq) * 10);
           const nextLockStr = `${shortName} • ${distUnits}u`;
           if (nextLockStr !== phys.lastLockStr) {
@@ -1263,7 +1695,8 @@ export function RocketFlightActor({
 
   return (
     <>
-      <group ref={rocketRootRef} visible={active}>
+      <primitive object={trailObj.line} />
+      <group ref={rocketRootRef} visible={active && !isCockpitCam}>
         <primitive object={normalizedCraft} />
 
         {/* Lightweight Additive Exhaust Thruster Cone */}

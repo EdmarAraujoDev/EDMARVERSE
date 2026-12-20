@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../App';
 import { spaceAudio } from '../audio/spaceAudio';
+import { DevTerminal } from '../components/dev/DevTerminal';
 import { HeroLanding } from '../components/hero/HeroLanding';
 import { TopNavbar } from '../components/navigation/TopNavbar';
+import { RecruiterSummaryModal } from '../components/panels/RecruiterSummaryModal';
 import {
   FlightFighterHud,
   type FlightHudDomRefs,
@@ -307,8 +309,11 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
         rpmText: null,
         rpmBarMask: null,
         impactBanner: null,
+        solarVignette: null,
+        solarWarningBanner: null,
         lockBox: null,
         lockLabel: null,
+        radarDots: {} as Record<string, HTMLSpanElement | null>,
       } satisfies FlightHudDomRefs,
     };
 
@@ -320,6 +325,8 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     expect(screen.getByText('KM/H')).toBeInTheDocument();
     expect(screen.getByText('0800 RPM')).toBeInTheDocument();
     expect(screen.getByText('IMPACTO DETECTADO — REPOSICIONANDO...')).toBeInTheDocument();
+    expect(screen.getByText('ALERTA: TEMPERATURA CRÍTICA')).toBeInTheDocument();
+    expect(screen.getByLabelText('Radar orbital 2D')).toBeInTheDocument();
     expect(screen.getByText('ALVO TRAVADO')).toBeInTheDocument();
     expect(screen.getByText('MARTE — PROJETOS E DESENVOLVIMENTO')).toBeInTheDocument();
     expect(screen.getByText('Pressione [F] para abrir detalhes')).toBeInTheDocument();
@@ -327,7 +334,21 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     expect(hudRefs.current.rpmText).not.toBeNull();
     expect(hudRefs.current.rpmBarMask).not.toBeNull();
     expect(hudRefs.current.impactBanner).not.toBeNull();
+    expect(hudRefs.current.solarVignette).not.toBeNull();
+    expect(hudRefs.current.solarWarningBanner).not.toBeNull();
     expect(hudRefs.current.lockBox).not.toBeNull();
+    expect(hudRefs.current.radarDots.voyager).not.toBeNull();
+
+    // Voyager Easter Egg lock message
+    rerender(<FlightFighterHud locale="pt" lockedBodyId="voyager" hudRefs={hudRefs} />);
+    expect(
+      screen.getByText('SONDA VOYAGER DETECTADA — Sinal direto para Edmar Araújo'),
+    ).toBeInTheDocument();
+
+    // Cinema mode hides all HUD overlays cleanly
+    rerender(<FlightFighterHud locale="pt" lockedBodyId="mars" hudRefs={hudRefs} isCinemaMode />);
+    expect(screen.queryByText('ALVO TRAVADO')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Radar orbital 2D')).not.toBeInTheDocument();
 
     rerender(<FlightFighterHud locale="pt" lockedBodyId={null} hudRefs={hudRefs} />);
     expect(screen.queryByText('ALVO TRAVADO')).not.toBeInTheDocument();
@@ -375,6 +396,7 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
         turbo: false,
         fire: false,
         firePending: false,
+        rollRequest: 0,
       } satisfies TouchFlightInputState,
     };
     const onOpenLockedBody = vi.fn();
@@ -460,5 +482,89 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Sair do Modo Foguete/i }));
     expect(onExitFlight).toHaveBeenCalledTimes(1);
+  });
+
+  it('executes DevTerminal commands and isolates keyboard shortcuts while terminal input is focused', () => {
+    const onGotoBody = vi.fn();
+    const onStartFlight = vi.fn();
+    const onToggleTour = vi.fn();
+    const onOpenCv = vi.fn();
+    const onToggleWireframe = vi.fn();
+    const onClose = vi.fn();
+    const parentHotkeySpy = vi.fn();
+
+    render(
+      <div onKeyDown={parentHotkeySpy}>
+        <DevTerminal
+          isOpen
+          locale="pt"
+          isWireframeMode={false}
+          isAutoTourActive={false}
+          onClose={onClose}
+          onGotoBody={onGotoBody}
+          onStartFlight={onStartFlight}
+          onToggleTour={onToggleTour}
+          onOpenCv={onOpenCv}
+          onToggleWireframe={onToggleWireframe}
+        />
+      </div>,
+    );
+
+    const input = screen.getByLabelText('Comando do terminal');
+    fireEvent.keyDown(input, { key: 'h', code: 'KeyH' });
+    fireEvent.keyDown(input, { key: 'x', code: 'KeyX' });
+    expect(parentHotkeySpy).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: 'goto jupiter' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(onGotoBody).toHaveBeenCalledWith('jupiter');
+
+    fireEvent.change(input, { target: { value: 'fly' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(onStartFlight).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(input, { target: { value: 'tour' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(onToggleTour).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(input, { target: { value: 'cv' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(onOpenCv).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(input, { target: { value: 'wireframe' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(onToggleWireframe).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(input, { target: { value: 'exit' } });
+    fireEvent.submit(input.closest('form')!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('displays discreet WebGL fallback notice inside RecruiterSummaryModal and tracks explored projects', async () => {
+    const { unmount } = render(
+      <RecruiterSummaryModal isOpen locale="pt" webglUnavailableNotice onClose={vi.fn()} />,
+    );
+    expect(screen.getByText(/WebGL indisponível neste dispositivo/i)).toBeInTheDocument();
+    unmount();
+
+    // Test App Exploration counter (Explorados: 0/6 -> 1/6) & Cinema/Performance toggle in 3D view
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Explorar Universo 3D/i }));
+    await waitFor(
+      () => {
+        expect(screen.getByText('Explorados: 0/6')).toBeInTheDocument();
+      },
+      { timeout: 2500 },
+    );
+
+    const recruiterBtns = screen.getAllByRole('button', { name: /Resumo \/ CV/i });
+    fireEvent.click(recruiterBtns[recruiterBtns.length - 1]!);
+    const liveBtns = screen.getAllByRole('link', { name: /Acessar Site/i });
+    fireEvent.click(liveBtns[0]!);
+
+    await waitFor(() => {
+      expect(screen.getByText('Explorados: 1/6')).toBeInTheDocument();
+      expect(screen.getByText('Primeiro Projeto Explorado (1/6)')).toBeInTheDocument();
+    });
   });
 });
