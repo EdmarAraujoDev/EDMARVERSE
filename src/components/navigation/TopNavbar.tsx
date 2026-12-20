@@ -59,11 +59,12 @@ export function TopNavbar({
 
   return (
     <header
+      data-ui="true"
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
-      className="fixed inset-x-0 top-0 z-40 border-b border-white/12 bg-[#080d1a]/90 px-3 py-2.5 xl:px-4 2xl:px-6"
+      className="fixed inset-x-0 top-0 z-[45] border-b border-white/12 bg-[#080d1a]/92 px-3 py-2.5 xl:px-4 2xl:px-6"
     >
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 2xl:gap-3">
+      <div className="relative mx-auto flex max-w-[1440px] items-center justify-between gap-2 2xl:gap-3">
         {/* Left: Minimalist Orbital Icon + Title & Subtitle */}
         <button
           type="button"
@@ -139,59 +140,6 @@ export function TopNavbar({
                   className={`h-3 w-3 transition-transform ${celestialMenuOpen ? 'rotate-180' : ''}`}
                 />
               </button>
-
-              {celestialMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label={
-                    locale === 'pt' ? 'Sistema Solar (10 Corpos)' : 'Solar System (10 Bodies)'
-                  }
-                  className="absolute right-0 mt-2.5 w-80 rounded-2xl p-2 hud-glass grid grid-cols-1 gap-1 shadow-2xl"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleNavClick('home')}
-                    className="flex items-center justify-between rounded-xl px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-white/10 transition-colors"
-                  >
-                    <span>{strings.backToOverview}</span>
-                    <span className="font-mono text-[10px] text-slate-400">ESC</span>
-                  </button>
-                  <div className="my-0.5 border-t border-white/10" />
-                  {celestialBodiesData.map((body) => {
-                    const active = selectedBody === body.id;
-                    return (
-                      <button
-                        key={body.id}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => handleBodyPick(body.id)}
-                        className={`flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left text-xs transition-colors ${
-                          active
-                            ? 'bg-sky-500/25 text-white border border-sky-400/45'
-                            : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full shrink-0"
-                            style={{
-                              backgroundColor: body.primaryColor,
-                              boxShadow: `0 0 8px ${body.atmosphereColor}`,
-                            }}
-                          />
-                          <span className="font-semibold text-white shrink-0">
-                            {body.name[locale]}
-                          </span>
-                        </span>
-                        <span className="truncate text-[11px] text-slate-300">
-                          {body.sectionTitle[locale]}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </div>
 
             <button
@@ -321,6 +269,56 @@ export function TopNavbar({
           </button>
         </div>
       </div>
+
+      {/* Celestial selector menu anchored to header container (works on tablet & desktop) */}
+      {celestialMenuOpen && (
+        <div
+          role="menu"
+          aria-label={locale === 'pt' ? 'Sistema Solar (10 Corpos)' : 'Solar System (10 Bodies)'}
+          className="fixed right-3 sm:right-6 top-[60px] z-50 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl p-2 hud-glass grid grid-cols-1 gap-1 shadow-2xl"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => handleNavClick('home')}
+            className="flex items-center justify-between rounded-xl px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-white/10 transition-colors"
+          >
+            <span>{strings.backToOverview}</span>
+            <span className="font-mono text-[10px] text-slate-400">ESC</span>
+          </button>
+          <div className="my-0.5 border-t border-white/10" />
+          {celestialBodiesData.map((body) => {
+            const active = selectedBody === body.id;
+            return (
+              <button
+                key={body.id}
+                type="button"
+                role="menuitem"
+                onClick={() => handleBodyPick(body.id)}
+                className={`flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left text-xs transition-colors ${
+                  active
+                    ? 'bg-sky-500/25 text-white border border-sky-400/45'
+                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: body.primaryColor,
+                      boxShadow: `0 0 8px ${body.atmosphereColor}`,
+                    }}
+                  />
+                  <span className="font-semibold text-white shrink-0">{body.name[locale]}</span>
+                </span>
+                <span className="truncate text-[11px] text-slate-300">
+                  {body.sectionTitle[locale]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Tablet/Mobile Drawer Menu */}
       {mobileMenuOpen && (

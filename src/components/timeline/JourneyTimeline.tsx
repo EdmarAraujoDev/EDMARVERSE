@@ -127,10 +127,11 @@ export function JourneyTimeline({
 
   return (
     <section
+      data-ui="true"
       aria-label={strings.timelineLabel}
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
-      className="pointer-events-none fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100vw-1.5rem)] md:w-[min(640px,calc(100vw-25rem))] lg:w-[min(700px,calc(100vw-26rem))]"
+      className="pointer-events-none fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-10 w-[calc(100vw-1.5rem)] md:w-[min(640px,calc(100vw-25rem))] lg:w-[min(700px,calc(100vw-26rem))]"
     >
       {/* Selected Milestone Detail Popover */}
       <AnimatePresence>

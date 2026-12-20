@@ -129,11 +129,16 @@ interface SolarSystemStageProps {
 
 const INNER_ORBIT_IDS = new Set<CelestialBodyId>(['mercury', 'venus', 'earth', 'mars']);
 
+function isUiInteractionTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest('[data-ui], a, button, [role="button"]'));
+}
+
 function SolarSystemStage({
   locale,
   perf,
   selectedBody,
-  activeContextBody,
+  activeContextBody: _activeContextBody,
   hoveredBody,
   isDetailDrawerOpen,
   isFlightMode,
@@ -306,13 +311,22 @@ function SolarSystemStage({
       return firstHit ? ((firstHit.object.userData.bodyId as CelestialBodyId) ?? null) : null;
     };
 
+    const clearHover = () => {
+      if (lastHoveredRef.current !== null) {
+        lastHoveredRef.current = null;
+        onHoverBodyChange?.(null);
+        domEl.style.cursor = 'auto';
+      }
+    };
+
     const onPointerMove = (event: PointerEvent) => {
-      if (isFlightMode || isOrbitDraggingRef.current) {
-        if (lastHoveredRef.current !== null) {
-          lastHoveredRef.current = null;
-          onHoverBodyChange?.(null);
-          domEl.style.cursor = 'auto';
-        }
+      if (
+        isFlightMode ||
+        isDetailDrawerOpen ||
+        isOrbitDraggingRef.current ||
+        isUiInteractionTarget(event.target)
+      ) {
+        clearHover();
         return;
       }
 
@@ -329,12 +343,13 @@ function SolarSystemStage({
     };
 
     const onPointerDown = (event: PointerEvent) => {
+      if (isDetailDrawerOpen || isUiInteractionTarget(event.target)) return;
       pointerDownX = event.clientX;
       pointerDownY = event.clientY;
     };
 
     const onPointerUp = (event: PointerEvent) => {
-      if (isFlightMode) return;
+      if (isFlightMode || isDetailDrawerOpen || isUiInteractionTarget(event.target)) return;
       const dx = event.clientX - pointerDownX;
       const dy = event.clientY - pointerDownY;
       if (dx * dx + dy * dy > 36) return;
@@ -346,11 +361,7 @@ function SolarSystemStage({
     };
 
     const onPointerLeave = () => {
-      if (lastHoveredRef.current !== null) {
-        lastHoveredRef.current = null;
-        onHoverBodyChange?.(null);
-        domEl.style.cursor = 'auto';
-      }
+      clearHover();
     };
 
     domEl.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -365,7 +376,15 @@ function SolarSystemStage({
       domEl.removeEventListener('pointerleave', onPointerLeave);
       domEl.style.cursor = 'auto';
     };
-  }, [camera, gl, isFlightMode, onHoverBodyChange, onSelectBody, proxyHitboxes]);
+  }, [
+    camera,
+    gl,
+    isDetailDrawerOpen,
+    isFlightMode,
+    onHoverBodyChange,
+    onSelectBody,
+    proxyHitboxes,
+  ]);
 
   // Initial deterministic placement before first frame
   useEffect(() => {
@@ -546,10 +565,6 @@ function SolarSystemStage({
     ? (celestialBodiesMap.get(selectedBody)?.radius ?? 0.7) * (perf.isMobile ? 0.84 : 1)
     : 1;
 
-  const showSunPill =
-    selectedBody === 'sun' ||
-    (selectedBody === null && activeContextBody === 'sun' && !hoveredBody);
-
   return (
     <>
       {/* Single-Draw-Call Consolidated Elliptical Orbits for all 8 Planets */}
@@ -563,8 +578,7 @@ function SolarSystemStage({
         isAnimating={isAnimating}
         isMobile={perf.isMobile}
         isSelected={selectedBody === 'sun'}
-        isHovered={hoveredBody === 'sun'}
-        showPill={showSunPill}
+        isHovered={hoveredBody === 'sun' && !isDetailDrawerOpen}
         pillLabel={locale === 'pt' ? 'SOL — EDMAR ARAÚJO' : 'SUN — EDMAR ARAÚJO'}
         onSelectSun={() => onSelectBody('sun')}
       />
@@ -576,7 +590,7 @@ function SolarSystemStage({
           asset={models[body.id]}
           locale={locale}
           isSelected={selectedBody === body.id}
-          isHovered={hoveredBody === body.id}
+          isHovered={hoveredBody === body.id && !isDetailDrawerOpen}
           isMobile={perf.isMobile}
           handlesMapRef={handlesMapRef}
           onSelect={onSelectBody}
@@ -705,7 +719,8 @@ export function SolarSystemCanvas({
             gl.shadowMap.enabled = false;
             onWebglContextDetected?.(gl.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL');
           }}
-          onPointerMissed={() => {
+          onPointerMissed={(event) => {
+            if (isDetailDrawerOpen || isUiInteractionTarget(event.target)) return;
             if (!isFlightMode && selectedBody) {
               onClearSelection();
             }

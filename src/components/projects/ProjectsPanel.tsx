@@ -65,7 +65,10 @@ export function ProjectsPanel({ locale, onClose }: ProjectsPanelProps) {
   const strings = uiStrings[locale];
 
   return (
-    <div className="pointer-events-none fixed inset-x-3 top-20 bottom-24 md:inset-x-6 md:bottom-[120px] z-30 flex items-center justify-center">
+    <div
+      data-ui="true"
+      className="pointer-events-none fixed inset-x-3 top-20 bottom-4 sm:bottom-6 md:inset-x-6 z-40 flex items-center justify-center"
+    >
       <motion.section
         initial={{ opacity: 0, scale: 0.96, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}

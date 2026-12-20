@@ -162,22 +162,24 @@ export const PlanetMesh = memo(function PlanetMesh({
           />
         </sprite>
 
-        {/* Floating Pill ONLY when Hovered or Selected */}
-        {(isHovered || isSelected) && (
+        {/* Floating Pill exclusively on Hover */}
+        {isHovered && (
           <Html
             center
             position={[0, -radius * 1.6, 0]}
             distanceFactor={isMobile ? 20 : 18}
-            zIndexRange={[10, 0]}
+            zIndexRange={[8, 0]}
+            style={{ pointerEvents: 'none' }}
           >
             <button
               type="button"
+              data-ui="true"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
                 onSelect(planet.id);
               }}
-              className="whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold tracking-wider text-white hud-glass-subtle shadow-lg"
+              className="pointer-events-auto whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold tracking-wider text-white hud-glass-subtle shadow-lg"
             >
               <span
                 className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"

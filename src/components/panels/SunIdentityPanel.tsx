@@ -21,7 +21,10 @@ export function SunIdentityPanel({
   const strings = uiStrings[locale];
 
   return (
-    <div className="pointer-events-none fixed inset-x-3 top-20 bottom-24 md:inset-x-6 md:bottom-[120px] z-30 flex items-center justify-center">
+    <div
+      data-ui="true"
+      className="pointer-events-none fixed inset-x-3 top-20 bottom-4 sm:bottom-6 md:inset-x-6 z-40 flex items-center justify-center"
+    >
       <motion.section
         initial={{ opacity: 0, scale: 0.96, y: 14 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -29,9 +32,9 @@ export function SunIdentityPanel({
         onPointerDown={(e) => e.stopPropagation()}
         onWheel={(e) => e.stopPropagation()}
         aria-label="Edmar Araújo"
-        className="pointer-events-auto w-full max-w-[580px] max-h-full overflow-y-auto rounded-3xl hud-glass"
+        className="pointer-events-auto flex w-full max-w-[580px] max-h-full flex-col overflow-hidden rounded-3xl hud-glass"
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/40 bg-orange-500/20 text-amber-300 shadow-glow-solar">
               <Sun className="h-5 w-5" />
@@ -53,7 +56,7 @@ export function SunIdentityPanel({
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
           <p className="text-sm italic text-amber-100/90">“{profileData.subTagline[locale]}”</p>
           <p className="text-xs sm:text-sm leading-relaxed text-slate-200">
             {profileData.about.summary[locale]}

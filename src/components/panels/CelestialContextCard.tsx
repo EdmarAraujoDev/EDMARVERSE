@@ -60,10 +60,11 @@ export function CelestialContextCard({
 
   return (
     <aside
+      data-ui="true"
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
       aria-label={headerLabel}
-      className="fixed left-3 sm:left-6 top-[68px] sm:top-[76px] z-20 w-[calc(100vw-1.5rem)] max-w-[336px] rounded-2xl p-4 hud-glass transition-all"
+      className="pointer-events-auto fixed left-3 sm:left-6 top-[68px] sm:top-[76px] z-10 w-[calc(100vw-1.5rem)] max-w-[336px] rounded-2xl p-4 hud-glass transition-all"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">

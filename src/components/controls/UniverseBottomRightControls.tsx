@@ -53,14 +53,15 @@ export function UniverseBottomRightControls({
 
   return (
     <div
+      data-ui="true"
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
-      className="fixed bottom-3 sm:bottom-4 right-3 sm:right-6 z-30 flex flex-col items-end gap-2"
+      className="pointer-events-none fixed bottom-3 sm:bottom-4 right-3 sm:right-6 z-10 flex flex-col items-end gap-2"
     >
       {/* Compact Square Directional D-Pad (Desktop & Tablet, hidden during Flight Mode) */}
       {!isFlightMode && (
         <div
-          className="hidden sm:flex relative h-[92px] w-[92px] items-center justify-center rounded-2xl hud-glass"
+          className="pointer-events-auto hidden sm:flex relative h-[92px] w-[92px] items-center justify-center rounded-2xl hud-glass"
           aria-label={
             locale === 'pt' ? 'Controles direcionais de câmera' : 'Directional camera controls'
           }
@@ -129,7 +130,7 @@ export function UniverseBottomRightControls({
         role="switch"
         aria-checked={showConstellations}
         onClick={onToggleConstellations}
-        className="inline-flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-[11px] font-medium text-slate-200 hud-glass-subtle hover:border-sky-400/40 hover:text-white transition-colors"
+        className="pointer-events-auto inline-flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-[11px] font-medium text-slate-200 hud-glass-subtle hover:border-sky-400/40 hover:text-white transition-colors"
       >
         <Network className="h-3.5 w-3.5 text-slate-300" />
         <span className="hidden sm:inline">
@@ -153,7 +154,7 @@ export function UniverseBottomRightControls({
       <button
         type="button"
         onClick={onOpenTechnicalOverview}
-        className="font-mono text-[10px] tracking-wide text-slate-400 hover:text-sky-300 transition-colors"
+        className="pointer-events-auto font-mono text-[10px] tracking-wide text-slate-400 hover:text-sky-300 transition-colors"
         title={locale === 'pt' ? 'Abrir Technical Overview' : 'Open Technical Overview'}
       >
         <span ref={telemetryTextRef}>60 FPS | {webglVersion} | Three.js</span>

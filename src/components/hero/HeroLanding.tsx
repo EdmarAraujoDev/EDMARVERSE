@@ -17,14 +17,23 @@ import type { Locale } from '../../types/portfolio';
 export type HeroNavigationTarget = 'overview' | 'about' | 'journey' | 'projects' | 'contact';
 
 interface HeroLandingProps {
+  isVisible: boolean;
   locale: Locale;
   isExiting: boolean;
   onExplore3D: (target?: HeroNavigationTarget) => void;
   onToggleLocale: () => void;
 }
 
-export function HeroLanding({ locale, isExiting, onExplore3D, onToggleLocale }: HeroLandingProps) {
+export function HeroLanding({
+  isVisible,
+  locale,
+  isExiting,
+  onExplore3D,
+  onToggleLocale,
+}: HeroLandingProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  if (!isVisible) return null;
 
   const navItems: Array<{ id: HeroNavigationTarget; label: string; isActive?: boolean }> = [
     { id: 'overview', label: locale === 'pt' ? 'Início' : 'Home', isActive: true },
@@ -88,9 +97,12 @@ export function HeroLanding({ locale, isExiting, onExplore3D, onToggleLocale }: 
 
   return (
     <div
+      data-ui="true"
       aria-label={locale === 'pt' ? 'Capa inicial — Edmar Araújo' : 'Landing page — Edmar Araújo'}
       className={`fixed inset-0 z-50 min-h-screen overflow-y-auto bg-[#07090F] text-slate-100 transition-all duration-[380ms] ease-out ${
-        isExiting ? 'pointer-events-none opacity-0 scale-[1.02]' : 'opacity-100 scale-100'
+        isExiting
+          ? 'pointer-events-none opacity-0 scale-[1.02]'
+          : 'pointer-events-auto opacity-100 scale-100'
       }`}
       style={{
         backgroundImage:
@@ -148,14 +160,14 @@ export function HeroLanding({ locale, isExiting, onExplore3D, onToggleLocale }: 
           {/* Center: Clean section links */}
           <nav
             aria-label={locale === 'pt' ? 'Navegação inicial' : 'Hero navigation'}
-            className="hidden md:flex items-center gap-6"
+            className="hidden md:flex items-center gap-3 lg:gap-6"
           >
             {navItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
-                className={`text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] rounded px-1 py-0.5 ${
+                className={`whitespace-nowrap shrink-0 text-xs lg:text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00] rounded px-1 py-0.5 ${
                   item.isActive ? 'text-[#FF7A00]' : 'text-slate-300 hover:text-white'
                 }`}
               >

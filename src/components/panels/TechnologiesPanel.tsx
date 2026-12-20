@@ -54,6 +54,7 @@ export function TechnologiesPanel({
 
   return (
     <motion.section
+      data-ui="true"
       initial={{ opacity: 0, x: -36 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -36 }}
@@ -61,7 +62,7 @@ export function TechnologiesPanel({
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
       aria-label={strings.constellationsLabel}
-      className="fixed left-3 top-20 bottom-24 md:bottom-[120px] z-30 w-[calc(100vw-1.5rem)] sm:w-[490px] lg:w-[560px] flex flex-col rounded-3xl hud-glass overflow-hidden"
+      className="pointer-events-auto fixed left-3 top-20 bottom-4 sm:bottom-6 z-40 w-[calc(100vw-1.5rem)] sm:w-[490px] lg:w-[560px] flex flex-col rounded-3xl hud-glass overflow-hidden"
     >
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
         <div className="flex items-center gap-3">

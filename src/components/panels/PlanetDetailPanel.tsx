@@ -116,6 +116,7 @@ export function PlanetDetailPanel({
 
   return (
     <motion.aside
+      data-ui="true"
       initial={{ opacity: 0, x: 42 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 42 }}
@@ -123,7 +124,7 @@ export function PlanetDetailPanel({
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
       aria-label={`${planet.name[locale]} — ${planet.sectionTitle[locale]}`}
-      className="fixed right-3 top-20 bottom-24 md:bottom-[120px] z-30 w-[calc(100vw-1.5rem)] sm:w-[460px] lg:w-[540px] flex flex-col rounded-3xl hud-glass overflow-hidden"
+      className="pointer-events-auto fixed right-3 top-20 bottom-4 sm:bottom-6 z-40 w-[calc(100vw-1.5rem)] sm:w-[460px] lg:w-[540px] flex flex-col rounded-3xl hud-glass overflow-hidden"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
@@ -326,7 +327,7 @@ export function PlanetDetailPanel({
                       <a
                         href={proj.liveUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/25"
                       >
                         <span>Site</span>
@@ -337,7 +338,7 @@ export function PlanetDetailPanel({
                       <a
                         href={proj.repoUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10"
                       >
                         <span>GitHub</span>

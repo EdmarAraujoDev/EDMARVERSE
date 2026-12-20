@@ -23,7 +23,10 @@ export function ContactPanel({ locale, onClose }: ContactPanelProps) {
   const strings = uiStrings[locale];
 
   return (
-    <div className="pointer-events-none fixed inset-x-3 top-20 bottom-24 md:inset-x-6 md:bottom-[146px] z-30 flex items-center justify-center">
+    <div
+      data-ui="true"
+      className="pointer-events-none fixed inset-x-3 top-20 bottom-4 sm:bottom-6 md:inset-x-6 z-40 flex items-center justify-center"
+    >
       <motion.section
         initial={{ opacity: 0, scale: 0.96, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -31,9 +34,9 @@ export function ContactPanel({ locale, onClose }: ContactPanelProps) {
         onPointerDown={(e) => e.stopPropagation()}
         onWheel={(e) => e.stopPropagation()}
         aria-label={strings.contactLabel}
-        className="pointer-events-auto w-full max-w-[540px] max-h-full overflow-y-auto rounded-3xl hud-glass"
+        className="pointer-events-auto flex w-full max-w-[540px] max-h-full flex-col overflow-hidden rounded-3xl hud-glass"
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-300">
               <Radio className="h-5 w-5" />
@@ -55,7 +58,7 @@ export function ContactPanel({ locale, onClose }: ContactPanelProps) {
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
           <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-3.5 text-xs sm:text-sm text-emerald-100">
             {strings.openToWork}
           </div>

@@ -228,7 +228,7 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
     <OrbitControls
       ref={controlsRef}
       makeDefault
-      enabled={!isFlightMode}
+      enabled={!isFlightMode && !isDetailDrawerOpen}
       enablePan={false}
       enableDamping
       dampingFactor={0.06}

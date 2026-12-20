@@ -12,7 +12,6 @@ interface SunProps {
   isMobile: boolean;
   isSelected: boolean;
   isHovered: boolean;
-  showPill: boolean;
   pillLabel: string;
   onSelectSun: () => void;
 }
@@ -24,7 +23,6 @@ export const Sun = memo(function Sun({
   isMobile,
   isSelected,
   isHovered,
-  showPill,
   pillLabel,
   onSelectSun,
 }: SunProps) {
@@ -68,17 +66,18 @@ export const Sun = memo(function Sun({
         />
       </sprite>
 
-      {/* Floating Pill Badge when Active or Hovered */}
-      {(showPill || isHovered) && (
-        <Html position={[1.28, 0, 0]} center zIndexRange={[10, 0]}>
+      {/* Floating Pill Badge exclusively on hover */}
+      {isHovered && (
+        <Html position={[1.28, 0, 0]} center zIndexRange={[8, 0]} style={{ pointerEvents: 'none' }}>
           <button
             type="button"
+            data-ui="true"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
               onSelectSun();
             }}
-            className="whitespace-nowrap rounded-full px-3.5 py-1 text-[11px] font-semibold tracking-wider text-slate-100 hud-glass-subtle hover:border-amber-300/60 transition-colors"
+            className="pointer-events-auto whitespace-nowrap rounded-full px-3.5 py-1 text-[11px] font-semibold tracking-wider text-slate-100 hud-glass-subtle hover:border-amber-300/60 transition-colors"
           >
             {pillLabel}
           </button>

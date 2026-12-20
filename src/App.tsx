@@ -450,14 +450,13 @@ export function App() {
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#030712] text-slate-100">
-      {showHero && (
-        <HeroLanding
-          locale={locale}
-          isExiting={isHeroExiting}
-          onExplore3D={handleEnterUniverse}
-          onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
-        />
-      )}
+      <HeroLanding
+        isVisible={showHero}
+        locale={locale}
+        isExiting={isHeroExiting}
+        onExplore3D={handleEnterUniverse}
+        onToggleLocale={() => setLocale((prev) => (prev === 'pt' ? 'en' : 'pt'))}
+      />
 
       {hasEnteredUniverse && (
         <>
@@ -596,9 +595,10 @@ export function App() {
                 </div>
 
                 <div
+                  data-ui="true"
                   onPointerDown={(e) => e.stopPropagation()}
                   onWheel={(e) => e.stopPropagation()}
-                  className="fixed bottom-4 left-3 sm:left-6 z-30 flex items-center gap-2.5 rounded-xl px-3.5 py-2 hud-glass text-[11px] text-slate-200"
+                  className="fixed bottom-4 left-3 sm:left-6 z-20 flex items-center gap-2.5 rounded-xl px-3.5 py-2 hud-glass text-[11px] text-slate-200"
                 >
                   <Rocket className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                   <span>
@@ -610,10 +610,11 @@ export function App() {
 
                 {(nearestFlightBodyConfig || flightAtBoundary) && (
                   <div
+                    data-ui="true"
                     onPointerDown={(e) => e.stopPropagation()}
                     onWheel={(e) => e.stopPropagation()}
                     aria-live="polite"
-                    className="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5"
+                    className="fixed bottom-16 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5"
                   >
                     {flightAtBoundary && (
                       <button
