@@ -31,8 +31,8 @@ export const profileData: ProfileData = {
       en: 'Software Engineer',
     },
     subtitle: {
-      pt: 'Desenvolvedor Full Stack especializado em sistemas 3D interativos, APIs e Inteligência Artificial.',
-      en: 'Full Stack Developer focused on interactive 3D systems, APIs, and Artificial Intelligence.',
+      pt: 'Desenvolvedor de Software em formação, com foco em desenvolvimento Full Stack, arquitetura de software, APIs, bancos de dados, integração de sistemas e Inteligência Artificial, criando soluções digitais eficientes, escaláveis e inovadoras.',
+      en: 'Software Developer in training focused on Full Stack development, software architecture, APIs, databases, systems integration, and Artificial Intelligence, building efficient, scalable, and innovative digital solutions.',
     },
     portraitUrl: '/assets/edmar-hero-cutout.png',
     credentials: [
