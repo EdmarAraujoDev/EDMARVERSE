@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { NormalizedBodyAsset } from '../../lib/solarModels';
@@ -24,6 +24,9 @@ interface PlanetMeshProps {
   isSelected: boolean;
   isHovered: boolean;
   isMobile: boolean;
+  hitboxGeometry: THREE.BufferGeometry;
+  hitboxMaterial: THREE.Material;
+  onRegisterHitbox: (id: CelestialBodyId, mesh: THREE.Mesh | null) => void;
   handlesMapRef: React.MutableRefObject<Partial<Record<OrbitingBodyId, OrbitingBodyHandles>>>;
   onSelect: (id: CelestialBodyId) => void;
 }
@@ -35,13 +38,20 @@ export const PlanetMesh = memo(function PlanetMesh({
   isSelected,
   isHovered,
   isMobile,
+  hitboxGeometry,
+  hitboxMaterial,
+  onRegisterHitbox,
   handlesMapRef,
   onSelect,
 }: PlanetMeshProps) {
+  const hitboxRef = useRef<THREE.Mesh>(null);
   const glowTexture = useMemo(() => getSoftGlowTexture(), []);
   const bodyId = planet.id as OrbitingBodyId;
   const isMoon = planet.kind === 'moon';
   const radius = planet.radius * (isMobile ? 0.84 : 1);
+  const hitboxRadius = planet.hasRings
+    ? Math.max(radius * 1.65, 0.75)
+    : Math.max(radius * 1.4, 0.55);
 
   // Lightweight 1-draw-call Moon orbit LineLoop following Earth
   const moonOrbitGeometry = useMemo(() => {
@@ -87,10 +97,16 @@ export const PlanetMesh = memo(function PlanetMesh({
   useEffect(() => {
     const handlesMap = handlesMapRef.current;
     handlesMap[bodyId] = handleEntry;
+    const hitMesh = hitboxRef.current;
+    if (hitMesh && planet.visible) {
+      hitMesh.userData.bodyId = planet.id;
+      onRegisterHitbox(planet.id, hitMesh);
+    }
     return () => {
       delete handlesMap[bodyId];
+      onRegisterHitbox(planet.id, null);
     };
-  }, [bodyId, handleEntry, handlesMapRef]);
+  }, [bodyId, handleEntry, handlesMapRef, onRegisterHitbox, planet.id, planet.visible]);
 
   if (!planet.visible) return null;
 
@@ -149,6 +165,15 @@ export const PlanetMesh = memo(function PlanetMesh({
             />
           )}
         </group>
+
+        {/* Child Proxy Hitbox (visible=true, moves automatically with orbiting group) */}
+        <mesh
+          ref={hitboxRef}
+          visible
+          scale={hitboxRadius}
+          geometry={hitboxGeometry}
+          material={hitboxMaterial}
+        />
 
         {/* Lightweight Additive Aura Sprite (replaces heavy Fresnel shader sphere) */}
         <sprite scale={[radius * 2.55, radius * 2.55, 1]} raycast={() => null}>

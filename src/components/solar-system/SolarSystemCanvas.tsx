@@ -2,6 +2,7 @@ import {
   Component,
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -11,11 +12,7 @@ import {
 } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import {
-  celestialBodiesData,
-  celestialBodiesMap,
-  orbitingBodiesData,
-} from '../../data/celestialBodies';
+import { celestialBodiesMap, orbitingBodiesData } from '../../data/celestialBodies';
 import type { UniversePerformanceProfile } from '../../hooks/useUniversePerformance';
 import { computeEllipticalOrbitPositionInto } from '../../lib/orbitMath';
 import { disposeSolarModelsCache, useSolarSystemModels } from '../../lib/solarModels';
@@ -260,27 +257,31 @@ function SolarSystemStage({
     return geo;
   }, [perf.orbitScale]);
 
-  // 10 invisible low-poly (8x8) proxy hitboxes for raycasting exclusively (0 draw calls)
-  const { proxyHitboxGeo, proxyHitboxMat, proxyHitboxes, proxyHitboxById } = useMemo(() => {
-    const geo = new THREE.SphereGeometry(1, 8, 8);
-    const mat = new THREE.MeshBasicMaterial();
-    const list: THREE.Mesh[] = [];
-    const map = {} as Record<CelestialBodyId, THREE.Mesh>;
+  // Shared low-poly (12x12) proxy hitbox geometry & invisible material (visible=true on mesh for Three.js Raycaster)
+  const { proxyHitboxGeo, proxyHitboxMat } = useMemo(() => {
+    const geo = new THREE.SphereGeometry(1, 12, 12);
+    const mat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      colorWrite: false,
+    });
+    return { proxyHitboxGeo: geo, proxyHitboxMat: mat };
+  }, []);
 
-    for (const body of celestialBodiesData) {
-      const m = new THREE.Mesh(geo, mat);
-      m.visible = false;
-      m.userData.bodyId = body.id;
-      const scaleMult = body.id === 'sun' ? 1.08 : body.hasRings ? 1.65 : 1.35;
-      const hitScale = body.radius * (perf.isMobile ? 0.84 : 1) * scaleMult;
-      m.scale.setScalar(hitScale);
-      m.updateMatrixWorld();
-      list.push(m);
-      map[body.id] = m;
+  const hitboxMapRef = useRef<Partial<Record<CelestialBodyId, THREE.Mesh>>>({});
+  const hitboxListRef = useRef<THREE.Mesh[]>([]);
+
+  const handleRegisterHitbox = useCallback((id: CelestialBodyId, mesh: THREE.Mesh | null) => {
+    if (mesh) {
+      hitboxMapRef.current[id] = mesh;
+    } else {
+      delete hitboxMapRef.current[id];
     }
-
-    return { proxyHitboxGeo: geo, proxyHitboxMat: mat, proxyHitboxes: list, proxyHitboxById: map };
-  }, [perf.isMobile]);
+    hitboxListRef.current = Object.values(hitboxMapRef.current).filter(
+      (item): item is THREE.Mesh => item instanceof THREE.Mesh,
+    );
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -290,7 +291,7 @@ function SolarSystemStage({
     };
   }, [consolidatedOrbitsGeo, proxyHitboxGeo, proxyHitboxMat]);
 
-  // Centralized 32ms (~30Hz) throttled Raycaster over ONLY the 10 invisible 8x8 proxy hitboxes
+  // Centralized Raycaster over the 10 child proxy hitboxes using canvas.getBoundingClientRect()
   useEffect(() => {
     const domEl = gl.domElement;
     const raycaster = new THREE.Raycaster();
@@ -298,15 +299,18 @@ function SolarSystemStage({
     let lastMoveCheck = 0;
     let pointerDownX = 0;
     let pointerDownY = 0;
+    let pointerDownOnCanvas = false;
 
     const pickBodyAtPointer = (clientX: number, clientY: number): CelestialBodyId | null => {
+      const hitboxes = hitboxListRef.current;
+      if (hitboxes.length === 0) return null;
       const rect = domEl.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return null;
       ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
 
       raycaster.setFromCamera(ndc, camera);
-      const hits = raycaster.intersectObjects(proxyHitboxes, false);
+      const hits = raycaster.intersectObjects(hitboxes, false);
       const firstHit = hits[0];
       return firstHit ? ((firstHit.object.userData.bodyId as CelestialBodyId) ?? null) : null;
     };
@@ -324,6 +328,7 @@ function SolarSystemStage({
         isFlightMode ||
         isDetailDrawerOpen ||
         isOrbitDraggingRef.current ||
+        event.target !== domEl ||
         isUiInteractionTarget(event.target)
       ) {
         clearHover();
@@ -343,24 +348,41 @@ function SolarSystemStage({
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      if (isDetailDrawerOpen || isUiInteractionTarget(event.target)) return;
+      if (event.target !== domEl || isDetailDrawerOpen || isUiInteractionTarget(event.target)) {
+        pointerDownOnCanvas = false;
+        return;
+      }
+      pointerDownOnCanvas = true;
       pointerDownX = event.clientX;
       pointerDownY = event.clientY;
     };
 
     const onPointerUp = (event: PointerEvent) => {
-      if (isFlightMode || isDetailDrawerOpen || isUiInteractionTarget(event.target)) return;
+      const startedOnCanvas = pointerDownOnCanvas;
+      pointerDownOnCanvas = false;
+      if (
+        !startedOnCanvas ||
+        event.target !== domEl ||
+        isFlightMode ||
+        isDetailDrawerOpen ||
+        isUiInteractionTarget(event.target)
+      ) {
+        return;
+      }
+
       const dx = event.clientX - pointerDownX;
       const dy = event.clientY - pointerDownY;
-      if (dx * dx + dy * dy > 36) return;
+      if (dx * dx + dy * dy >= 36) return;
 
       const hitId = pickBodyAtPointer(event.clientX, event.clientY);
       if (hitId) {
+        clearHover();
         onSelectBody(hitId);
       }
     };
 
     const onPointerLeave = () => {
+      pointerDownOnCanvas = false;
       clearHover();
     };
 
@@ -376,15 +398,7 @@ function SolarSystemStage({
       domEl.removeEventListener('pointerleave', onPointerLeave);
       domEl.style.cursor = 'auto';
     };
-  }, [
-    camera,
-    gl,
-    isDetailDrawerOpen,
-    isFlightMode,
-    onHoverBodyChange,
-    onSelectBody,
-    proxyHitboxes,
-  ]);
+  }, [camera, gl, isDetailDrawerOpen, isFlightMode, onHoverBodyChange, onSelectBody]);
 
   // Initial deterministic placement before first frame
   useEffect(() => {
@@ -403,11 +417,6 @@ function SolarSystemStage({
       );
       const handles = handlesMapRef.current[id];
       if (handles?.group) handles.group.position.copy(pos);
-      const proxy = proxyHitboxById[id];
-      if (proxy) {
-        proxy.position.copy(pos);
-        proxy.updateMatrixWorld();
-      }
     }
 
     const moonBody = celestialBodiesMap.get('moon');
@@ -425,13 +434,8 @@ function SolarSystemStage({
       const moonHandles = handlesMapRef.current.moon;
       if (moonHandles?.group) moonHandles.group.position.copy(bodyPositionsRef.current.moon);
       if (moonHandles?.moonOrbitRing) moonHandles.moonOrbitRing.position.copy(earthPos);
-      const moonProxy = proxyHitboxById.moon;
-      if (moonProxy) {
-        moonProxy.position.copy(bodyPositionsRef.current.moon);
-        moonProxy.updateMatrixWorld();
-      }
     }
-  }, [perf.isMobile, perf.orbitScale, moonScratchOffset, proxyHitboxById]);
+  }, [perf.isMobile, perf.orbitScale, moonScratchOffset]);
 
   // FPS rolling monitor + adaptive DPR downshift (< 40 FPS for > 2s -> DPR 1.0)
   const perfMonitorRef = useRef({
@@ -504,11 +508,6 @@ function SolarSystemStage({
           perf.orbitScale,
         );
         if (handles.group) handles.group.position.copy(pos);
-        const proxy = proxyHitboxById[id];
-        if (proxy) {
-          proxy.position.copy(pos);
-          proxy.updateMatrixWorld();
-        }
       }
 
       if (handles.spin) {
@@ -548,11 +547,6 @@ function SolarSystemStage({
         if (moonHandles.group) {
           moonHandles.group.position.copy(bodyPositionsRef.current.moon);
         }
-        const moonProxy = proxyHitboxById.moon;
-        if (moonProxy) {
-          moonProxy.position.copy(bodyPositionsRef.current.moon);
-          moonProxy.updateMatrixWorld();
-        }
         if (moonHandles.spin) {
           moonHandles.spin.rotation.y += delta * moonBody.rotationSpeed;
         }
@@ -580,6 +574,9 @@ function SolarSystemStage({
         isSelected={selectedBody === 'sun'}
         isHovered={hoveredBody === 'sun' && !isDetailDrawerOpen}
         pillLabel={locale === 'pt' ? 'SOL — EDMAR ARAÚJO' : 'SUN — EDMAR ARAÚJO'}
+        hitboxGeometry={proxyHitboxGeo}
+        hitboxMaterial={proxyHitboxMat}
+        onRegisterHitbox={handleRegisterHitbox}
         onSelectSun={() => onSelectBody('sun')}
       />
 
@@ -592,6 +589,9 @@ function SolarSystemStage({
           isSelected={selectedBody === body.id}
           isHovered={hoveredBody === body.id && !isDetailDrawerOpen}
           isMobile={perf.isMobile}
+          hitboxGeometry={proxyHitboxGeo}
+          hitboxMaterial={proxyHitboxMat}
+          onRegisterHitbox={handleRegisterHitbox}
           handlesMapRef={handlesMapRef}
           onSelect={onSelectBody}
         />
@@ -671,7 +671,7 @@ export function SolarSystemCanvas({
   onSelectBody,
   onHoverBodyChange,
   onSelectTech,
-  onClearSelection,
+  onClearSelection: _onClearSelection,
   onCollectTechnology,
   onFlightNearestBodyChange,
   onFlightBoundaryWarningChange,
@@ -718,12 +718,6 @@ export function SolarSystemCanvas({
           onCreated={({ gl }) => {
             gl.shadowMap.enabled = false;
             onWebglContextDetected?.(gl.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL');
-          }}
-          onPointerMissed={(event) => {
-            if (isDetailDrawerOpen || isUiInteractionTarget(event.target)) return;
-            if (!isFlightMode && selectedBody) {
-              onClearSelection();
-            }
           }}
         >
           <color attach="background" args={['#030712']} />

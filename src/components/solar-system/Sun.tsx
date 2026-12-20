@@ -1,9 +1,10 @@
-import { memo, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { NormalizedBodyAsset } from '../../lib/solarModels';
 import { getSunCoronaTexture } from '../../lib/textures';
+import type { CelestialBodyId } from '../../types/portfolio';
 
 interface SunProps {
   asset?: NormalizedBodyAsset;
@@ -13,6 +14,9 @@ interface SunProps {
   isSelected: boolean;
   isHovered: boolean;
   pillLabel: string;
+  hitboxGeometry: THREE.BufferGeometry;
+  hitboxMaterial: THREE.Material;
+  onRegisterHitbox: (id: CelestialBodyId, mesh: THREE.Mesh | null) => void;
   onSelectSun: () => void;
 }
 
@@ -24,10 +28,25 @@ export const Sun = memo(function Sun({
   isSelected,
   isHovered,
   pillLabel,
+  hitboxGeometry,
+  hitboxMaterial,
+  onRegisterHitbox,
   onSelectSun,
 }: SunProps) {
   const coreRef = useRef<THREE.Mesh>(null);
+  const hitboxRef = useRef<THREE.Mesh>(null);
   const coronaTexture = useMemo(() => getSunCoronaTexture(), []);
+
+  useEffect(() => {
+    const mesh = hitboxRef.current;
+    if (mesh) {
+      mesh.userData.bodyId = 'sun' satisfies CelestialBodyId;
+      onRegisterHitbox('sun', mesh);
+    }
+    return () => {
+      onRegisterHitbox('sun', null);
+    };
+  }, [onRegisterHitbox]);
 
   useFrame((_, rawDelta) => {
     if (!isAnimating || !coreRef.current) return;
@@ -54,6 +73,15 @@ export const Sun = memo(function Sun({
           raycast={() => null}
         />
       )}
+
+      {/* Child Proxy Hitbox (visible=true so Raycaster always hits, invisible via material) */}
+      <mesh
+        ref={hitboxRef}
+        visible
+        scale={1.25}
+        geometry={hitboxGeometry}
+        material={hitboxMaterial}
+      />
 
       {/* Lightweight Additive 128x128 Corona Billboard Sprite (replaces heavy shader/bloom) */}
       <sprite scale={[5.4, 5.4, 1]} raycast={() => null}>

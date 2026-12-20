@@ -262,23 +262,6 @@ export function App() {
     setActivePanel({ kind: 'planet', planetId: bodyId });
   }, []);
 
-  // Clicking a body in 3D focuses camera & updates contextual card; clicking again expands full drawer
-  const handleSelectBodyInScene = useCallback(
-    (bodyId: CelestialBodyId) => {
-      setSelectedMilestoneId(null);
-      setSelectedTechId(null);
-      if (selectedBody === bodyId && activePanel === null) {
-        openBodyDetailDrawer(bodyId);
-        return;
-      }
-      setSelectedBody(bodyId);
-      if (activePanel?.kind === 'sun' || activePanel?.kind === 'planet') {
-        setActivePanel(bodyId === 'sun' ? { kind: 'sun' } : { kind: 'planet', planetId: bodyId });
-      }
-    },
-    [activePanel, openBodyDetailDrawer, selectedBody],
-  );
-
   const handleSelectNav = useCallback(
     (section: NavSection) => {
       setIsFlightMode(false);
@@ -515,7 +498,7 @@ export function App() {
                 telemetryRef={telemetryRef}
                 onLoadedBodiesCount={setLoadedBodiesCount}
                 onWebglContextDetected={setWebglVersion}
-                onSelectBody={handleSelectBodyInScene}
+                onSelectBody={openBodyDetailDrawer}
                 onHoverBodyChange={setHoveredBody}
                 onSelectTech={handleSelectTech}
                 onClearSelection={handleResetOverview}
