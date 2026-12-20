@@ -27,6 +27,7 @@ import type {
 } from '../../types/portfolio';
 import { TechConstellations } from '../constellations/TechConstellations';
 import { PlanetMesh, type OrbitingBodyHandles } from '../planets/PlanetMesh';
+import type { FlightHudDomRefs } from './FlightFighterHud';
 import { CameraRig, type CameraRigHandle } from './CameraRig';
 import { CosmicEnvironment } from './CosmicEnvironment';
 import { Sun } from './Sun';
@@ -48,6 +49,7 @@ interface SolarSystemCanvasProps {
   hasActivatedFlight: boolean;
   resetFlightTrigger: number;
   collectedTechIds: string[];
+  flightHudRefs?: MutableRefObject<FlightHudDomRefs>;
   showConstellations: boolean;
   selectedTechId: string | null;
   isOverview: boolean;
@@ -66,6 +68,7 @@ interface SolarSystemCanvasProps {
   onClearSelection: () => void;
   onCollectTechnology: (tech: { id: string; name: string; color: string }) => void;
   onFlightNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
+  onFlightLockedTargetChange?: (bodyId: CelestialBodyId | null) => void;
   onFlightBoundaryWarningChange: (atBoundary: boolean) => void;
   onFlightExploreNearest: (bodyId: CelestialBodyId) => void;
   onExitFlight: () => void;
@@ -104,6 +107,7 @@ interface SolarSystemStageProps {
   hasActivatedFlight: boolean;
   resetFlightTrigger: number;
   collectedTechIds: string[];
+  flightHudRefs?: MutableRefObject<FlightHudDomRefs>;
   showConstellations: boolean;
   selectedTechId: string | null;
   isOverview: boolean;
@@ -119,6 +123,7 @@ interface SolarSystemStageProps {
   onSelectTech: (tech: TechnologyNode) => void;
   onCollectTechnology: (tech: { id: string; name: string; color: string }) => void;
   onFlightNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
+  onFlightLockedTargetChange?: (bodyId: CelestialBodyId | null) => void;
   onFlightBoundaryWarningChange: (atBoundary: boolean) => void;
   onFlightExploreNearest: (bodyId: CelestialBodyId) => void;
   onExitFlight: () => void;
@@ -142,6 +147,7 @@ function SolarSystemStage({
   hasActivatedFlight,
   resetFlightTrigger,
   collectedTechIds,
+  flightHudRefs,
   showConstellations,
   selectedTechId,
   isOverview,
@@ -157,6 +163,7 @@ function SolarSystemStage({
   onSelectTech,
   onCollectTechnology,
   onFlightNearestBodyChange,
+  onFlightLockedTargetChange,
   onFlightBoundaryWarningChange,
   onFlightExploreNearest,
   onExitFlight,
@@ -628,13 +635,16 @@ function SolarSystemStage({
         <Suspense fallback={null}>
           <RocketFlightActor
             active={isFlightMode}
+            locale={locale}
             isMobile={perf.isMobile}
             prefersReducedMotion={perf.prefersReducedMotion}
             bodyPositionsRef={bodyPositionsRef}
             resetFlightTrigger={resetFlightTrigger}
             collectedTechIds={collectedTechIds}
+            flightHudRefs={flightHudRefs}
             onCollectTechnology={onCollectTechnology}
             onNearestBodyChange={onFlightNearestBodyChange}
+            onLockedTargetChange={onFlightLockedTargetChange}
             onBoundaryWarningChange={onFlightBoundaryWarningChange}
             onExploreNearest={onFlightExploreNearest}
             onExitFlight={onExitFlight}
@@ -656,6 +666,7 @@ export function SolarSystemCanvas({
   hasActivatedFlight,
   resetFlightTrigger,
   collectedTechIds,
+  flightHudRefs,
   showConstellations,
   selectedTechId,
   isOverview,
@@ -674,6 +685,7 @@ export function SolarSystemCanvas({
   onClearSelection: _onClearSelection,
   onCollectTechnology,
   onFlightNearestBodyChange,
+  onFlightLockedTargetChange,
   onFlightBoundaryWarningChange,
   onFlightExploreNearest,
   onExitFlight,
@@ -745,6 +757,7 @@ export function SolarSystemCanvas({
               hasActivatedFlight={hasActivatedFlight}
               resetFlightTrigger={resetFlightTrigger}
               collectedTechIds={collectedTechIds}
+              flightHudRefs={flightHudRefs}
               showConstellations={showConstellations}
               selectedTechId={selectedTechId}
               isOverview={isOverview}
@@ -760,6 +773,7 @@ export function SolarSystemCanvas({
               onSelectTech={onSelectTech}
               onCollectTechnology={onCollectTechnology}
               onFlightNearestBodyChange={onFlightNearestBodyChange}
+              onFlightLockedTargetChange={onFlightLockedTargetChange}
               onFlightBoundaryWarningChange={onFlightBoundaryWarningChange}
               onFlightExploreNearest={onFlightExploreNearest}
               onExitFlight={onExitFlight}

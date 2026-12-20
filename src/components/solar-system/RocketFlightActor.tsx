@@ -1,17 +1,22 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { celestialBodiesData } from '../../data/celestialBodies';
+import { celestialBodiesData, celestialBodiesMap } from '../../data/celestialBodies';
 import { technologiesData } from '../../data/technologies';
-import type { CelestialBodyId } from '../../types/portfolio';
+import type { CelestialBodyId, Locale } from '../../types/portfolio';
+import type { FlightHudDomRefs } from './FlightFighterHud';
 
 export const MINI_ROCKET_MODEL_URL = '/models/mini-rocket/scene.gltf';
 
-// Reduced 46% from 1.15 -> 0.62 for nimble proportions relative to planets
-const TARGET_ROCKET_LENGTH = 0.62;
+// Reduced ~35% from 0.62 -> 0.40 for monumental planet scale sensation
+const TARGET_ROCKET_LENGTH = 0.4;
 const MAX_SYSTEM_RADIUS = 36;
-const SAFE_SPAWN = new THREE.Vector3(0, 1.15, 8.8);
+const SAFE_SPAWN = new THREE.Vector3(0, 1.05, 9.2);
+
+const TARGET_LOCK_NDC_RADIUS_SQ = 0.35 * 0.35;
+const CRUISE_MAX_SPEED = 4.8;
+const BOOST_MAX_SPEED = 8.8;
 
 const LASER_POOL_SIZE = 12;
 const LASER_COOLDOWN_MS = 160;
@@ -45,13 +50,16 @@ const COLLECTIBLE_TECH_IDS = [
 
 interface RocketFlightActorProps {
   active: boolean;
+  locale: Locale;
   isMobile: boolean;
   prefersReducedMotion: boolean;
   bodyPositionsRef: React.MutableRefObject<Record<CelestialBodyId, THREE.Vector3>>;
   resetFlightTrigger: number;
   collectedTechIds: string[];
+  flightHudRefs?: MutableRefObject<FlightHudDomRefs>;
   onCollectTechnology: (tech: { id: string; name: string; color: string }) => void;
   onNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
+  onLockedTargetChange?: (bodyId: CelestialBodyId | null) => void;
   onBoundaryWarningChange: (atBoundary: boolean) => void;
   onExploreNearest: (bodyId: CelestialBodyId) => void;
   onExitFlight: () => void;
@@ -78,13 +86,16 @@ interface LaserSlot {
 
 export function RocketFlightActor({
   active,
+  locale,
   isMobile,
   prefersReducedMotion,
   bodyPositionsRef,
   resetFlightTrigger,
   collectedTechIds,
+  flightHudRefs,
   onCollectTechnology,
   onNearestBodyChange,
+  onLockedTargetChange,
   onBoundaryWarningChange,
   onExploreNearest,
   onExitFlight,
@@ -117,8 +128,15 @@ export function RocketFlightActor({
     pitch: 0,
     bank: 0,
     nearestId: null as CelestialBodyId | null,
+    lockedId: null as CelestialBodyId | null,
     atBoundary: false,
     crystalSpin: 0,
+    hudAccum: 0,
+    lockScreenX: 0,
+    lockScreenY: 0,
+    lockVisible: false,
+    lastSpeedStr: '',
+    lastLockStr: '',
   });
 
   // Pre-allocated scratch math objects (zero GC allocations inside useFrame)
@@ -133,6 +151,9 @@ export function RocketFlightActor({
       desiredLookAt: new THREE.Vector3(),
       currentLookAt: new THREE.Vector3(0, 0, 0),
       diff: new THREE.Vector3(),
+      camForward: new THREE.Vector3(),
+      toBody: new THREE.Vector3(),
+      projVec: new THREE.Vector3(),
       mat: new THREE.Matrix4(),
       scaleOne: new THREE.Vector3(1, 1, 1),
       scaleZero: new THREE.Vector3(0, 0, 0),
@@ -156,7 +177,7 @@ export function RocketFlightActor({
   );
 
   const { laserGeo, laserMat } = useMemo(() => {
-    const geo = new THREE.CylinderGeometry(0.025, 0.025, 1.05, 6);
+    const geo = new THREE.CylinderGeometry(0.018, 0.018, 0.88, 6);
     geo.rotateX(Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({
       color: 0x00f0ff,
@@ -214,8 +235,8 @@ export function RocketFlightActor({
   }, []);
 
   const thrusterConeGeo = useMemo(() => {
-    const geo = new THREE.ConeGeometry(0.044, 0.28, 10);
-    geo.translate(0, 0.14, 0);
+    const geo = new THREE.ConeGeometry(0.028, 0.18, 10);
+    geo.translate(0, 0.09, 0);
     return geo;
   }, []);
 
@@ -313,7 +334,7 @@ export function RocketFlightActor({
 
       slot.active = true;
       slot.dir.copy(scratch.forward);
-      slot.pos.copy(phys.pos).addScaledVector(scratch.forward, 0.36);
+      slot.pos.copy(phys.pos).addScaledVector(scratch.forward, 0.24);
       slot.quat.copy(scratch.quat);
       slot.traveled = 0;
       lastFireTimeRef.current = now;
@@ -353,8 +374,25 @@ export function RocketFlightActor({
   // Keyboard + Canvas left-click fire listeners
   useEffect(() => {
     if (!active) {
-      onNearestBodyChange(null);
-      onBoundaryWarningChange(false);
+      if (physicsRef.current.lockedId !== null) {
+        physicsRef.current.lockedId = null;
+        onLockedTargetChange?.(null);
+      }
+      if (physicsRef.current.nearestId !== null) {
+        physicsRef.current.nearestId = null;
+        onNearestBodyChange(null);
+      }
+      if (physicsRef.current.atBoundary) {
+        physicsRef.current.atBoundary = false;
+        onBoundaryWarningChange(false);
+      }
+      const hud = flightHudRefs?.current;
+      if (hud?.lockBox) {
+        hud.lockBox.style.opacity = '0';
+      }
+      physicsRef.current.lockVisible = false;
+      physicsRef.current.lastSpeedStr = '';
+      physicsRef.current.lastLockStr = '';
       return;
     }
 
@@ -434,10 +472,10 @@ export function RocketFlightActor({
         return;
       }
       if (event.code === 'KeyF' || event.code === 'Enter') {
-        const nearest = physicsRef.current.nearestId;
-        if (nearest) {
+        const targetBody = physicsRef.current.lockedId ?? physicsRef.current.nearestId;
+        if (targetBody) {
           event.preventDefault();
-          onExploreNearest(nearest);
+          onExploreNearest(targetBody);
         }
         return;
       }
@@ -515,18 +553,18 @@ export function RocketFlightActor({
     scratch.quat.setFromEuler(scratch.euler);
     rocketRootRef.current.quaternion.copy(scratch.quat);
 
-    // 2. Acceleration & Assisted Drag
+    // 2. Cadenced Acceleration & Heavy Space Feel (~40% calmer speed for giant planet scale)
     scratch.forward.set(0, 0, -1).applyQuaternion(scratch.quat).normalize();
-    const maxSpeed = keys.boost ? 14.5 : 8.0;
-    const accel = keys.boost ? 22 : 14;
+    const maxSpeed = keys.boost ? BOOST_MAX_SPEED : CRUISE_MAX_SPEED;
+    const accel = keys.boost ? 12.5 : 7.8;
 
     scratch.desiredVel.copy(scratch.forward).multiplyScalar(throttleInput * maxSpeed);
-    scratch.desiredVel.y += pitchInput * (keys.boost ? 6.8 : 4.8);
+    scratch.desiredVel.y += pitchInput * (keys.boost ? 4.2 : 2.9);
 
     const velDamp =
       throttleInput !== 0 || pitchInput !== 0
-        ? 1 - Math.exp(-accel * 0.36 * delta)
-        : 1 - Math.exp(-3.6 * delta);
+        ? 1 - Math.exp(-accel * 0.32 * delta)
+        : 1 - Math.exp(-2.5 * delta);
     phys.vel.lerp(scratch.desiredVel, velDamp);
     phys.pos.addScaledVector(phys.vel, delta);
 
@@ -677,15 +715,16 @@ export function RocketFlightActor({
       );
     }
 
-    // 8. Adjusted Chase Camera for Scaled-Down MiniRocket
-    const speedRatio = Math.min(1, phys.vel.length() / 14.5);
-    const followDist = 1.95 + speedRatio * 0.45;
+    // 8. Closer Chase Camera for Monumental Planet Scale
+    const speedMag = phys.vel.length();
+    const speedRatio = Math.min(1, speedMag / BOOST_MAX_SPEED);
+    const followDist = 1.28 + speedRatio * 0.34;
     scratch.camOffset
-      .set(0, 0.64 + speedRatio * 0.1, followDist)
+      .set(0, 0.42 + speedRatio * 0.08, followDist)
       .applyAxisAngle(scratch.upAxis, phys.yaw);
 
     scratch.desiredCamPos.copy(phys.pos).add(scratch.camOffset);
-    scratch.desiredLookAt.copy(phys.pos).addScaledVector(scratch.forward, 1.35);
+    scratch.desiredLookAt.copy(phys.pos).addScaledVector(scratch.forward, 1.25);
 
     const camDamp = prefersReducedMotion ? 1 : 1 - Math.exp(-7.8 * delta);
     camera.position.lerp(scratch.desiredCamPos, camDamp);
@@ -694,6 +733,103 @@ export function RocketFlightActor({
       prefersReducedMotion ? 1 : 1 - Math.exp(-10.5 * delta),
     );
     camera.lookAt(scratch.currentLookAt);
+
+    // 9. Zero-SetState Fighter HUD (Speedometer + 2D Target Lock Projection)
+    const hud = flightHudRefs?.current;
+    phys.hudAccum += delta;
+    const shouldRefreshText = phys.hudAccum >= 0.09;
+    if (shouldRefreshText) phys.hudAccum = 0;
+
+    if (hud?.speedBar) {
+      hud.speedBar.style.transform = `scaleX(${Math.max(0.02, speedRatio).toFixed(3)})`;
+    }
+    if (hud?.boostTag) {
+      hud.boostTag.style.opacity = keys.boost ? '1' : '0.3';
+    }
+    if (shouldRefreshText && hud?.speedText) {
+      const displayVel = String(Math.round(speedMag * 28)).padStart(3, '0');
+      const nextSpeedStr = `VEL ${displayVel} KM/S`;
+      if (nextSpeedStr !== phys.lastSpeedStr) {
+        phys.lastSpeedStr = nextSpeedStr;
+        hud.speedText.textContent = nextSpeedStr;
+      }
+    }
+
+    // Detect planet closest to center reticle within 0.35 NDC cone
+    camera.getWorldDirection(scratch.camForward);
+    let bestTargetId: CelestialBodyId | null = null;
+    let bestNdcDistSq = TARGET_LOCK_NDC_RADIUS_SQ;
+    let bestNdcX = 0;
+    let bestNdcY = 0;
+    let bestBodyDistSq = 0;
+
+    for (let i = 0; i < celestialBodiesData.length; i += 1) {
+      const body = celestialBodiesData[i];
+      if (!body || !body.visible) continue;
+      const bodyPos = bodyPositionsRef.current[body.id];
+      if (!bodyPos) continue;
+
+      scratch.toBody.copy(bodyPos).sub(camera.position);
+      if (scratch.toBody.dot(scratch.camForward) <= 0.25) continue;
+
+      scratch.projVec.copy(bodyPos).project(camera);
+      if (scratch.projVec.z < -1 || scratch.projVec.z >= 1) continue;
+
+      const ndcDistSq =
+        scratch.projVec.x * scratch.projVec.x + scratch.projVec.y * scratch.projVec.y;
+      if (ndcDistSq <= bestNdcDistSq) {
+        bestNdcDistSq = ndcDistSq;
+        bestTargetId = body.id;
+        bestNdcX = scratch.projVec.x;
+        bestNdcY = scratch.projVec.y;
+        bestBodyDistSq = scratch.diff.copy(phys.pos).sub(bodyPos).lengthSq();
+      }
+    }
+
+    const lockChanged = bestTargetId !== phys.lockedId;
+    if (lockChanged) {
+      phys.lockedId = bestTargetId;
+      onLockedTargetChange?.(bestTargetId);
+    }
+
+    if (hud?.lockBox) {
+      if (bestTargetId) {
+        const vw = gl.domElement.clientWidth || window.innerWidth;
+        const vh = gl.domElement.clientHeight || window.innerHeight;
+        const targetScreenX = (bestNdcX * 0.5 + 0.5) * vw;
+        const targetScreenY = (-bestNdcY * 0.5 + 0.5) * vh;
+
+        if (!phys.lockVisible || lockChanged || prefersReducedMotion) {
+          phys.lockScreenX = targetScreenX;
+          phys.lockScreenY = targetScreenY;
+        } else {
+          const lockDamp = 1 - Math.exp(-16 * delta);
+          phys.lockScreenX = THREE.MathUtils.lerp(phys.lockScreenX, targetScreenX, lockDamp);
+          phys.lockScreenY = THREE.MathUtils.lerp(phys.lockScreenY, targetScreenY, lockDamp);
+        }
+
+        hud.lockBox.style.transform = `translate3d(${phys.lockScreenX.toFixed(1)}px, ${phys.lockScreenY.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        if (!phys.lockVisible) {
+          hud.lockBox.style.opacity = '1';
+          phys.lockVisible = true;
+        }
+
+        if (hud.lockLabel && (shouldRefreshText || lockChanged)) {
+          const bodyConfig = celestialBodiesMap.get(bestTargetId);
+          const shortName = (bodyConfig?.shortName[locale] ?? bestTargetId).toUpperCase();
+          const distUnits = Math.round(Math.sqrt(bestBodyDistSq) * 10);
+          const nextLockStr = `${shortName} • ${distUnits}u`;
+          if (nextLockStr !== phys.lastLockStr) {
+            phys.lastLockStr = nextLockStr;
+            hud.lockLabel.textContent = nextLockStr;
+          }
+        }
+      } else if (phys.lockVisible) {
+        hud.lockBox.style.opacity = '0';
+        phys.lockVisible = false;
+        phys.lastLockStr = '';
+      }
+    }
   });
 
   return (
@@ -702,7 +838,7 @@ export function RocketFlightActor({
         <primitive object={normalizedCraft} />
 
         {/* Lightweight Additive Exhaust Thruster Cone */}
-        <group position={[0, -0.012, 0.29]} rotation={[Math.PI / 2, 0, 0]}>
+        <group position={[0, -0.008, 0.19]} rotation={[Math.PI / 2, 0, 0]}>
           <mesh ref={thrusterConeRef} geometry={thrusterConeGeo} raycast={() => null}>
             <meshBasicMaterial
               ref={thrusterMatRef}

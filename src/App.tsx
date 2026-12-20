@@ -5,6 +5,10 @@ import { TopNavbar } from './components/navigation/TopNavbar';
 import { CelestialContextCard } from './components/panels/CelestialContextCard';
 import { UniverseBottomRightControls } from './components/controls/UniverseBottomRightControls';
 import type { CameraRigHandle } from './components/solar-system/CameraRig';
+import {
+  FlightFighterHud,
+  type FlightHudDomRefs,
+} from './components/solar-system/FlightFighterHud';
 import { Universe2DFallback } from './components/solar-system/Universe2DFallback';
 import { JourneyTimeline } from './components/timeline/JourneyTimeline';
 import { celestialBodiesData, celestialBodiesMap } from './data/celestialBodies';
@@ -89,6 +93,7 @@ export function App() {
   const [hasActivatedFlight, setHasActivatedFlight] = useState(false);
   const [resetFlightTrigger, setResetFlightTrigger] = useState(0);
   const [flightNearestBody, setFlightNearestBody] = useState<CelestialBodyId | null>(null);
+  const [flightLockedBody, setFlightLockedBody] = useState<CelestialBodyId | null>(null);
   const [flightAtBoundary, setFlightAtBoundary] = useState(false);
   const [collectedTechs, setCollectedTechs] = useState<
     Array<{ id: string; name: string; color: string }>
@@ -102,6 +107,13 @@ export function App() {
   const toastTimerRef = useRef<number | null>(null);
   const heroExitTimerRef = useRef<number | null>(null);
   const cameraRigRef = useRef<CameraRigHandle>(null);
+  const flightHudRefs = useRef<FlightHudDomRefs>({
+    speedText: null,
+    speedBar: null,
+    boostTag: null,
+    lockBox: null,
+    lockLabel: null,
+  });
   const perf = useUniversePerformance();
   const telemetryRef = useRef<RuntimeTelemetrySnapshot>({
     fps: 60,
@@ -212,6 +224,7 @@ export function App() {
   const handleResetOverview = useCallback(() => {
     setIsFlightMode(false);
     setFlightNearestBody(null);
+    setFlightLockedBody(null);
     setFlightAtBoundary(false);
     setSelectedBody(null);
     setActivePanel(null);
@@ -224,6 +237,7 @@ export function App() {
   const handleExitFlight = useCallback(() => {
     setIsFlightMode(false);
     setFlightNearestBody(null);
+    setFlightLockedBody(null);
     setFlightAtBoundary(false);
     setResetTrigger((prev) => prev + 1);
   }, []);
@@ -238,10 +252,12 @@ export function App() {
         setSelectedTechId(null);
         setHoveredBody(null);
         setFlightNearestBody(null);
+        setFlightLockedBody(null);
         setFlightAtBoundary(false);
         return true;
       }
       setFlightNearestBody(null);
+      setFlightLockedBody(null);
       setFlightAtBoundary(false);
       setResetTrigger((r) => r + 1);
       return false;
@@ -251,6 +267,7 @@ export function App() {
   const openBodyDetailDrawer = useCallback((bodyId: CelestialBodyId) => {
     setIsFlightMode(false);
     setFlightNearestBody(null);
+    setFlightLockedBody(null);
     setFlightAtBoundary(false);
     setSelectedMilestoneId(null);
     setSelectedTechId(null);
@@ -266,6 +283,7 @@ export function App() {
     (section: NavSection) => {
       setIsFlightMode(false);
       setFlightNearestBody(null);
+      setFlightLockedBody(null);
       setFlightAtBoundary(false);
       setSelectedMilestoneId(null);
       if (section === 'home') {
@@ -372,6 +390,7 @@ export function App() {
     }
     setIsFlightMode(false);
     setFlightNearestBody(null);
+    setFlightLockedBody(null);
     setFlightAtBoundary(false);
     setHoveredBody(null);
     setIsHeroExiting(false);
@@ -488,6 +507,7 @@ export function App() {
                 hasActivatedFlight={hasActivatedFlight}
                 resetFlightTrigger={resetFlightTrigger}
                 collectedTechIds={collectedTechs.map((t) => t.id)}
+                flightHudRefs={flightHudRefs}
                 showConstellations={showConstellations}
                 selectedTechId={selectedTechId}
                 isOverview={isOverview}
@@ -504,6 +524,7 @@ export function App() {
                 onClearSelection={handleResetOverview}
                 onCollectTechnology={handleCollectTechnology}
                 onFlightNearestBodyChange={setFlightNearestBody}
+                onFlightLockedTargetChange={setFlightLockedBody}
                 onFlightBoundaryWarningChange={setFlightAtBoundary}
                 onFlightExploreNearest={openBodyDetailDrawer}
                 onExitFlight={handleExitFlight}
@@ -554,9 +575,15 @@ export function App() {
               </div>
             )}
 
-            {/* Flight Mode Minimal Key Guide, Left Collected Stack List & Proximity / Boundary Pills */}
+            {/* Flight Mode Fighter HUD, Key Guide, Left Collected Stack List & Proximity / Boundary Pills */}
             {isFlightMode && (
               <>
+                <FlightFighterHud
+                  locale={locale}
+                  lockedBodyId={flightLockedBody}
+                  hudRefs={flightHudRefs}
+                />
+
                 {/* Compact Vertical Collected Stack List (left side, pointer-events: none, no blur) */}
                 <div className="pointer-events-none fixed left-3 sm:left-6 top-[74px] z-20 rounded-xl border border-white/12 bg-[#080d1a]/80 px-3 py-2 text-[10px] sm:text-[11px] text-slate-200 min-w-[132px]">
                   <div className="font-mono font-bold tracking-wider text-sky-300">

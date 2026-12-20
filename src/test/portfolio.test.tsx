@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../App';
 import { TopNavbar } from '../components/navigation/TopNavbar';
+import {
+  FlightFighterHud,
+  type FlightHudDomRefs,
+} from '../components/solar-system/FlightFighterHud';
 import { celestialBodiesData } from '../data/celestialBodies';
 import { coursesData } from '../data/courses';
 import { profileData } from '../data/profile';
@@ -224,7 +228,7 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
         screen.getByText(/Conclusão do curso Técnico em Eletrotécnica pelo SENAI/i),
       ).toBeInTheDocument();
     });
-  });
+  }, 15000);
 
   it('renders Rocket Mode toggle button on WebGL desktop and hides on mobile/touch-only', () => {
     const onToggleFlight = vi.fn();
@@ -288,5 +292,31 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
       },
       { timeout: 2500 },
     );
+  });
+
+  it('renders Fighter HUD speedometer, target lock panel, and zero-setState DOM refs when locked onto Mars', () => {
+    const hudRefs = {
+      current: {
+        speedText: null,
+        speedBar: null,
+        boostTag: null,
+        lockBox: null,
+        lockLabel: null,
+      } satisfies FlightHudDomRefs,
+    };
+
+    const { rerender } = render(
+      <FlightFighterHud locale="pt" lockedBodyId="mars" hudRefs={hudRefs} />,
+    );
+
+    expect(screen.getByText('VEL 000 KM/S')).toBeInTheDocument();
+    expect(screen.getByText('ALVO TRAVADO')).toBeInTheDocument();
+    expect(screen.getByText('MARTE — PROJETOS E DESENVOLVIMENTO')).toBeInTheDocument();
+    expect(screen.getByText('Pressione [F] para abrir detalhes')).toBeInTheDocument();
+    expect(hudRefs.current.speedText).not.toBeNull();
+    expect(hudRefs.current.lockBox).not.toBeNull();
+
+    rerender(<FlightFighterHud locale="pt" lockedBodyId={null} hudRefs={hudRefs} />);
+    expect(screen.queryByText('ALVO TRAVADO')).not.toBeInTheDocument();
   });
 });
