@@ -1,9 +1,16 @@
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { celestialBodiesData, celestialBodiesMap } from '../../data/celestialBodies';
+import { DEFAULT_SHIP_ID, shipsData, shipsMap } from '../../data/ships';
 import { technologiesData } from '../../data/technologies';
+import {
+  applyWireframeToShipGroup,
+  getCachedShipModel,
+  loadShipModelLazy,
+  normalizeShipGroup,
+} from '../../lib/shipLoader';
 import type { CelestialBodyId, Locale, OrbitingBodyId } from '../../types/portfolio';
 import { spaceAudio } from '../../audio/spaceAudio';
 import type { FlightHudDomRefs } from './FlightFighterHud';
@@ -18,6 +25,8 @@ const SAFE_SPAWN = new THREE.Vector3(0, 1.05, 9.2);
 const TARGET_LOCK_NDC_RADIUS_SQ = 0.35 * 0.35;
 const CRUISE_MAX_SPEED = 3.9;
 const BOOST_MAX_SPEED = 7.2;
+const MIN_CRUISE_THROTTLE = 0.62;
+const MAX_WING_BANK_RAD = (22 * Math.PI) / 180;
 
 // 40% slower angular speed from 2.2 -> 1.32 rad/s with smooth delta damping
 const MAX_YAW_RATE = 1.32;
@@ -67,7 +76,6 @@ const _vFwd = new THREE.Vector3();
 const _vTrail = new THREE.Vector3();
 const _tourTarget = new THREE.Vector3();
 const _tourDir = new THREE.Vector3();
-const _desiredVel = new THREE.Vector3();
 const _camOffset = new THREE.Vector3();
 const _desiredCamPos = new THREE.Vector3();
 const _desiredLookAt = new THREE.Vector3();
@@ -126,7 +134,7 @@ interface RocketFlightActorProps {
   isAutoTourActive?: boolean;
   isCockpitCam?: boolean;
   isWireframeMode?: boolean;
-  shipThemeColor?: string;
+  selectedShipId?: string;
   prefersReducedMotion: boolean;
   bodyPositionsRef: React.MutableRefObject<Record<CelestialBodyId, THREE.Vector3>>;
   voyagerPosRef?: React.MutableRefObject<THREE.Vector3>;
@@ -140,6 +148,7 @@ interface RocketFlightActorProps {
   onBoundaryWarningChange: (atBoundary: boolean) => void;
   onExploreNearest: (bodyId: string) => void;
   onCancelAutoTour?: () => void;
+  onShipLoadingChange?: (loading: boolean) => void;
   onMeteorDestroyed?: () => void;
   onSurviveSolarHeat?: () => void;
   onExitFlight: () => void;
@@ -173,12 +182,12 @@ export function RocketFlightActor({
   active,
   locale,
   isMobile,
-  isTouchFlight = false,
+  isTouchFlight: _isTouchFlight = false,
   isLightQuality = false,
   isAutoTourActive = false,
   isCockpitCam = false,
   isWireframeMode = false,
-  shipThemeColor = '#ff7a00',
+  selectedShipId = DEFAULT_SHIP_ID,
   prefersReducedMotion,
   bodyPositionsRef,
   voyagerPosRef,
@@ -192,6 +201,7 @@ export function RocketFlightActor({
   onBoundaryWarningChange,
   onExploreNearest,
   onCancelAutoTour,
+  onShipLoadingChange,
   onMeteorDestroyed,
   onSurviveSolarHeat,
   onExitFlight,
@@ -457,55 +467,64 @@ export function RocketFlightActor({
     return geo;
   }, []);
 
-  // Normalize MiniRocket glTF hierarchy once
-  const normalizedCraft = useMemo(() => {
-    const clone = gltf.scene.clone(true);
-    clone.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        obj.castShadow = false;
-        obj.receiveShadow = false;
-        obj.frustumCulled = true;
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((m) => {
-          if (m instanceof THREE.MeshStandardMaterial) {
-            if (m.map) {
-              m.map.colorSpace = THREE.SRGBColorSpace;
-              m.map.anisotropy = Math.min(m.map.anisotropy || 4, 4);
-            }
-            if (m.normalMap) m.normalMap.anisotropy = Math.min(m.normalMap.anisotropy || 4, 4);
-            if (m.roughnessMap) {
-              m.roughnessMap.anisotropy = Math.min(m.roughnessMap.anisotropy || 4, 4);
-            }
-            if (m.metalnessMap) {
-              m.metalnessMap.anisotropy = Math.min(m.metalnessMap.anisotropy || 4, 4);
-            }
-          }
-        });
-      }
-    });
+  // Normalize built-in default craft hierarchy once via shared Box3 normalizer
+  const normalizedCraft = useMemo(
+    () => normalizeShipGroup(gltf.scene, TARGET_ROCKET_LENGTH, Math.PI / 2),
+    [gltf.scene],
+  );
 
-    const box = new THREE.Box3().setFromObject(clone);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
+  const shipConfig = shipsMap.get(selectedShipId) ?? shipsData[0]!;
+  const shipThemeColor = shipConfig.accentColor;
+  const [activeShipObject, setActiveShipObject] = useState<THREE.Group>(() => normalizedCraft);
 
-    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-    const uniformScale = TARGET_ROCKET_LENGTH / maxDim;
+  // Lazy load & cache external .glb ship models on demand (zero startup download, instant re-select)
+  useEffect(() => {
+    if (!shipConfig.modelUrl) {
+      setActiveShipObject(normalizedCraft);
+      onShipLoadingChange?.(false);
+      return;
+    }
 
-    clone.position.set(
-      -center.x * uniformScale,
-      -center.y * uniformScale,
-      -center.z * uniformScale,
-    );
-    clone.scale.setScalar(uniformScale);
+    const cached = getCachedShipModel(shipConfig.id);
+    if (cached) {
+      setActiveShipObject(cached);
+      onShipLoadingChange?.(false);
+      return;
+    }
 
-    const orientedWrapper = new THREE.Group();
-    orientedWrapper.rotation.y = Math.PI / 2;
-    orientedWrapper.add(clone);
+    let cancelled = false;
+    onShipLoadingChange?.(true);
+    loadShipModelLazy(
+      shipConfig.id,
+      shipConfig.modelUrl,
+      TARGET_ROCKET_LENGTH,
+      shipConfig.rotationOffsetY,
+      shipConfig.rotationOffsetX ?? 0,
+    )
+      .then((loadedGroup) => {
+        if (!cancelled) {
+          setActiveShipObject(loadedGroup);
+          onShipLoadingChange?.(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setActiveShipObject(normalizedCraft);
+          onShipLoadingChange?.(false);
+        }
+      });
 
-    return orientedWrapper;
-  }, [gltf.scene]);
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    normalizedCraft,
+    onShipLoadingChange,
+    shipConfig.id,
+    shipConfig.modelUrl,
+    shipConfig.rotationOffsetX,
+    shipConfig.rotationOffsetY,
+  ]);
 
   useEffect(() => {
     const thrusterMat = thrusterMatRef.current;
@@ -553,41 +572,21 @@ export function RocketFlightActor({
     explosionPool,
   ]);
 
-  // Apply ship theme color cleanly without allocating materials (color.set only)
+  // Sync laser, trail & thruster accent tint smoothly when switching ships (zero allocation)
   useEffect(() => {
     laserMat.color.set(shipThemeColor);
     trailObj.mat.color.set(shipThemeColor);
     if (thrusterMatRef.current) {
       thrusterMatRef.current.color.set(shipThemeColor);
     }
-    normalizedCraft.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((m) => {
-          if (m instanceof THREE.MeshStandardMaterial) {
-            m.emissive.set(shipThemeColor);
-            m.emissiveIntensity = 0.22;
-          }
-        });
-      }
-    });
-  }, [laserMat, normalizedCraft, shipThemeColor, trailObj]);
+  }, [laserMat, shipThemeColor, trailObj]);
 
-  // Toggle Wireframe / X-Ray cleanly across craft & meteors
+  // Toggle Wireframe / X-Ray cleanly across active craft & meteors
   useEffect(() => {
-    normalizedCraft.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((m) => {
-          if ('wireframe' in m) {
-            (m as THREE.MeshStandardMaterial).wireframe = isWireframeMode;
-          }
-        });
-      }
-    });
+    applyWireframeToShipGroup(activeShipObject, isWireframeMode);
     meteorsData.mat.wireframe = isWireframeMode;
     crystalMat.wireframe = isWireframeMode;
-  }, [crystalMat, isWireframeMode, meteorsData, normalizedCraft]);
+  }, [activeShipObject, crystalMat, isWireframeMode, meteorsData]);
 
   const fireLaserFromPool = () => {
     if (physicsRef.current.exploding) return;
@@ -634,9 +633,8 @@ export function RocketFlightActor({
     const phys = physicsRef.current;
     phys.pos.copy(SAFE_SPAWN);
     phys.vel.set(0, 0, 0);
-    // Offset initial touch auto-cruise heading past solar corona so mobile flight starts with a safe flyby
-    const startYaw = isTouchFlight ? -0.36 : 0;
-    phys.shipQuat.setFromAxisAngle(_axisY, startYaw);
+    // Offset initial continuous-cruise heading past solar corona so flight starts with a clean flyby
+    phys.shipQuat.setFromAxisAngle(_axisY, -0.36);
     phys.yawRate = 0;
     phys.pitchRate = 0;
     phys.bankAngle = 0;
@@ -1091,7 +1089,7 @@ export function RocketFlightActor({
         }
         phys.bankAngle = THREE.MathUtils.lerp(phys.bankAngle, 0, angDamp);
       } else {
-        // 1. Quaternion 360° Flight Physics (Barrel Roll Q/E + Vertical Loop + Horizon Auto-Leveling)
+        // 1. Quaternion 360° Flight Physics with Continuous Forward Cruise + ±22° Wing Banking
         const kbYaw = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
         const kbPitch = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
         const touchYaw = touch ? -touch.joyX : 0;
@@ -1099,15 +1097,9 @@ export function RocketFlightActor({
         const yawInput = Math.max(-1, Math.min(1, kbYaw + touchYaw));
         const pitchInput = Math.max(-1, Math.min(1, kbPitch + touchPitch));
 
-        throttleInput = keys.forward
-          ? 1
-          : keys.backward
-            ? -0.55
-            : isTouchFlight
-              ? isBoost
-                ? 1
-                : 0.72
-              : 0;
+        // Maintain steady forward cruise unless explicitly braking (S / Down Arrow)
+        const isBraking = keys.backward;
+        throttleInput = isBraking ? 0 : keys.forward || isBoost ? 1 : MIN_CRUISE_THROTTLE;
 
         phys.yawRate = THREE.MathUtils.lerp(phys.yawRate, yawInput * MAX_YAW_RATE, angDamp);
         phys.pitchRate = THREE.MathUtils.lerp(phys.pitchRate, pitchInput * 1.48, angDamp);
@@ -1133,10 +1125,15 @@ export function RocketFlightActor({
           }
         }
 
-        phys.bankAngle = THREE.MathUtils.lerp(phys.bankAngle, yawInput * 0.32, angDamp);
+        // Smooth ±22° visual wing banking when turning (never stalls forward velocity)
+        phys.bankAngle = THREE.MathUtils.lerp(
+          phys.bankAngle,
+          yawInput * MAX_WING_BANK_RAD,
+          angDamp,
+        );
       }
 
-      // Compute visual ship orientation (stable camera vs 360° Barrel Roll on mesh only)
+      // Compute visual ship orientation (stable camera vs ±22° wing bank + 360° Barrel Roll on mesh only)
       if (phys.barrelRollTimer > 0) {
         phys.barrelRollTimer = Math.max(0, phys.barrelRollTimer - delta);
       }
@@ -1149,16 +1146,29 @@ export function RocketFlightActor({
       _qVisual.copy(phys.shipQuat).multiply(_qRoll);
       rocketRootRef.current.quaternion.copy(_qVisual);
 
-      // 2. Cadenced Acceleration & Heavy Space Feel
+      // 2. Continuous Decoupled Starfighter Velocity (curves smoothly along nose forward, zero mid-air stall)
       _v1.set(0, 0, -1).applyQuaternion(phys.shipQuat).normalize();
       const maxSpeed = isBoost ? BOOST_MAX_SPEED : CRUISE_MAX_SPEED;
-      const accel = isBoost ? 10.5 : 6.5;
+      const targetSpeed = keys.backward && !isAutoTourActive ? 0 : throttleInput * maxSpeed;
 
-      _desiredVel.copy(_v1).multiplyScalar(throttleInput * maxSpeed);
+      const currentSpeed = phys.vel.length();
+      const speedRate = isBoost ? 5.5 : keys.backward && !isAutoTourActive ? 4.2 : 3.6;
+      const nextSpeed = THREE.MathUtils.lerp(
+        currentSpeed,
+        targetSpeed,
+        prefersReducedMotion ? 1 : 1 - Math.exp(-speedRate * delta),
+      );
 
-      const velDamp =
-        throttleInput !== 0 ? 1 - Math.exp(-accel * 0.32 * delta) : 1 - Math.exp(-2.4 * delta);
-      phys.vel.lerp(_desiredVel, velDamp);
+      if (phys.vel.lengthSq() > 0.0001) {
+        phys.vel.normalize().lerp(_v1, prefersReducedMotion ? 1 : 1 - Math.exp(-7.5 * delta));
+        if (phys.vel.lengthSq() > 0.0001) {
+          phys.vel.normalize().multiplyScalar(nextSpeed);
+        } else {
+          phys.vel.copy(_v1).multiplyScalar(nextSpeed);
+        }
+      } else {
+        phys.vel.copy(_v1).multiplyScalar(nextSpeed);
+      }
       phys.pos.addScaledVector(phys.vel, delta);
 
       // 3. Planet/Sun/Moon Collision + Giant Planet Slingshot Gravity Assist
@@ -1429,9 +1439,9 @@ export function RocketFlightActor({
     // 8. Exhaust Thruster Cone Animation
     if (!phys.exploding && thrusterConeRef.current && thrusterMatRef.current) {
       const coneDamp = prefersReducedMotion ? 1 : 1 - Math.exp(-9 * delta);
-      const isMovingForward = keys.forward || isTouchFlight || isBoost;
-      const targetConeLen = isBoost ? 2.15 : isMovingForward ? 1.2 : 0.32;
-      const targetOpacity = isBoost ? 0.88 : isMovingForward ? 0.58 : 0.16;
+      const isMovingForward = !keys.backward || isAutoTourActive;
+      const targetConeLen = isBoost ? 2.15 : keys.forward ? 1.35 : isMovingForward ? 0.92 : 0.2;
+      const targetOpacity = isBoost ? 0.88 : isMovingForward ? 0.58 : 0.14;
       thrusterConeRef.current.scale.y = THREE.MathUtils.lerp(
         thrusterConeRef.current.scale.y,
         targetConeLen,
@@ -1697,7 +1707,7 @@ export function RocketFlightActor({
     <>
       <primitive object={trailObj.line} />
       <group ref={rocketRootRef} visible={active && !isCockpitCam}>
-        <primitive object={normalizedCraft} />
+        <primitive object={activeShipObject} />
 
         {/* Lightweight Additive Exhaust Thruster Cone */}
         <group position={[0, -0.003, 0.076]} rotation={[Math.PI / 2, 0, 0]}>

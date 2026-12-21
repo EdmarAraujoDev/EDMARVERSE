@@ -17,6 +17,7 @@ import type { UniversePerformanceProfile } from '../../hooks/useUniversePerforma
 import { computeEllipticalOrbitPositionInto } from '../../lib/orbitMath';
 import { disposeSolarModelsCache, useSolarSystemModels } from '../../lib/solarModels';
 import { disposeCachedTextures } from '../../lib/textures';
+import { clearExternalShipCache } from '../../lib/shipLoader';
 import type {
   CameraInteractionState,
   CelestialBodyId,
@@ -52,7 +53,7 @@ interface SolarSystemCanvasProps {
   isAutoTourActive?: boolean;
   isCockpitCam?: boolean;
   isWireframeMode?: boolean;
-  shipThemeColor?: string;
+  selectedShipId?: string;
   hasActivatedFlight: boolean;
   resetFlightTrigger: number;
   collectedTechIds: string[];
@@ -80,6 +81,7 @@ interface SolarSystemCanvasProps {
   onFlightBoundaryWarningChange: (atBoundary: boolean) => void;
   onFlightExploreNearest: (bodyId: string) => void;
   onCancelAutoTour?: () => void;
+  onShipLoadingChange?: (loading: boolean) => void;
   onMeteorDestroyed?: () => void;
   onSurviveSolarHeat?: () => void;
   onExitFlight: () => void;
@@ -119,7 +121,7 @@ interface SolarSystemStageProps {
   isAutoTourActive?: boolean;
   isCockpitCam?: boolean;
   isWireframeMode?: boolean;
-  shipThemeColor?: string;
+  selectedShipId?: string;
   hasActivatedFlight: boolean;
   resetFlightTrigger: number;
   collectedTechIds: string[];
@@ -144,6 +146,7 @@ interface SolarSystemStageProps {
   onFlightBoundaryWarningChange: (atBoundary: boolean) => void;
   onFlightExploreNearest: (bodyId: string) => void;
   onCancelAutoTour?: () => void;
+  onShipLoadingChange?: (loading: boolean) => void;
   onMeteorDestroyed?: () => void;
   onSurviveSolarHeat?: () => void;
   onExitFlight: () => void;
@@ -168,7 +171,7 @@ function SolarSystemStage({
   isAutoTourActive = false,
   isCockpitCam = false,
   isWireframeMode = false,
-  shipThemeColor = '#ff7a00',
+  selectedShipId,
   hasActivatedFlight,
   resetFlightTrigger,
   collectedTechIds,
@@ -193,6 +196,7 @@ function SolarSystemStage({
   onFlightBoundaryWarningChange,
   onFlightExploreNearest,
   onCancelAutoTour,
+  onShipLoadingChange,
   onMeteorDestroyed,
   onSurviveSolarHeat,
   onExitFlight,
@@ -697,7 +701,7 @@ function SolarSystemStage({
             isAutoTourActive={isAutoTourActive}
             isCockpitCam={isCockpitCam}
             isWireframeMode={isWireframeMode}
-            shipThemeColor={shipThemeColor}
+            selectedShipId={selectedShipId}
             prefersReducedMotion={perf.prefersReducedMotion}
             bodyPositionsRef={bodyPositionsRef}
             voyagerPosRef={voyagerPosRef}
@@ -711,6 +715,7 @@ function SolarSystemStage({
             onBoundaryWarningChange={onFlightBoundaryWarningChange}
             onExploreNearest={onFlightExploreNearest}
             onCancelAutoTour={onCancelAutoTour}
+            onShipLoadingChange={onShipLoadingChange}
             onMeteorDestroyed={onMeteorDestroyed}
             onSurviveSolarHeat={onSurviveSolarHeat}
             onExitFlight={onExitFlight}
@@ -733,7 +738,7 @@ export function SolarSystemCanvas({
   isAutoTourActive = false,
   isCockpitCam = false,
   isWireframeMode = false,
-  shipThemeColor = '#ff7a00',
+  selectedShipId,
   hasActivatedFlight,
   resetFlightTrigger,
   collectedTechIds,
@@ -761,6 +766,7 @@ export function SolarSystemCanvas({
   onFlightBoundaryWarningChange,
   onFlightExploreNearest,
   onCancelAutoTour,
+  onShipLoadingChange,
   onMeteorDestroyed,
   onSurviveSolarHeat,
   onExitFlight,
@@ -770,6 +776,7 @@ export function SolarSystemCanvas({
     return () => {
       disposeCachedTextures();
       disposeSolarModelsCache();
+      clearExternalShipCache();
     };
   }, []);
 
@@ -834,7 +841,7 @@ export function SolarSystemCanvas({
               isAutoTourActive={isAutoTourActive}
               isCockpitCam={isCockpitCam}
               isWireframeMode={isWireframeMode}
-              shipThemeColor={shipThemeColor}
+              selectedShipId={selectedShipId}
               hasActivatedFlight={hasActivatedFlight}
               resetFlightTrigger={resetFlightTrigger}
               collectedTechIds={collectedTechIds}
@@ -859,6 +866,7 @@ export function SolarSystemCanvas({
               onFlightBoundaryWarningChange={onFlightBoundaryWarningChange}
               onFlightExploreNearest={onFlightExploreNearest}
               onCancelAutoTour={onCancelAutoTour}
+              onShipLoadingChange={onShipLoadingChange}
               onMeteorDestroyed={onMeteorDestroyed}
               onSurviveSolarHeat={onSurviveSolarHeat}
               onExitFlight={onExitFlight}

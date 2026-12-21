@@ -2,8 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   Box,
   Camera,
+  ChevronDown,
   Compass,
   EyeOff,
+  Loader2,
   Rocket,
   Trophy,
   Volume2,
@@ -28,6 +30,12 @@ import {
 import { Universe2DFallback } from './components/solar-system/Universe2DFallback';
 import { JourneyTimeline } from './components/timeline/JourneyTimeline';
 import { celestialBodiesData, celestialBodiesMap } from './data/celestialBodies';
+import {
+  persistShipId,
+  readStoredShipId,
+  shipsData,
+  shipsMap,
+} from './data/ships';
 import { useUniversePerformance } from './hooks/useUniversePerformance';
 import type {
   CelestialBodyId,
@@ -90,13 +98,6 @@ type ActivePanel =
   | { kind: 'contact' }
   | { kind: 'technical' };
 
-const SHIP_COLOR_OPTIONS = [
-  { id: 'solar', label: 'Laranja Solar', color: '#ff7a00' },
-  { id: 'cyan', label: 'Ciano', color: '#00e5ff' },
-  { id: 'red', label: 'Vermelho', color: '#ef4444' },
-  { id: 'nasa', label: 'Branco NASA', color: '#f8fafc' },
-] as const;
-
 export function App() {
   const [showHero, setShowHero] = useState(true);
   const [isHeroExiting, setIsHeroExiting] = useState(false);
@@ -121,7 +122,9 @@ export function App() {
   const [isCinemaMode, setIsCinemaMode] = useState(false);
   const [cinemaNoticeVisible, setCinemaNoticeVisible] = useState(false);
   const [isTerminalOpen, setIsTerminalOpen] = useState(false);
-  const [shipThemeColor, setShipThemeColor] = useState<string>('#ff7a00');
+  const [selectedShipId, setSelectedShipId] = useState<string>(() => readStoredShipId());
+  const [isShipMenuOpen, setIsShipMenuOpen] = useState(false);
+  const [isShipLoading, setIsShipLoading] = useState(false);
   const [isRecruiterOpen, setIsRecruiterOpen] = useState(false);
   const [resetFlightTrigger, setResetFlightTrigger] = useState(0);
   const [flightNearestBody, setFlightNearestBody] = useState<CelestialBodyId | null>(null);
@@ -313,6 +316,7 @@ export function App() {
       spaceAudio.silenceEngine();
       setIsAutoTourActive(false);
       setIsCockpitCam(false);
+      setIsShipMenuOpen(false);
       touchFlightInputRef.current.joyX = 0;
       touchFlightInputRef.current.joyY = 0;
       touchFlightInputRef.current.turbo = false;
@@ -793,7 +797,7 @@ export function App() {
                 isAutoTourActive={isAutoTourActive}
                 isCockpitCam={isCockpitCam}
                 isWireframeMode={isWireframeMode}
-                shipThemeColor={shipThemeColor}
+                selectedShipId={selectedShipId}
                 hasActivatedFlight={hasActivatedFlight}
                 resetFlightTrigger={resetFlightTrigger}
                 collectedTechIds={collectedTechs.map((t) => t.id)}
@@ -819,6 +823,7 @@ export function App() {
                 onFlightBoundaryWarningChange={setFlightAtBoundary}
                 onFlightExploreNearest={handleFlightExploreTarget}
                 onCancelAutoTour={() => setIsAutoTourActive(false)}
+                onShipLoadingChange={setIsShipLoading}
                 onMeteorDestroyed={handleMeteorDestroyedAchievement}
                 onSurviveSolarHeat={handleSurviveSolarHeatAchievement}
                 onExitFlight={handleExitFlight}
@@ -885,7 +890,7 @@ export function App() {
 
                 {!isCinemaMode && (
                   <>
-                    {/* Desktop Tactical Top Strip (Color Picker, Tour Auto, CAM, Raio-X, Cinema, Explorados) */}
+                    {/* Desktop Tactical Top Strip (Ship Selector, Tour Auto, CAM, Raio-X, Cinema, Explorados) */}
                     {!isTouchFlight && (
                       <div
                         data-ui="true"
@@ -893,23 +898,58 @@ export function App() {
                         onWheel={(e) => e.stopPropagation()}
                         className="fixed left-1/2 top-[64px] -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-xl border border-white/12 bg-[#080d1a]/88 px-2.5 py-1 text-[10px] font-mono text-slate-200"
                       >
-                        {/* 4 Ship Color Dots */}
-                        <div className="flex items-center gap-1 pr-1.5 border-r border-white/10">
-                          {SHIP_COLOR_OPTIONS.map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => setShipThemeColor(opt.color)}
-                              aria-label={opt.label}
-                              title={opt.label}
-                              className={`h-3.5 w-3.5 rounded-full border transition-transform ${
-                                shipThemeColor === opt.color
-                                  ? 'scale-125 border-white'
-                                  : 'border-white/30 hover:scale-110'
-                              }`}
-                              style={{ backgroundColor: opt.color }}
-                            />
-                          ))}
+                        {/* 3D Ship Model Selector Dropdown */}
+                        <div className="relative pr-1.5 border-r border-white/10">
+                          <button
+                            type="button"
+                            onClick={() => setIsShipMenuOpen((prev) => !prev)}
+                            aria-expanded={isShipMenuOpen}
+                            aria-label={locale === 'pt' ? 'Selecionar Nave 3D' : 'Select 3D Ship'}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-white/12 bg-white/[0.04] px-2 py-0.5 text-cyan-200 hover:border-cyan-400/50 hover:text-white transition-colors"
+                          >
+                            {isShipLoading ? (
+                              <Loader2 className="h-3 w-3 animate-spin text-amber-300" />
+                            ) : (
+                              <Rocket className="h-3 w-3 text-amber-300" />
+                            )}
+                            <span>{(shipsMap.get(selectedShipId) ?? shipsData[0]!).name[locale]}</span>
+                            <ChevronDown className="h-3 w-3 text-slate-400" />
+                          </button>
+
+                          {isShipMenuOpen && (
+                            <div
+                              role="menu"
+                              aria-label={locale === 'pt' ? 'Naves disponíveis' : 'Available ships'}
+                              className="absolute left-0 top-full mt-1.5 z-40 w-44 rounded-xl border border-white/15 bg-[#080d1a] p-1 shadow-2xl"
+                            >
+                              {shipsData.map((ship) => {
+                                const isActive = ship.id === selectedShipId;
+                                return (
+                                  <button
+                                    key={ship.id}
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setSelectedShipId(ship.id);
+                                      persistShipId(ship.id);
+                                      setIsShipMenuOpen(false);
+                                    }}
+                                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[11px] transition-colors ${
+                                      isActive
+                                        ? 'bg-sky-500/20 text-white font-semibold'
+                                        : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                                    }`}
+                                  >
+                                    <span>{ship.name[locale]}</span>
+                                    <span
+                                      className="h-2 w-2 rounded-full shrink-0"
+                                      style={{ backgroundColor: ship.accentColor }}
+                                    />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
 
                         <button
@@ -971,30 +1011,68 @@ export function App() {
                       </div>
                     )}
 
-                    {/* Mobile Compact Color Swatches & Tour Auto below STACK */}
+                    {/* Mobile Compact Ship Selector & Tour Auto below STACK */}
                     {isTouchFlight && (
                       <div
                         data-ui="true"
                         onPointerDown={(e) => e.stopPropagation()}
                         className="fixed left-3 top-[106px] z-20 flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#080d1a]/88 px-2 py-1"
                       >
-                        {SHIP_COLOR_OPTIONS.map((opt) => (
+                        <div className="relative">
                           <button
-                            key={opt.id}
                             type="button"
-                            onClick={() => setShipThemeColor(opt.color)}
-                            aria-label={opt.label}
-                            className={`h-3.5 w-3.5 rounded-full border ${
-                              shipThemeColor === opt.color ? 'border-white scale-110' : 'border-white/30'
-                            }`}
-                            style={{ backgroundColor: opt.color }}
-                          />
-                        ))}
+                            onClick={() => setIsShipMenuOpen((prev) => !prev)}
+                            aria-expanded={isShipMenuOpen}
+                            aria-label={locale === 'pt' ? 'Selecionar Nave 3D' : 'Select 3D Ship'}
+                            className="inline-flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-cyan-200"
+                          >
+                            {isShipLoading ? (
+                              <Loader2 className="h-2.5 w-2.5 animate-spin text-amber-300" />
+                            ) : (
+                              <Rocket className="h-2.5 w-2.5 text-amber-300" />
+                            )}
+                            <span>{(shipsMap.get(selectedShipId) ?? shipsData[0]!).name[locale]}</span>
+                            <ChevronDown className="h-2.5 w-2.5 text-slate-400" />
+                          </button>
+
+                          {isShipMenuOpen && (
+                            <div
+                              role="menu"
+                              aria-label={locale === 'pt' ? 'Naves disponíveis' : 'Available ships'}
+                              className="absolute left-0 top-full mt-1 z-40 w-40 rounded-xl border border-white/15 bg-[#080d1a] p-1 shadow-2xl"
+                            >
+                              {shipsData.map((ship) => (
+                                <button
+                                  key={ship.id}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setSelectedShipId(ship.id);
+                                    persistShipId(ship.id);
+                                    setIsShipMenuOpen(false);
+                                  }}
+                                  className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left font-mono text-[10px] ${
+                                    ship.id === selectedShipId
+                                      ? 'bg-sky-500/25 text-white font-semibold'
+                                      : 'text-slate-300 hover:bg-white/10'
+                                  }`}
+                                >
+                                  <span>{ship.name[locale]}</span>
+                                  <span
+                                    className="h-2 w-2 rounded-full shrink-0"
+                                    style={{ backgroundColor: ship.accentColor }}
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
                         <button
                           type="button"
                           onClick={() => setIsAutoTourActive((prev) => !prev)}
                           aria-pressed={isAutoTourActive}
-                          className={`ml-1 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                          className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${
                             isAutoTourActive
                               ? 'bg-amber-500/30 text-amber-200 border border-amber-400/50'
                               : 'bg-white/5 text-slate-200'

@@ -18,7 +18,14 @@ import { celestialBodiesData } from '../data/celestialBodies';
 import { coursesData } from '../data/courses';
 import { profileData } from '../data/profile';
 import { projectsData } from '../data/projects';
+import {
+  DEFAULT_SHIP_ID,
+  persistShipId,
+  readStoredShipId,
+  shipsData,
+} from '../data/ships';
 import { technologiesData } from '../data/technologies';
+import { normalizeShipGroup } from '../lib/shipLoader';
 import { timelineData } from '../data/timeline';
 import {
   computeEllipticalOrbitPosition,
@@ -565,6 +572,61 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     await waitFor(() => {
       expect(screen.getByText('Explorados: 1/6')).toBeInTheDocument();
       expect(screen.getByText('Primeiro Projeto Explorado (1/6)')).toBeInTheDocument();
+    });
+  });
+
+  it('defines all 4 ships, persists shipId to localStorage, and normalizes size via Box3', () => {
+    expect(shipsData.map((s) => s.id)).toEqual([
+      'mini-rocket',
+      'space-ship-2',
+      'space-ship-3',
+      'rocket-ship-4',
+    ]);
+    expect(shipsData[0]?.modelUrl).toBeNull();
+    expect(shipsData[1]?.modelUrl).toBe('/models/ships/space_ship 2.glb');
+    expect(shipsData[2]?.modelUrl).toBe('/models/ships/space_ship 3.glb');
+    expect(shipsData[3]?.modelUrl).toBe('/models/ships/rocket_ship 4.glb');
+
+    const memStore = new Map<string, string>();
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => memStore.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          memStore.set(k, v);
+        },
+        removeItem: (k: string) => {
+          memStore.delete(k);
+        },
+        clear: () => memStore.clear(),
+      },
+    });
+
+    expect(readStoredShipId()).toBe(DEFAULT_SHIP_ID);
+    persistShipId('space-ship-3');
+    expect(readStoredShipId()).toBe('space-ship-3');
+
+    // Box3 size normalization check
+    const rawGroup = new THREE.Group();
+    const bigMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(10, 4, 2),
+      new THREE.MeshStandardMaterial(),
+    );
+    bigMesh.castShadow = true;
+    bigMesh.receiveShadow = true;
+    rawGroup.add(bigMesh);
+
+    const normalized = normalizeShipGroup(rawGroup, 0.16, Math.PI);
+    const outBox = new THREE.Box3().setFromObject(normalized);
+    const outSize = new THREE.Vector3();
+    outBox.getSize(outSize);
+    expect(Math.max(outSize.x, outSize.y, outSize.z)).toBeCloseTo(0.16, 4);
+    expect(bigMesh.castShadow).toBe(true); // original stays untouched
+    normalized.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        expect(obj.castShadow).toBe(false);
+        expect(obj.receiveShadow).toBe(false);
+      }
     });
   });
 });
