@@ -41,40 +41,44 @@ export interface CommunityStar {
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
-export const GITHUB_URL_REGEX = /^https:\/\/github\.com\/[A-Za-z0-9-]+\/?$/;
+export const PROFILE_URL_REGEX =
+  /^https:\/\/(github\.com\/[A-Za-z0-9-]+|(www\.)?linkedin\.com\/in\/[A-Za-z0-9\-_%]+)$/;
 
 const supabase: SupabaseClient | null =
   SUPABASE_URL && SUPABASE_ANON_KEY ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 /**
- * Normalizes @username, github.com/user, www.github.com/user, or http://github.com/user
- * into a canonical https://github.com/user URL.
+ * Strips whitespace, tracking query params (?utm_source=...), and trailing slashes,
+ * normalizing LinkedIn and GitHub profiles into canonical HTTPS URLs.
  */
-export function normalizeGithubUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim().replace(/\s+/g, '');
-  if (!trimmed) return '';
+export function normalizeProfileUrl(rawUrl: string): string {
+  const withoutSpaces = rawUrl.trim().replace(/\s+/g, '');
+  if (!withoutSpaces) return '';
 
-  if (trimmed.startsWith('@')) {
-    const handle = trimmed.slice(1).replace(/^\/+|\/+$/g, '');
+  const withoutQuery = (withoutSpaces.split('?')[0] ?? '').split('#')[0] ?? '';
+  const cleaned = withoutQuery.replace(/\/+$/, '');
+  if (!cleaned) return '';
+
+  if (cleaned.startsWith('@')) {
+    const handle = cleaned.slice(1).replace(/^\/+|\/+$/g, '');
     return handle ? `https://github.com/${handle}` : '';
   }
 
-  let normalized = trimmed;
-  if (/^www\.github\.com\//i.test(normalized)) {
-    normalized = `https://github.com/${normalized.slice('www.github.com/'.length)}`;
-  } else if (/^github\.com\//i.test(normalized)) {
-    normalized = `https://github.com/${normalized.slice('github.com/'.length)}`;
-  } else if (/^http:\/\/(www\.)?github\.com\//i.test(normalized)) {
-    normalized = normalized.replace(/^http:\/\/(www\.)?github\.com\//i, 'https://github.com/');
-  } else if (/^https:\/\/www\.github\.com\//i.test(normalized)) {
-    normalized = normalized.replace(/^https:\/\/www\.github\.com\//i, 'https://github.com/');
-  } else if (/^https:\/\/github\.com\//i.test(normalized)) {
-    normalized = `https://github.com/${normalized.slice('https://github.com/'.length)}`;
-  } else if (/^[A-Za-z0-9-]+$/.test(normalized)) {
-    normalized = `https://github.com/${normalized}`;
+  if (/^(https?:\/\/)?(www\.)?linkedin\.com\/in\//i.test(cleaned)) {
+    const pathPart = cleaned.replace(/^(https?:\/\/)?(www\.)?linkedin\.com/i, '');
+    return `https://www.linkedin.com${pathPart}`;
   }
 
-  return normalized.replace(/\/+$/, '');
+  if (/^(https?:\/\/)?(www\.)?github\.com\//i.test(cleaned)) {
+    const pathPart = cleaned.replace(/^(https?:\/\/)?(www\.)?github\.com/i, '');
+    return `https://github.com${pathPart}`;
+  }
+
+  if (/^[A-Za-z0-9-]+$/.test(cleaned)) {
+    return `https://github.com/${cleaned}`;
+  }
+
+  return cleaned;
 }
 
 /**
@@ -110,7 +114,7 @@ export async function fetchCommunityStars(): Promise<CommunityStar[]> {
 
 /**
  * Validates and inserts a new community star into Supabase.
- * Normalizes github.com/... or @handle and handles PostgreSQL 23505 duplicates cleanly.
+ * Normalizes LinkedIn/GitHub URLs and handles PostgreSQL 23505 duplicates cleanly.
  */
 export async function addCommunityStar(name: string, rawUrl: string): Promise<CommunityStar> {
   const cleanName = name.trim();
@@ -118,9 +122,9 @@ export async function addCommunityStar(name: string, rawUrl: string): Promise<Co
     throw new Error('O nome deve ter entre 2 e 25 caracteres.');
   }
 
-  const normalizedUrl = normalizeGithubUrl(rawUrl);
-  if (!GITHUB_URL_REGEX.test(normalizedUrl)) {
-    throw new Error('Informe um link válido do GitHub (ex.: https://github.com/seu-usuario).');
+  const normalizedUrl = normalizeProfileUrl(rawUrl);
+  if (!PROFILE_URL_REGEX.test(normalizedUrl)) {
+    throw new Error('Insira um link válido do GitHub ou LinkedIn (ex.: linkedin.com/in/seu-perfil)');
   }
 
   if (!supabase) {
@@ -135,7 +139,7 @@ export async function addCommunityStar(name: string, rawUrl: string): Promise<Co
 
   if (error) {
     if (error.code === '23505') {
-      throw new Error('Este perfil do GitHub já tem uma estrela no universo!');
+      throw new Error('Este perfil já tem uma estrela no universo!');
     }
     throw new Error('Não foi possível registrar sua estrela agora. Tente novamente.');
   }

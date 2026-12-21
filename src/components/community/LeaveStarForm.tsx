@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
-import { CheckCircle2, Github, Loader2, Sparkles, Star } from 'lucide-react';
+import { CheckCircle2, Link2, Loader2, Sparkles, Star } from 'lucide-react';
 import { addCommunityStar, type CommunityStar } from '../../services/communityStars';
 import type { Locale } from '../../types/portfolio';
 
@@ -67,8 +67,8 @@ export function LeaveStarForm({ locale, starsCount, onStarCreated }: LeaveStarFo
           </h3>
           <p className="mt-0.5 text-xs leading-relaxed text-slate-300">
             {locale === 'pt'
-              ? 'Deixe seu nome e GitHub para ganhar uma estrela permanente no espaço 3D.'
-              : 'Leave your name and GitHub profile to earn a permanent 3D star in space.'}
+              ? 'Deixe seu nome e LinkedIn ou GitHub para ganhar uma estrela permanente no espaço 3D.'
+              : 'Leave your name and LinkedIn or GitHub to earn a permanent 3D star in space.'}
           </p>
         </div>
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-yellow-400/35 bg-yellow-400/15 text-yellow-300">
@@ -103,10 +103,10 @@ export function LeaveStarForm({ locale, starsCount, onStarCreated }: LeaveStarFo
             htmlFor="community-star-github"
             className="block text-[11px] font-medium text-slate-300 mb-1"
           >
-            GitHub
+            {locale === 'pt' ? 'LinkedIn ou GitHub' : 'LinkedIn or GitHub'}
           </label>
           <div className="relative">
-            <Github className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Link2 className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               id="community-star-github"
               type="text"
@@ -115,7 +115,11 @@ export function LeaveStarForm({ locale, starsCount, onStarCreated }: LeaveStarFo
               onChange={(e) => setGithubUrl(e.target.value)}
               onKeyDown={stopShortcutPropagation}
               onKeyUp={stopShortcutPropagation}
-              placeholder="https://github.com/seu-usuario"
+              placeholder={
+                locale === 'pt'
+                  ? 'linkedin.com/in/seu-perfil ou github.com/usuario'
+                  : 'linkedin.com/in/your-profile or github.com/user'
+              }
               className="w-full rounded-xl border border-white/15 bg-[#060a14] pl-8 pr-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-yellow-400/70 focus:outline-none"
             />
           </div>

@@ -233,8 +233,8 @@ export function TopNavbar({
               className="hidden lg:inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-yellow-400/50 bg-yellow-400/15 px-2 2xl:px-2.5 py-1 text-[9.5px] 2xl:text-[10px] font-semibold tracking-[0.02em] 2xl:tracking-[0.05em] text-yellow-200 hover:border-yellow-300/80 hover:bg-yellow-400/25 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-yellow-400/60"
               title={
                 locale === 'pt'
-                  ? 'Deixar seu nome e GitHub como estrela no espaço 3D'
-                  : 'Leave your name and GitHub as a 3D star'
+                  ? 'Deixar seu nome e LinkedIn ou GitHub como estrela no espaço 3D'
+                  : 'Leave your name and LinkedIn or GitHub as a 3D star'
               }
             >
               <Star className="h-3 w-3 fill-yellow-300 text-yellow-300" />

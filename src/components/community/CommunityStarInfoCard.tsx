@@ -11,6 +11,15 @@ interface CommunityStarInfoCardProps {
 export function CommunityStarInfoCard({ star, locale, onClose }: CommunityStarInfoCardProps) {
   if (!star) return null;
 
+  const isLinkedIn = star.github_url.toLowerCase().includes('linkedin.com');
+  const buttonLabel = isLinkedIn
+    ? locale === 'pt'
+      ? 'Ver LinkedIn'
+      : 'View LinkedIn'
+    : locale === 'pt'
+      ? 'Ver GitHub'
+      : 'View GitHub';
+
   return (
     <aside
       data-ui="true"
@@ -54,7 +63,7 @@ export function CommunityStarInfoCard({ star, locale, onClose }: CommunityStarIn
           rel="noopener noreferrer"
           className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-yellow-400/55 bg-yellow-400/20 px-3 py-1.5 text-xs font-semibold text-yellow-100 hover:bg-yellow-400/30 transition-colors"
         >
-          <span>{locale === 'pt' ? 'Ver GitHub' : 'View GitHub'}</span>
+          <span>{buttonLabel}</span>
           <ExternalLink className="h-3.5 w-3.5" />
         </a>
       </div>

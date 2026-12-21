@@ -31,8 +31,8 @@ import { normalizeShipGroup } from '../lib/shipLoader';
 import { timelineData } from '../data/timeline';
 import {
   computeCommunityStarPositionInto,
-  GITHUB_URL_REGEX,
-  normalizeGithubUrl,
+  normalizeProfileUrl,
+  PROFILE_URL_REGEX,
 } from '../services/communityStars';
 import {
   computeEllipticalOrbitPosition,
@@ -641,15 +641,26 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     });
   });
 
-  it('normalizes GitHub URLs, computes deterministic Community Star positions, isolates form shortcuts, and renders star card links', () => {
-    expect(normalizeGithubUrl('@EdmarAraujoDev')).toBe('https://github.com/EdmarAraujoDev');
-    expect(normalizeGithubUrl('github.com/EdmarAraujoDev/')).toBe(
+  it('normalizes LinkedIn & GitHub URLs, computes deterministic Community Star positions, isolates form shortcuts, and detects card network', () => {
+    expect(normalizeProfileUrl('@EdmarAraujoDev')).toBe('https://github.com/EdmarAraujoDev');
+    expect(normalizeProfileUrl('github.com/EdmarAraujoDev/')).toBe(
       'https://github.com/EdmarAraujoDev',
     );
-    expect(GITHUB_URL_REGEX.test(normalizeGithubUrl('https://github.com/EdmarAraujoDev'))).toBe(
+    expect(
+      normalizeProfileUrl('linkedin.com/in/edmar-araujo?utm_source=share&utm_campaign=copy/'),
+    ).toBe('https://www.linkedin.com/in/edmar-araujo');
+    expect(normalizeProfileUrl('www.linkedin.com/in/edmar_araujo%20/')).toBe(
+      'https://www.linkedin.com/in/edmar_araujo%20',
+    );
+    expect(PROFILE_URL_REGEX.test(normalizeProfileUrl('https://github.com/EdmarAraujoDev'))).toBe(
       true,
     );
-    expect(GITHUB_URL_REGEX.test(normalizeGithubUrl('https://evil.com/user'))).toBe(false);
+    expect(
+      PROFILE_URL_REGEX.test(
+        normalizeProfileUrl('linkedin.com/in/edmar-araujo?utm_source=share_via'),
+      ),
+    ).toBe(true);
+    expect(PROFILE_URL_REGEX.test(normalizeProfileUrl('https://evil.com/user'))).toBe(false);
 
     const posA = computeCommunityStarPositionInto('star-123', new THREE.Vector3());
     const posB = computeCommunityStarPositionInto('star-123', new THREE.Vector3());
@@ -659,7 +670,7 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     expect(posA.length()).toBeGreaterThanOrEqual(12);
 
     const hotkeySpy = vi.fn();
-    render(
+    const { rerender } = render(
       <div onKeyDown={hotkeySpy} onKeyUp={hotkeySpy}>
         <LeaveStarForm locale="pt" starsCount={3} onStarCreated={vi.fn()} />
         <CommunityStarInfoCard
@@ -685,9 +696,26 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     expect(hotkeySpy).not.toHaveBeenCalled();
 
     expect(screen.getByText('★ Edmar Araújo faz parte deste universo')).toBeInTheDocument();
-    const link = screen.getByRole('link', { name: /Ver GitHub/i });
-    expect(link).toHaveAttribute('href', 'https://github.com/EdmarAraujoDev');
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    const ghLink = screen.getByRole('link', { name: /Ver GitHub/i });
+    expect(ghLink).toHaveAttribute('href', 'https://github.com/EdmarAraujoDev');
+    expect(ghLink).toHaveAttribute('target', '_blank');
+    expect(ghLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    rerender(
+      <div onKeyDown={hotkeySpy} onKeyUp={hotkeySpy}>
+        <CommunityStarInfoCard
+          locale="pt"
+          star={{
+            id: 'star-456',
+            name: 'Edmar LinkedIn',
+            github_url: 'https://www.linkedin.com/in/edmar-araujo',
+            created_at: '2026-12-21T00:00:00Z',
+          }}
+          onClose={vi.fn()}
+        />
+      </div>,
+    );
+    const liLink = screen.getByRole('link', { name: /Ver LinkedIn/i });
+    expect(liLink).toHaveAttribute('href', 'https://www.linkedin.com/in/edmar-araujo');
   });
 });
