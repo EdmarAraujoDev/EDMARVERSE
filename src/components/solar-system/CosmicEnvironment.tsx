@@ -10,6 +10,10 @@ interface CosmicEnvironmentProps {
 }
 
 const COSMIC_BACKGROUND_URL = '/assets/cosmic-background.jpg';
+const _nearSunBg = new THREE.Color('#040c1f');
+const _deepSpaceBg = new THREE.Color('#010206');
+const BG_MIN_DIST = 7;
+const BG_MAX_DIST = 46;
 
 const TWINKLE_STAR_VERTEX_SHADER = /* glsl */ `
   attribute float aPhase;
@@ -96,11 +100,17 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
   isAnimating,
   isLightQuality = false,
 }: CosmicEnvironmentProps) {
-  const { gl } = useThree();
+  const { gl, scene, camera } = useThree();
   const skyMeshRef = useRef<THREE.Mesh>(null);
+  const skyMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const farStarsRef = useRef<THREE.Points>(null);
   const asteroidsRef = useRef<THREE.InstancedMesh>(null);
   const [skyTexture, setSkyTexture] = useState<THREE.Texture | null>(null);
+
+  // Initialize scene.background once as a reusable THREE.Color instance
+  useEffect(() => {
+    scene.background = new THREE.Color('#040c1f');
+  }, [scene]);
 
   // Load cosmic-background.jpg asynchronously with SRGBColorSpace and dispose cleanly on unmount
   useEffect(() => {
@@ -226,6 +236,23 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
   useFrame((state, rawDelta) => {
     starUniforms.uPixelRatio.value = Math.min(gl.getPixelRatio(), 2);
 
+    // Zero-GC dynamic background & fog darkening based on distance from the Sun (origin)
+    const distFromSun = camera.position.length();
+    const spaceDepthT = THREE.MathUtils.clamp(
+      (distFromSun - BG_MIN_DIST) / (BG_MAX_DIST - BG_MIN_DIST),
+      0,
+      1,
+    );
+    if (scene.background instanceof THREE.Color) {
+      scene.background.lerpColors(_nearSunBg, _deepSpaceBg, spaceDepthT);
+      if (scene.fog) {
+        scene.fog.color.copy(scene.background);
+      }
+    }
+    if (skyMatRef.current) {
+      skyMatRef.current.opacity = skyTexture ? 0.36 * (1 - spaceDepthT * 0.85) : 0;
+    }
+
     if (!isAnimating) return;
     const delta = Math.min(rawDelta, 0.05);
 
@@ -238,14 +265,15 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
 
   return (
     <group>
-      {/* Deep Spatial Blue Skybox Dome blended over #06132b scene background (fog=false avoids gray washout) */}
+      {/* Darker Deep Spatial Blue Skybox Dome blended over dynamic #040c1f -> #010206 background */}
       <mesh ref={skyMeshRef} rotation={[0.08, -0.45, 0]} frustumCulled={false}>
         <sphereGeometry args={[128, 24, 18]} />
         <meshBasicMaterial
+          ref={skyMatRef}
           map={skyTexture ?? undefined}
-          color={skyTexture ? '#3d69b8' : '#071633'}
-          transparent={Boolean(skyTexture)}
-          opacity={skyTexture ? 0.58 : 1}
+          color="#2b4f94"
+          transparent
+          opacity={skyTexture ? 0.36 : 0}
           fog={false}
           side={THREE.BackSide}
           depthWrite={false}
