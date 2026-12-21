@@ -7,6 +7,7 @@ import { LeaveStarForm } from '../components/community/LeaveStarForm';
 import { DevTerminal } from '../components/dev/DevTerminal';
 import { HeroLanding } from '../components/hero/HeroLanding';
 import { TopNavbar } from '../components/navigation/TopNavbar';
+import { AchievementInfoCard } from '../components/panels/AchievementInfoCard';
 import { RecruiterSummaryModal } from '../components/panels/RecruiterSummaryModal';
 import {
   FlightFighterHud,
@@ -17,6 +18,12 @@ import {
   type TouchFlightInputState,
 } from '../components/solar-system/MobileFlightControls';
 import { celestialBodiesData } from '../data/celestialBodies';
+import {
+  ACHIEVEMENTS_STORAGE_KEY,
+  achievementsData,
+  persistAchievementIds,
+  readStoredAchievementIds,
+} from '../data/achievements';
 import { coursesData } from '../data/courses';
 import { profileData } from '../data/profile';
 import { projectsData } from '../data/projects';
@@ -720,5 +727,61 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     );
     const liLink = screen.getByRole('link', { name: /Ver LinkedIn/i });
     expect(liLink).toHaveAttribute('href', 'https://www.linkedin.com/in/edmar-araujo');
+  });
+
+  it('defines 5 distinct 3D Spatial Hall achievements, persists IDs to localStorage, and renders locked vs unlocked card states', () => {
+    expect(achievementsData).toHaveLength(5);
+    const geometries = new Set(achievementsData.map((a) => a.geometryKind));
+    expect(geometries.size).toBe(5);
+
+    // Every monument sits in elevated front-midground arc clear of planets, constellations & community stars
+    for (const item of achievementsData) {
+      expect(item.position[1]).toBeGreaterThanOrEqual(5.6);
+      expect(Math.abs(item.position[0])).toBeLessThanOrEqual(7);
+      expect(item.position[2]).toBeGreaterThan(-10);
+    }
+
+    const storageMap = new Map<string, string>();
+    const prevStorage = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => storageMap.get(key) ?? null,
+        setItem: (key: string, val: string) => {
+          storageMap.set(key, val);
+        },
+        removeItem: (key: string) => {
+          storageMap.delete(key);
+        },
+      },
+    });
+
+    try {
+      persistAchievementIds(['first_project', 'invalid_id', 'first_project', 'meteors_5']);
+      const storedRaw = storageMap.get(ACHIEVEMENTS_STORAGE_KEY);
+      expect(storedRaw).toBeDefined();
+      expect(readStoredAchievementIds()).toEqual(['first_project', 'meteors_5']);
+    } finally {
+      if (prevStorage) {
+        Object.defineProperty(window, 'localStorage', prevStorage);
+      }
+    }
+
+    const sample = achievementsData[0]!;
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <AchievementInfoCard achievement={sample} isUnlocked={false} locale="pt" onClose={onClose} />,
+    );
+    expect(screen.getByText('🔒 Conquista Bloqueada')).toBeInTheDocument();
+    expect(screen.getByText(sample.unlockHint.pt)).toBeInTheDocument();
+
+    rerender(<AchievementInfoCard achievement={sample} isUnlocked locale="pt" onClose={onClose} />);
+    expect(
+      screen.getByText(`🏆 ${sample.title.pt} — Desbloqueada!`),
+    ).toBeInTheDocument();
+    expect(screen.getByText(sample.description.pt)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Fechar conquista/i }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

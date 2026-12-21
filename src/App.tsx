@@ -15,6 +15,7 @@ import { spaceAudio } from './audio/spaceAudio';
 import { DevTerminal } from './components/dev/DevTerminal';
 import { CommunityStarInfoCard } from './components/community/CommunityStarInfoCard';
 import { CommunityStarModal } from './components/community/CommunityStarModal';
+import { AchievementInfoCard } from './components/panels/AchievementInfoCard';
 import { HeroLanding, type HeroNavigationTarget } from './components/hero/HeroLanding';
 import { TopNavbar } from './components/navigation/TopNavbar';
 import { CelestialContextCard } from './components/panels/CelestialContextCard';
@@ -32,6 +33,12 @@ import {
 import { Universe2DFallback } from './components/solar-system/Universe2DFallback';
 import { JourneyTimeline } from './components/timeline/JourneyTimeline';
 import { celestialBodiesData, celestialBodiesMap } from './data/celestialBodies';
+import {
+  achievementsMap,
+  persistAchievementIds,
+  readStoredAchievementIds,
+  type AchievementId,
+} from './data/achievements';
 import {
   persistShipId,
   readStoredShipId,
@@ -135,6 +142,10 @@ export function App() {
   const [selectedCommunityStar, setSelectedCommunityStar] = useState<CommunityStar | null>(null);
   const [focusedCommunityStarId, setFocusedCommunityStarId] = useState<string | null>(null);
   const [isStarModalOpen, setIsStarModalOpen] = useState(false);
+  const [unlockedAchievementIds, setUnlockedAchievementIds] = useState<string[]>(() =>
+    readStoredAchievementIds(),
+  );
+  const [selectedAchievementId, setSelectedAchievementId] = useState<string | null>(null);
   const [resetFlightTrigger, setResetFlightTrigger] = useState(0);
   const [flightNearestBody, setFlightNearestBody] = useState<CelestialBodyId | null>(null);
   const [flightLockedBody, setFlightLockedBody] = useState<string | null>(null);
@@ -152,7 +163,17 @@ export function App() {
   const toastTimerRef = useRef<number | null>(null);
   const cinemaTimerRef = useRef<number | null>(null);
   const heroExitTimerRef = useRef<number | null>(null);
-  const unlockedAchievementsRef = useRef<Set<string>>(new Set());
+  const exploredProjectsRef = useRef<Set<string>>(new Set());
+  const collectedTechIdsRef = useRef<Set<string>>(new Set());
+  const unlockedAchievementsRef = useRef<Set<string>>(new Set(unlockedAchievementIds));
+
+  const unlockAchievement = useCallback((id: AchievementId) => {
+    if (unlockedAchievementsRef.current.has(id)) return;
+    unlockedAchievementsRef.current.add(id);
+    const next = Array.from(unlockedAchievementsRef.current);
+    persistAchievementIds(next);
+    setUnlockedAchievementIds(next);
+  }, []);
   const lastShipWheelSwitchRef = useRef(0);
   const cameraRigRef = useRef<CameraRigHandle>(null);
   const flightHudRefs = useRef<FlightHudDomRefs>({
@@ -228,72 +249,75 @@ export function App() {
 
   const handleExploreProject = useCallback(
     (projectId: string) => {
-      setExploredProjects((prev) => {
-        if (prev.includes(projectId)) return prev;
-        const next = [...prev, projectId];
-        if (next.length === 1 && !unlockedAchievementsRef.current.has('first_project')) {
-          unlockedAchievementsRef.current.add('first_project');
-          showAchievementToast(
-            locale === 'pt' ? 'Conquista Desbloqueada' : 'Achievement Unlocked',
-            locale === 'pt' ? 'Primeiro Projeto Explorado (1/6)' : 'First Project Explored (1/6)',
-            false,
-          );
-        } else if (next.length >= 6 && !unlockedAchievementsRef.current.has('all_projects')) {
-          unlockedAchievementsRef.current.add('all_projects');
-          showAchievementToast(
-            locale === 'pt' ? 'Universo Completo!' : 'Complete Universe!',
-            locale === 'pt' ? 'Todos os 6 Projetos Explorados (6/6)' : 'All 6 Projects Explored (6/6)',
-            true,
-          );
-        }
-        return next;
-      });
+      if (exploredProjectsRef.current.has(projectId)) return;
+      exploredProjectsRef.current.add(projectId);
+      const count = exploredProjectsRef.current.size;
+      setExploredProjects(Array.from(exploredProjectsRef.current));
+
+      if (count === 1 && !unlockedAchievementsRef.current.has('first_project')) {
+        unlockAchievement('first_project');
+        showAchievementToast(
+          locale === 'pt' ? 'Conquista Desbloqueada' : 'Achievement Unlocked',
+          locale === 'pt' ? 'Primeiro Projeto Explorado (1/6)' : 'First Project Explored (1/6)',
+          false,
+        );
+      } else if (count >= 6 && !unlockedAchievementsRef.current.has('all_projects')) {
+        unlockAchievement('all_projects');
+        showAchievementToast(
+          locale === 'pt' ? 'Universo Completo!' : 'Complete Universe!',
+          locale === 'pt' ? 'Todos os 6 Projetos Explorados (6/6)' : 'All 6 Projects Explored (6/6)',
+          true,
+        );
+      }
     },
-    [locale, showAchievementToast],
+    [locale, showAchievementToast, unlockAchievement],
   );
 
   const handleMeteorDestroyedAchievement = useCallback(() => {
     if (unlockedAchievementsRef.current.has('meteors_5')) return;
-    unlockedAchievementsRef.current.add('meteors_5');
+    unlockAchievement('meteors_5');
     showAchievementToast(
       locale === 'pt' ? 'Conquista Desbloqueada' : 'Achievement Unlocked',
       locale === 'pt' ? '5 Meteoros Destruídos!' : '5 Meteors Destroyed!',
       false,
     );
-  }, [locale, showAchievementToast]);
+  }, [locale, showAchievementToast, unlockAchievement]);
 
   const handleSurviveSolarHeatAchievement = useCallback(() => {
     if (unlockedAchievementsRef.current.has('survived_sun')) return;
-    unlockedAchievementsRef.current.add('survived_sun');
+    unlockAchievement('survived_sun');
     showAchievementToast(
       locale === 'pt' ? 'Conquista Desbloqueada' : 'Achievement Unlocked',
       locale === 'pt' ? 'Sobreviveu ao Sol!' : 'Survived the Sun!',
       false,
     );
-  }, [locale, showAchievementToast]);
+  }, [locale, showAchievementToast, unlockAchievement]);
 
   const handleCollectTechnology = useCallback(
     (tech: { id: string; name: string; color: string }) => {
-      setCollectedTechs((prev) => {
-        if (prev.some((t) => t.id === tech.id)) return prev;
-        const next = [...prev, tech];
-        const total = 12;
-        const completedAll = next.length >= total;
-        showAchievementToast(
-          completedAll
-            ? locale === 'pt'
-              ? 'Stack Completa Coletada!'
-              : 'Full Stack Collected!'
-            : locale === 'pt'
-              ? 'Tecnologia Desbloqueada'
-              : 'Technology Unlocked',
-          `${tech.name} (${next.length}/${total})`,
-          completedAll,
-        );
-        return next;
-      });
+      if (collectedTechIdsRef.current.has(tech.id)) return;
+      collectedTechIdsRef.current.add(tech.id);
+      const count = collectedTechIdsRef.current.size;
+      const total = 12;
+      const completedAll = count >= total;
+      setCollectedTechs((prev) => (prev.some((t) => t.id === tech.id) ? prev : [...prev, tech]));
+
+      if (completedAll && !unlockedAchievementsRef.current.has('full_stack')) {
+        unlockAchievement('full_stack');
+      }
+      showAchievementToast(
+        completedAll
+          ? locale === 'pt'
+            ? 'Stack Completa Coletada!'
+            : 'Full Stack Collected!'
+          : locale === 'pt'
+            ? 'Tecnologia Desbloqueada'
+            : 'Technology Unlocked',
+        `${tech.name} (${count}/${total})`,
+        completedAll,
+      );
     },
-    [locale, showAchievementToast],
+    [locale, showAchievementToast, unlockAchievement],
   );
 
   useEffect(() => {
@@ -398,6 +422,7 @@ export function App() {
     setSelectedBody(null);
     setSelectedCommunityStar(null);
     setFocusedCommunityStarId(null);
+    setSelectedAchievementId(null);
     setActivePanel(null);
     setSelectedTechId(null);
     setSelectedMilestoneId(null);
@@ -469,6 +494,7 @@ export function App() {
         setSelectedBody(null);
         setSelectedCommunityStar(null);
         setFocusedCommunityStarId(null);
+        setSelectedAchievementId(null);
         setIsStarModalOpen(false);
         setSelectedMilestoneId(null);
         setSelectedTechId(null);
@@ -495,6 +521,7 @@ export function App() {
     setSelectedTechId(null);
     setSelectedCommunityStar(null);
     setFocusedCommunityStarId(null);
+    setSelectedAchievementId(null);
     setSelectedBody(bodyId);
     if (bodyId === 'sun') {
       setActivePanel({ kind: 'sun' });
@@ -510,6 +537,7 @@ export function App() {
       setFlightLockedBody(null);
       setFlightAtBoundary(false);
       setSelectedMilestoneId(null);
+      setSelectedAchievementId(null);
       if (section === 'home') {
         handleResetOverview();
         return;
@@ -547,11 +575,13 @@ export function App() {
 
   const handleSelectTech = useCallback((tech: TechnologyNode) => {
     setSelectedMilestoneId(null);
+    setSelectedAchievementId(null);
     setSelectedTechId(tech.id);
     setActivePanel({ kind: 'technologies' });
   }, []);
 
   const handleSelectMilestone = useCallback((milestone: TimelineMilestone | null) => {
+    setSelectedAchievementId(null);
     if (milestone) {
       setActivePanel(null);
       setSelectedMilestoneId(milestone.id);
@@ -657,6 +687,10 @@ export function App() {
           setIsStarModalOpen(false);
           return;
         }
+        if (selectedAchievementId) {
+          setSelectedAchievementId(null);
+          return;
+        }
         if (selectedCommunityStar) {
           setSelectedCommunityStar(null);
           setFocusedCommunityStarId(null);
@@ -691,6 +725,7 @@ export function App() {
     isFlightMode,
     isStarModalOpen,
     openBodyDetailDrawer,
+    selectedAchievementId,
     selectedBody,
     selectedCommunityStar,
     showHero,
@@ -917,6 +952,8 @@ export function App() {
                 communityStars={communityStars}
                 selectedCommunityStarId={selectedCommunityStar?.id ?? null}
                 focusedCommunityStarId={focusedCommunityStarId}
+                unlockedAchievementIds={unlockedAchievementIds}
+                selectedAchievementId={selectedAchievementId}
                 isOverview={isOverview}
                 isOrbitPaused={isOrbitPaused}
                 isPaused={showHero}
@@ -925,14 +962,26 @@ export function App() {
                 telemetryRef={telemetryRef}
                 onLoadedBodiesCount={setLoadedBodiesCount}
                 onWebglContextDetected={setWebglVersion}
-                onSelectBody={openBodyDetailDrawer}
+                onSelectBody={(bodyId) => {
+                  setSelectedAchievementId(null);
+                  setSelectedCommunityStar(null);
+                  openBodyDetailDrawer(bodyId);
+                }}
                 onHoverBodyChange={setHoveredBody}
                 onSelectTech={handleSelectTech}
                 onSelectCommunityStar={(star) => {
                   setActivePanel(null);
                   setSelectedBody(null);
+                  setSelectedAchievementId(null);
                   setFocusedCommunityStarId(star?.id ?? null);
                   setSelectedCommunityStar(star);
+                }}
+                onSelectAchievement={(achievementId) => {
+                  setActivePanel(null);
+                  setSelectedBody(null);
+                  setSelectedCommunityStar(null);
+                  setFocusedCommunityStarId(null);
+                  setSelectedAchievementId(achievementId);
                 }}
                 onClearSelection={handleResetOverview}
                 onCollectTechnology={handleCollectTechnology}
@@ -1474,6 +1523,15 @@ export function App() {
             setSelectedCommunityStar(null);
             setFocusedCommunityStarId(null);
           }}
+        />
+      )}
+
+      {!isCinemaMode && selectedAchievementId && (
+        <AchievementInfoCard
+          achievement={achievementsMap.get(selectedAchievementId) ?? null}
+          isUnlocked={unlockedAchievementIds.includes(selectedAchievementId)}
+          locale={locale}
+          onClose={() => setSelectedAchievementId(null)}
         />
       )}
 

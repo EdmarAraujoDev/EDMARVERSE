@@ -39,6 +39,7 @@ import {
   type CommunityStar,
 } from '../../services/communityStars';
 import { Sun } from './Sun';
+import { AchievementsHall3D } from './AchievementsHall3D';
 import { VoyagerProbe } from './VoyagerProbe';
 
 const RocketFlightActor = lazy(() =>
@@ -71,6 +72,8 @@ interface SolarSystemCanvasProps {
   communityStars?: CommunityStar[];
   selectedCommunityStarId?: string | null;
   focusedCommunityStarId?: string | null;
+  unlockedAchievementIds?: readonly string[];
+  selectedAchievementId?: string | null;
   isOverview: boolean;
   isOrbitPaused: boolean;
   isPaused?: boolean;
@@ -85,6 +88,7 @@ interface SolarSystemCanvasProps {
   onHoverBodyChange?: (id: CelestialBodyId | null) => void;
   onSelectTech: (tech: TechnologyNode) => void;
   onSelectCommunityStar?: (star: CommunityStar | null) => void;
+  onSelectAchievement?: (achievementId: string | null) => void;
   onClearSelection: () => void;
   onCollectTechnology: (tech: { id: string; name: string; color: string }) => void;
   onFlightNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
@@ -145,6 +149,8 @@ interface SolarSystemStageProps {
   communityStars?: CommunityStar[];
   selectedCommunityStarId?: string | null;
   focusedCommunityStarId?: string | null;
+  unlockedAchievementIds?: readonly string[];
+  selectedAchievementId?: string | null;
   isOverview: boolean;
   isAnimating: boolean;
   resetTrigger: number;
@@ -157,6 +163,7 @@ interface SolarSystemStageProps {
   onHoverBodyChange?: (id: CelestialBodyId | null) => void;
   onSelectTech: (tech: TechnologyNode) => void;
   onSelectCommunityStar?: (star: CommunityStar | null) => void;
+  onSelectAchievement?: (achievementId: string | null) => void;
   onCollectTechnology: (tech: { id: string; name: string; color: string }) => void;
   onFlightNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
   onFlightLockedTargetChange?: (bodyId: string | null) => void;
@@ -201,6 +208,8 @@ function SolarSystemStage({
   communityStars = [],
   selectedCommunityStarId = null,
   focusedCommunityStarId = null,
+  unlockedAchievementIds = [],
+  selectedAchievementId = null,
   isOverview,
   isAnimating,
   resetTrigger,
@@ -213,6 +222,7 @@ function SolarSystemStage({
   onHoverBodyChange,
   onSelectTech,
   onSelectCommunityStar,
+  onSelectAchievement,
   onCollectTechnology,
   onFlightNearestBodyChange,
   onFlightLockedTargetChange,
@@ -350,14 +360,21 @@ function SolarSystemStage({
 
   const hitboxMapRef = useRef<Partial<Record<CelestialBodyId, THREE.Mesh>>>({});
   const hitboxListRef = useRef<THREE.Mesh[]>([]);
+  const achievementHitboxesRef = useRef<THREE.Mesh[]>([]);
   const communityStarsMeshRef = useRef<THREE.InstancedMesh | null>(null);
   const communityStarsRef = useRef<CommunityStar[]>(communityStars);
   communityStarsRef.current = communityStars;
   const [hoveredCommunityStarId, setHoveredCommunityStarId] = useState<string | null>(null);
+  const [hoveredAchievementId, setHoveredAchievementId] = useState<string | null>(null);
   const lastHoveredStarRef = useRef<string | null>(null);
+  const lastHoveredAchievementRef = useRef<string | null>(null);
 
   const handleRegisterCommunityMesh = useCallback((mesh: THREE.InstancedMesh | null) => {
     communityStarsMeshRef.current = mesh;
+  }, []);
+
+  const handleRegisterAchievementHitboxes = useCallback((meshes: THREE.Mesh[]) => {
+    achievementHitboxesRef.current = meshes;
   }, []);
 
   const handleRegisterHitbox = useCallback((id: CelestialBodyId, mesh: THREE.Mesh | null) => {
@@ -392,38 +409,76 @@ function SolarSystemStage({
     const pickTargetAtPointer = (
       clientX: number,
       clientY: number,
-    ): { bodyId: CelestialBodyId | null; star: CommunityStar | null } => {
+    ): {
+      bodyId: CelestialBodyId | null;
+      star: CommunityStar | null;
+      achievementId: string | null;
+    } => {
       const hitboxes = hitboxListRef.current;
+      const achievementHitboxes = achievementHitboxesRef.current;
       const starMesh = communityStarsMeshRef.current;
-      if (hitboxes.length === 0 && (!starMesh || starMesh.count === 0)) {
-        return { bodyId: null, star: null };
+      if (
+        hitboxes.length === 0 &&
+        achievementHitboxes.length === 0 &&
+        (!starMesh || starMesh.count === 0)
+      ) {
+        return { bodyId: null, star: null, achievementId: null };
       }
       const rect = domEl.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return { bodyId: null, star: null };
+      if (rect.width <= 0 || rect.height <= 0) {
+        return { bodyId: null, star: null, achievementId: null };
+      }
       ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
 
       raycaster.setFromCamera(ndc, camera);
       const bodyHits = hitboxes.length > 0 ? raycaster.intersectObjects(hitboxes, false) : [];
+      const achievementHits =
+        achievementHitboxes.length > 0
+          ? raycaster.intersectObjects(achievementHitboxes, false)
+          : [];
       const starHits =
         starMesh && starMesh.count > 0 ? raycaster.intersectObject(starMesh, false) : [];
 
       const firstBody = bodyHits[0];
+      const firstAchievement = achievementHits[0];
       const firstStar = starHits[0];
 
-      if (firstBody && (!firstStar || firstBody.distance <= firstStar.distance)) {
+      const bodyDist = firstBody ? firstBody.distance : Number.POSITIVE_INFINITY;
+      const achievementDist = firstAchievement
+        ? firstAchievement.distance
+        : Number.POSITIVE_INFINITY;
+      const starDist =
+        firstStar && firstStar.instanceId !== undefined
+          ? firstStar.distance
+          : Number.POSITIVE_INFINITY;
+
+      const minDist = Math.min(bodyDist, achievementDist, starDist);
+      if (!Number.isFinite(minDist)) {
+        return { bodyId: null, star: null, achievementId: null };
+      }
+
+      if (firstBody && bodyDist === minDist) {
         return {
           bodyId: (firstBody.object.userData.bodyId as CelestialBodyId) ?? null,
           star: null,
+          achievementId: null,
+        };
+      }
+      if (firstAchievement && achievementDist === minDist) {
+        return {
+          bodyId: null,
+          star: null,
+          achievementId: (firstAchievement.object.userData.achievementId as string) ?? null,
         };
       }
       if (firstStar && firstStar.instanceId !== undefined) {
         const pickedStar = communityStarsRef.current[firstStar.instanceId] ?? null;
         if (pickedStar) {
-          return { bodyId: null, star: pickedStar };
+          return { bodyId: null, star: pickedStar, achievementId: null };
         }
       }
-      return { bodyId: null, star: null };
+      return { bodyId: null, star: null, achievementId: null };
     };
 
     const clearHover = () => {
@@ -434,6 +489,10 @@ function SolarSystemStage({
       if (lastHoveredStarRef.current !== null) {
         lastHoveredStarRef.current = null;
         setHoveredCommunityStarId(null);
+      }
+      if (lastHoveredAchievementRef.current !== null) {
+        lastHoveredAchievementRef.current = null;
+        setHoveredAchievementId(null);
       }
       domEl.style.cursor = 'auto';
     };
@@ -454,7 +513,11 @@ function SolarSystemStage({
       if (now - lastMoveCheck < 32) return;
       lastMoveCheck = now;
 
-      const { bodyId: hitId, star: hitStar } = pickTargetAtPointer(event.clientX, event.clientY);
+      const {
+        bodyId: hitId,
+        star: hitStar,
+        achievementId: hitAchievementId,
+      } = pickTargetAtPointer(event.clientX, event.clientY);
       if (hitId !== lastHoveredRef.current) {
         lastHoveredRef.current = hitId;
         onHoverBodyChange?.(hitId);
@@ -464,7 +527,11 @@ function SolarSystemStage({
         lastHoveredStarRef.current = nextStarId;
         setHoveredCommunityStarId(nextStarId);
       }
-      domEl.style.cursor = hitId || hitStar ? 'pointer' : 'auto';
+      if (hitAchievementId !== lastHoveredAchievementRef.current) {
+        lastHoveredAchievementRef.current = hitAchievementId;
+        setHoveredAchievementId(hitAchievementId);
+      }
+      domEl.style.cursor = hitId || hitStar || hitAchievementId ? 'pointer' : 'auto';
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -494,10 +561,17 @@ function SolarSystemStage({
       const dy = event.clientY - pointerDownY;
       if (dx * dx + dy * dy >= 36) return;
 
-      const { bodyId: hitId, star: hitStar } = pickTargetAtPointer(event.clientX, event.clientY);
+      const {
+        bodyId: hitId,
+        star: hitStar,
+        achievementId: hitAchievementId,
+      } = pickTargetAtPointer(event.clientX, event.clientY);
       if (hitId) {
         clearHover();
         onSelectBody(hitId);
+      } else if (hitAchievementId) {
+        clearHover();
+        onSelectAchievement?.(hitAchievementId);
       } else if (hitStar) {
         clearHover();
         onSelectCommunityStar?.(hitStar);
@@ -527,6 +601,7 @@ function SolarSystemStage({
     isDetailDrawerOpen,
     isFlightMode,
     onHoverBodyChange,
+    onSelectAchievement,
     onSelectBody,
     onSelectCommunityStar,
   ]);
@@ -780,6 +855,18 @@ function SolarSystemStage({
         onRegisterInstancedMesh={handleRegisterCommunityMesh}
       />
 
+      {/* Spatial Hall 3D Achievements Arc */}
+      <AchievementsHall3D
+        locale={locale}
+        unlockedIds={unlockedAchievementIds}
+        hoveredAchievementId={hoveredAchievementId}
+        selectedAchievementId={selectedAchievementId}
+        isAnimating={isAnimating}
+        isFlightMode={isFlightMode}
+        isDetailDrawerOpen={isDetailDrawerOpen}
+        onRegisterHitboxes={handleRegisterAchievementHitboxes}
+      />
+
       {hasActivatedFlight && (
         <Suspense fallback={null}>
           <RocketFlightActor
@@ -842,6 +929,8 @@ export function SolarSystemCanvas({
   communityStars = [],
   selectedCommunityStarId = null,
   focusedCommunityStarId = null,
+  unlockedAchievementIds = [],
+  selectedAchievementId = null,
   isOverview,
   isOrbitPaused,
   isPaused = false,
@@ -856,6 +945,7 @@ export function SolarSystemCanvas({
   onHoverBodyChange,
   onSelectTech,
   onSelectCommunityStar,
+  onSelectAchievement,
   onClearSelection: _onClearSelection,
   onCollectTechnology,
   onFlightNearestBodyChange,
@@ -953,6 +1043,8 @@ export function SolarSystemCanvas({
               communityStars={communityStars}
               selectedCommunityStarId={selectedCommunityStarId}
               focusedCommunityStarId={focusedCommunityStarId}
+              unlockedAchievementIds={unlockedAchievementIds}
+              selectedAchievementId={selectedAchievementId}
               isOverview={isOverview}
               isAnimating={isAnimating}
               resetTrigger={resetTrigger}
@@ -965,6 +1057,7 @@ export function SolarSystemCanvas({
               onHoverBodyChange={onHoverBodyChange}
               onSelectTech={onSelectTech}
               onSelectCommunityStar={onSelectCommunityStar}
+              onSelectAchievement={onSelectAchievement}
               onCollectTechnology={onCollectTechnology}
               onFlightNearestBodyChange={onFlightNearestBodyChange}
               onFlightLockedTargetChange={onFlightLockedTargetChange}
