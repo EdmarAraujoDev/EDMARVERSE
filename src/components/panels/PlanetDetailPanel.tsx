@@ -31,10 +31,14 @@ import { projectsData } from '../../data/projects';
 import { technologiesData } from '../../data/technologies';
 import { uiStrings } from '../../data/i18n';
 import type { CourseStatus, Locale, NavSection, OrbitingBodyId } from '../../types/portfolio';
+import type { CommunityStar } from '../../services/communityStars';
+import { LeaveStarForm } from '../community/LeaveStarForm';
 
 interface PlanetDetailPanelProps {
   planetId: OrbitingBodyId;
   locale: Locale;
+  communityStarsCount?: number;
+  onCommunityStarCreated?: (star: CommunityStar) => void;
   onExploreProject?: (projectId: string) => void;
   onClose: () => void;
   onNavigateSection: (section: NavSection) => void;
@@ -67,6 +71,8 @@ function getBodyIcon(id: OrbitingBodyId) {
 export function PlanetDetailPanel({
   planetId,
   locale,
+  communityStarsCount = 0,
+  onCommunityStarCreated,
   onExploreProject,
   onClose,
   onNavigateSection,
@@ -231,6 +237,14 @@ export function PlanetDetailPanel({
               <MapPin className="h-4 w-4 text-sky-400" />
               <span>{profileData.location}</span>
             </div>
+
+            {onCommunityStarCreated && (
+              <LeaveStarForm
+                locale={locale}
+                starsCount={communityStarsCount}
+                onStarCreated={onCommunityStarCreated}
+              />
+            )}
           </div>
         )}
 
@@ -304,6 +318,14 @@ export function PlanetDetailPanel({
                 </ul>
               </div>
             ))}
+
+            {onCommunityStarCreated && (
+              <LeaveStarForm
+                locale={locale}
+                starsCount={communityStarsCount}
+                onStarCreated={onCommunityStarCreated}
+              />
+            )}
           </div>
         )}
 

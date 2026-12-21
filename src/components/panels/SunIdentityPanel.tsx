@@ -4,9 +4,13 @@ import { planetsData } from '../../data/planets';
 import { profileData } from '../../data/profile';
 import { uiStrings } from '../../data/i18n';
 import type { Locale, NavSection, PlanetId } from '../../types/portfolio';
+import type { CommunityStar } from '../../services/communityStars';
+import { LeaveStarForm } from '../community/LeaveStarForm';
 
 interface SunIdentityPanelProps {
   locale: Locale;
+  communityStarsCount?: number;
+  onCommunityStarCreated?: (star: CommunityStar) => void;
   onClose: () => void;
   onSelectPlanet: (id: PlanetId) => void;
   onNavigateSection: (section: NavSection) => void;
@@ -14,6 +18,8 @@ interface SunIdentityPanelProps {
 
 export function SunIdentityPanel({
   locale,
+  communityStarsCount = 0,
+  onCommunityStarCreated,
   onClose,
   onSelectPlanet,
   onNavigateSection,
@@ -115,6 +121,14 @@ export function SunIdentityPanel({
               <span>{strings.timelineLabel}</span>
             </button>
           </div>
+
+          {onCommunityStarCreated && (
+            <LeaveStarForm
+              locale={locale}
+              starsCount={communityStarsCount}
+              onStarCreated={onCommunityStarCreated}
+            />
+          )}
         </div>
       </motion.section>
     </div>

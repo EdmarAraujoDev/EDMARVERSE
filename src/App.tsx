@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { spaceAudio } from './audio/spaceAudio';
 import { DevTerminal } from './components/dev/DevTerminal';
+import { CommunityStarInfoCard } from './components/community/CommunityStarInfoCard';
+import { CommunityStarModal } from './components/community/CommunityStarModal';
 import { HeroLanding, type HeroNavigationTarget } from './components/hero/HeroLanding';
 import { TopNavbar } from './components/navigation/TopNavbar';
 import { CelestialContextCard } from './components/panels/CelestialContextCard';
@@ -37,6 +39,7 @@ import {
   shipsMap,
 } from './data/ships';
 import { useUniversePerformance } from './hooks/useUniversePerformance';
+import { fetchCommunityStars, type CommunityStar } from './services/communityStars';
 import type {
   CelestialBodyId,
   Locale,
@@ -128,6 +131,9 @@ export function App() {
   const [isShipMenuOpen, setIsShipMenuOpen] = useState(false);
   const [isShipLoading, setIsShipLoading] = useState(false);
   const [isRecruiterOpen, setIsRecruiterOpen] = useState(false);
+  const [communityStars, setCommunityStars] = useState<CommunityStar[]>([]);
+  const [selectedCommunityStar, setSelectedCommunityStar] = useState<CommunityStar | null>(null);
+  const [isStarModalOpen, setIsStarModalOpen] = useState(false);
   const [resetFlightTrigger, setResetFlightTrigger] = useState(0);
   const [flightNearestBody, setFlightNearestBody] = useState<CelestialBodyId | null>(null);
   const [flightLockedBody, setFlightLockedBody] = useState<string | null>(null);
@@ -290,6 +296,20 @@ export function App() {
   );
 
   useEffect(() => {
+    let active = true;
+    void fetchCommunityStars().then((stars) => {
+      if (active) setCommunityStars(stars);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleCommunityStarCreated = useCallback((star: CommunityStar) => {
+    setCommunityStars((prev) => [star, ...prev.filter((item) => item.id !== star.id)]);
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
@@ -432,6 +452,8 @@ export function App() {
         setHasActivatedFlight(true);
         setActivePanel(null);
         setSelectedBody(null);
+        setSelectedCommunityStar(null);
+        setIsStarModalOpen(false);
         setSelectedMilestoneId(null);
         setSelectedTechId(null);
         setHoveredBody(null);
@@ -601,13 +623,26 @@ export function App() {
     if (isFlightMode || showHero) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
+      const activeEl = document.activeElement as HTMLElement | null;
       const isEditable =
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement;
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable ||
+        activeEl instanceof HTMLInputElement ||
+        activeEl instanceof HTMLTextAreaElement ||
+        activeEl instanceof HTMLSelectElement;
       if (isEditable) return;
 
       if (event.key === 'Escape') {
+        if (isStarModalOpen) {
+          setIsStarModalOpen(false);
+          return;
+        }
+        if (selectedCommunityStar) {
+          setSelectedCommunityStar(null);
+          return;
+        }
         handleResetOverview();
         return;
       }
@@ -635,8 +670,10 @@ export function App() {
     handleResetOverview,
     isDetailDrawerOpen,
     isFlightMode,
+    isStarModalOpen,
     openBodyDetailDrawer,
     selectedBody,
+    selectedCommunityStar,
     showHero,
   ]);
 
@@ -646,12 +683,16 @@ export function App() {
 
     const onGlobalKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
+      const activeEl = document.activeElement as HTMLElement | null;
       const isEditable =
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement ||
-        target?.isContentEditable;
-      if (isEditable) return;
+        target?.isContentEditable ||
+        activeEl instanceof HTMLInputElement ||
+        activeEl instanceof HTMLTextAreaElement ||
+        activeEl instanceof HTMLSelectElement;
+      if (isEditable || isStarModalOpen) return;
 
       if (event.key === '`' || event.key === '~' || event.code === 'Backquote') {
         event.preventDefault();
@@ -696,12 +737,20 @@ export function App() {
 
     window.addEventListener('keydown', onGlobalKeyDown);
     return () => window.removeEventListener('keydown', onGlobalKeyDown);
-  }, [handleToggleCinema, hasEnteredUniverse, isAutoTourActive, isFlightMode, showHero]);
+  }, [handleToggleCinema, hasEnteredUniverse, isAutoTourActive, isFlightMode, isStarModalOpen, showHero]);
 
   // Switch active 3D ship via mouse wheel in Flight Mode (~250ms throttle, disabled while any panel/modal/terminal is open)
   useEffect(() => {
     if (!hasEnteredUniverse || showHero || !isFlightMode) return;
-    if (activePanel !== null || isTerminalOpen || isRecruiterOpen) return;
+    if (
+      activePanel !== null ||
+      isTerminalOpen ||
+      isRecruiterOpen ||
+      isStarModalOpen ||
+      selectedCommunityStar !== null
+    ) {
+      return;
+    }
 
     const onWheel = (event: WheelEvent) => {
       if (Math.abs(event.deltaY) < 1) return;
@@ -722,7 +771,16 @@ export function App() {
 
     window.addEventListener('wheel', onWheel, { passive: true });
     return () => window.removeEventListener('wheel', onWheel);
-  }, [activePanel, hasEnteredUniverse, isFlightMode, isRecruiterOpen, isTerminalOpen, showHero]);
+  }, [
+    activePanel,
+    hasEnteredUniverse,
+    isFlightMode,
+    isRecruiterOpen,
+    isStarModalOpen,
+    isTerminalOpen,
+    selectedCommunityStar,
+    showHero,
+  ]);
 
   const effectiveWebgl = perf.webglSupported ? webglVersion : '2D';
   const nearestFlightBodyConfig = flightNearestBody
@@ -767,6 +825,10 @@ export function App() {
               onResetOverview={handleResetOverview}
               onReturnHome={handleReturnHome}
               onOpenRecruiter={() => setIsRecruiterOpen(true)}
+              onOpenLeaveStar={() => {
+                setSelectedCommunityStar(null);
+                setIsStarModalOpen(true);
+              }}
             />
           )}
 
@@ -833,6 +895,8 @@ export function App() {
                 touchInputRef={touchFlightInputRef}
                 showConstellations={showConstellations}
                 selectedTechId={selectedTechId}
+                communityStars={communityStars}
+                selectedCommunityStarId={selectedCommunityStar?.id ?? null}
                 isOverview={isOverview}
                 isOrbitPaused={isOrbitPaused}
                 isPaused={showHero}
@@ -844,6 +908,11 @@ export function App() {
                 onSelectBody={openBodyDetailDrawer}
                 onHoverBodyChange={setHoveredBody}
                 onSelectTech={handleSelectTech}
+                onSelectCommunityStar={(star) => {
+                  setActivePanel(null);
+                  setSelectedBody(null);
+                  setSelectedCommunityStar(star);
+                }}
                 onClearSelection={handleResetOverview}
                 onCollectTechnology={handleCollectTechnology}
                 onFlightNearestBodyChange={setFlightNearestBody}
@@ -1263,6 +1332,8 @@ export function App() {
                     key={`planet-${activePanel.planetId}`}
                     planetId={activePanel.planetId}
                     locale={locale}
+                    communityStarsCount={communityStars.length}
+                    onCommunityStarCreated={handleCommunityStarCreated}
                     onExploreProject={handleExploreProject}
                     onClose={handleResetOverview}
                     onNavigateSection={handleSelectNav}
@@ -1296,6 +1367,8 @@ export function App() {
                 <SunIdentityPanel
                   key="sun"
                   locale={locale}
+                  communityStarsCount={communityStars.length}
+                  onCommunityStarCreated={handleCommunityStarCreated}
                   onClose={handleResetOverview}
                   onSelectPlanet={openBodyDetailDrawer}
                   onNavigateSection={handleSelectNav}
@@ -1368,6 +1441,22 @@ export function App() {
         webglUnavailableNotice={!perf.webglSupported}
         onExploreProject={handleExploreProject}
         onClose={() => setIsRecruiterOpen(false)}
+      />
+
+      {!isCinemaMode && (
+        <CommunityStarInfoCard
+          star={selectedCommunityStar}
+          locale={locale}
+          onClose={() => setSelectedCommunityStar(null)}
+        />
+      )}
+
+      <CommunityStarModal
+        isOpen={isStarModalOpen}
+        locale={locale}
+        starsCount={communityStars.length}
+        onStarCreated={handleCommunityStarCreated}
+        onClose={() => setIsStarModalOpen(false)}
       />
     </div>
   );

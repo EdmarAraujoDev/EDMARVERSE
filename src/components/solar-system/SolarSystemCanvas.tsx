@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type MutableRefObject,
   type ReactNode,
   type RefObject,
@@ -31,7 +32,9 @@ import { PlanetMesh, type OrbitingBodyHandles } from '../planets/PlanetMesh';
 import type { FlightHudDomRefs } from './FlightFighterHud';
 import type { TouchFlightInputState } from './MobileFlightControls';
 import { CameraRig, type CameraRigHandle } from './CameraRig';
+import { CommunityStarsField } from './CommunityStarsField';
 import { CosmicEnvironment } from './CosmicEnvironment';
+import type { CommunityStar } from '../../services/communityStars';
 import { Sun } from './Sun';
 import { VoyagerProbe } from './VoyagerProbe';
 
@@ -62,6 +65,8 @@ interface SolarSystemCanvasProps {
   touchInputRef?: MutableRefObject<TouchFlightInputState>;
   showConstellations: boolean;
   selectedTechId: string | null;
+  communityStars?: CommunityStar[];
+  selectedCommunityStarId?: string | null;
   isOverview: boolean;
   isOrbitPaused: boolean;
   isPaused?: boolean;
@@ -75,6 +80,7 @@ interface SolarSystemCanvasProps {
   onSelectBody: (id: CelestialBodyId) => void;
   onHoverBodyChange?: (id: CelestialBodyId | null) => void;
   onSelectTech: (tech: TechnologyNode) => void;
+  onSelectCommunityStar?: (star: CommunityStar | null) => void;
   onClearSelection: () => void;
   onCollectTechnology: (tech: { id: string; name: string; color: string }) => void;
   onFlightNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
@@ -132,6 +138,8 @@ interface SolarSystemStageProps {
   touchInputRef?: MutableRefObject<TouchFlightInputState>;
   showConstellations: boolean;
   selectedTechId: string | null;
+  communityStars?: CommunityStar[];
+  selectedCommunityStarId?: string | null;
   isOverview: boolean;
   isAnimating: boolean;
   resetTrigger: number;
@@ -143,6 +151,7 @@ interface SolarSystemStageProps {
   onSelectBody: (id: CelestialBodyId) => void;
   onHoverBodyChange?: (id: CelestialBodyId | null) => void;
   onSelectTech: (tech: TechnologyNode) => void;
+  onSelectCommunityStar?: (star: CommunityStar | null) => void;
   onCollectTechnology: (tech: { id: string; name: string; color: string }) => void;
   onFlightNearestBodyChange: (bodyId: CelestialBodyId | null) => void;
   onFlightLockedTargetChange?: (bodyId: string | null) => void;
@@ -184,6 +193,8 @@ function SolarSystemStage({
   touchInputRef,
   showConstellations,
   selectedTechId,
+  communityStars = [],
+  selectedCommunityStarId = null,
   isOverview,
   isAnimating,
   resetTrigger,
@@ -195,6 +206,7 @@ function SolarSystemStage({
   onSelectBody,
   onHoverBodyChange,
   onSelectTech,
+  onSelectCommunityStar,
   onCollectTechnology,
   onFlightNearestBodyChange,
   onFlightLockedTargetChange,
@@ -332,6 +344,15 @@ function SolarSystemStage({
 
   const hitboxMapRef = useRef<Partial<Record<CelestialBodyId, THREE.Mesh>>>({});
   const hitboxListRef = useRef<THREE.Mesh[]>([]);
+  const communityStarsMeshRef = useRef<THREE.InstancedMesh | null>(null);
+  const communityStarsRef = useRef<CommunityStar[]>(communityStars);
+  communityStarsRef.current = communityStars;
+  const [hoveredCommunityStarId, setHoveredCommunityStarId] = useState<string | null>(null);
+  const lastHoveredStarRef = useRef<string | null>(null);
+
+  const handleRegisterCommunityMesh = useCallback((mesh: THREE.InstancedMesh | null) => {
+    communityStarsMeshRef.current = mesh;
+  }, []);
 
   const handleRegisterHitbox = useCallback((id: CelestialBodyId, mesh: THREE.Mesh | null) => {
     if (mesh) {
@@ -362,26 +383,53 @@ function SolarSystemStage({
     let pointerDownY = 0;
     let pointerDownOnCanvas = false;
 
-    const pickBodyAtPointer = (clientX: number, clientY: number): CelestialBodyId | null => {
+    const pickTargetAtPointer = (
+      clientX: number,
+      clientY: number,
+    ): { bodyId: CelestialBodyId | null; star: CommunityStar | null } => {
       const hitboxes = hitboxListRef.current;
-      if (hitboxes.length === 0) return null;
+      const starMesh = communityStarsMeshRef.current;
+      if (hitboxes.length === 0 && (!starMesh || starMesh.count === 0)) {
+        return { bodyId: null, star: null };
+      }
       const rect = domEl.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return null;
+      if (rect.width <= 0 || rect.height <= 0) return { bodyId: null, star: null };
       ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
 
       raycaster.setFromCamera(ndc, camera);
-      const hits = raycaster.intersectObjects(hitboxes, false);
-      const firstHit = hits[0];
-      return firstHit ? ((firstHit.object.userData.bodyId as CelestialBodyId) ?? null) : null;
+      const bodyHits = hitboxes.length > 0 ? raycaster.intersectObjects(hitboxes, false) : [];
+      const starHits =
+        starMesh && starMesh.count > 0 ? raycaster.intersectObject(starMesh, false) : [];
+
+      const firstBody = bodyHits[0];
+      const firstStar = starHits[0];
+
+      if (firstBody && (!firstStar || firstBody.distance <= firstStar.distance)) {
+        return {
+          bodyId: (firstBody.object.userData.bodyId as CelestialBodyId) ?? null,
+          star: null,
+        };
+      }
+      if (firstStar && firstStar.instanceId !== undefined) {
+        const pickedStar = communityStarsRef.current[firstStar.instanceId] ?? null;
+        if (pickedStar) {
+          return { bodyId: null, star: pickedStar };
+        }
+      }
+      return { bodyId: null, star: null };
     };
 
     const clearHover = () => {
       if (lastHoveredRef.current !== null) {
         lastHoveredRef.current = null;
         onHoverBodyChange?.(null);
-        domEl.style.cursor = 'auto';
       }
+      if (lastHoveredStarRef.current !== null) {
+        lastHoveredStarRef.current = null;
+        setHoveredCommunityStarId(null);
+      }
+      domEl.style.cursor = 'auto';
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -400,12 +448,17 @@ function SolarSystemStage({
       if (now - lastMoveCheck < 32) return;
       lastMoveCheck = now;
 
-      const hitId = pickBodyAtPointer(event.clientX, event.clientY);
+      const { bodyId: hitId, star: hitStar } = pickTargetAtPointer(event.clientX, event.clientY);
       if (hitId !== lastHoveredRef.current) {
         lastHoveredRef.current = hitId;
         onHoverBodyChange?.(hitId);
-        domEl.style.cursor = hitId ? 'pointer' : 'auto';
       }
+      const nextStarId = hitStar?.id ?? null;
+      if (nextStarId !== lastHoveredStarRef.current) {
+        lastHoveredStarRef.current = nextStarId;
+        setHoveredCommunityStarId(nextStarId);
+      }
+      domEl.style.cursor = hitId || hitStar ? 'pointer' : 'auto';
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -435,10 +488,13 @@ function SolarSystemStage({
       const dy = event.clientY - pointerDownY;
       if (dx * dx + dy * dy >= 36) return;
 
-      const hitId = pickBodyAtPointer(event.clientX, event.clientY);
+      const { bodyId: hitId, star: hitStar } = pickTargetAtPointer(event.clientX, event.clientY);
       if (hitId) {
         clearHover();
         onSelectBody(hitId);
+      } else if (hitStar) {
+        clearHover();
+        onSelectCommunityStar?.(hitStar);
       }
     };
 
@@ -459,7 +515,15 @@ function SolarSystemStage({
       domEl.removeEventListener('pointerleave', onPointerLeave);
       domEl.style.cursor = 'auto';
     };
-  }, [camera, gl, isDetailDrawerOpen, isFlightMode, onHoverBodyChange, onSelectBody]);
+  }, [
+    camera,
+    gl,
+    isDetailDrawerOpen,
+    isFlightMode,
+    onHoverBodyChange,
+    onSelectBody,
+    onSelectCommunityStar,
+  ]);
 
   // Initial deterministic placement before first frame
   useEffect(() => {
@@ -696,6 +760,15 @@ function SolarSystemStage({
         voyagerPosRef={voyagerPosRef}
       />
 
+      {/* Single-Draw-Call Instanced Community Developer Stars */}
+      <CommunityStarsField
+        stars={communityStars}
+        hoveredStarId={hoveredCommunityStarId}
+        selectedStarId={selectedCommunityStarId}
+        isDetailDrawerOpen={isDetailDrawerOpen}
+        onRegisterInstancedMesh={handleRegisterCommunityMesh}
+      />
+
       {hasActivatedFlight && (
         <Suspense fallback={null}>
           <RocketFlightActor
@@ -755,6 +828,8 @@ export function SolarSystemCanvas({
   touchInputRef,
   showConstellations,
   selectedTechId,
+  communityStars = [],
+  selectedCommunityStarId = null,
   isOverview,
   isOrbitPaused,
   isPaused = false,
@@ -768,6 +843,7 @@ export function SolarSystemCanvas({
   onSelectBody,
   onHoverBodyChange,
   onSelectTech,
+  onSelectCommunityStar,
   onClearSelection: _onClearSelection,
   onCollectTechnology,
   onFlightNearestBodyChange,
@@ -862,6 +938,8 @@ export function SolarSystemCanvas({
               touchInputRef={touchInputRef}
               showConstellations={showConstellations}
               selectedTechId={selectedTechId}
+              communityStars={communityStars}
+              selectedCommunityStarId={selectedCommunityStarId}
               isOverview={isOverview}
               isAnimating={isAnimating}
               resetTrigger={resetTrigger}
@@ -873,6 +951,7 @@ export function SolarSystemCanvas({
               onSelectBody={onSelectBody}
               onHoverBodyChange={onHoverBodyChange}
               onSelectTech={onSelectTech}
+              onSelectCommunityStar={onSelectCommunityStar}
               onCollectTechnology={onCollectTechnology}
               onFlightNearestBodyChange={onFlightNearestBodyChange}
               onFlightLockedTargetChange={onFlightLockedTargetChange}

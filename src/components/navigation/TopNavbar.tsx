@@ -10,6 +10,7 @@ import {
   Play,
   Rocket,
   RotateCcw,
+  Star,
   Terminal,
   X,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ interface TopNavbarProps {
   onResetOverview: () => void;
   onReturnHome?: () => void;
   onOpenRecruiter?: () => void;
+  onOpenLeaveStar?: () => void;
 }
 
 export function TopNavbar({
@@ -64,6 +66,7 @@ export function TopNavbar({
   onResetOverview,
   onReturnHome,
   onOpenRecruiter,
+  onOpenLeaveStar,
 }: TopNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [celestialMenuOpen, setCelestialMenuOpen] = useState(false);
@@ -217,6 +220,27 @@ export function TopNavbar({
               {locale === 'pt' ? 'CONTATO' : 'CONTACT'}
             </button>
           </nav>
+
+          {/* Quick Community Star CTA (★ Deixar Estrela) */}
+          {onOpenLeaveStar && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setCelestialMenuOpen(false);
+                onOpenLeaveStar();
+              }}
+              className="hidden lg:inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-yellow-400/50 bg-yellow-400/15 px-2 2xl:px-2.5 py-1 text-[9.5px] 2xl:text-[10px] font-semibold tracking-[0.02em] 2xl:tracking-[0.05em] text-yellow-200 hover:border-yellow-300/80 hover:bg-yellow-400/25 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-yellow-400/60"
+              title={
+                locale === 'pt'
+                  ? 'Deixar seu nome e GitHub como estrela no espaço 3D'
+                  : 'Leave your name and GitHub as a 3D star'
+              }
+            >
+              <Star className="h-3 w-3 fill-yellow-300 text-yellow-300" />
+              <span>{locale === 'pt' ? 'Deixar Estrela' : 'Leave Star'}</span>
+            </button>
+          )}
 
           {/* Discreet Recruiter Mode (Resumo / CV) Button */}
           {onOpenRecruiter && (
@@ -418,6 +442,21 @@ export function TopNavbar({
           aria-label={locale === 'pt' ? 'Menu móvel' : 'Mobile menu'}
           className="xl:hidden mt-2.5 mx-auto max-w-md max-h-[75vh] overflow-y-auto rounded-2xl p-3 hud-glass flex flex-col gap-1"
         >
+          {onOpenLeaveStar && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenLeaveStar();
+              }}
+              className="flex items-center justify-between rounded-xl border border-yellow-400/40 bg-yellow-400/12 px-3.5 py-2 text-xs font-semibold tracking-wider text-yellow-200 hover:bg-yellow-400/20 transition-colors"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Star className="h-3.5 w-3.5 fill-yellow-300 text-yellow-300" />
+                <span>{locale === 'pt' ? '★ DEIXAR ESTRELA' : '★ LEAVE STAR'}</span>
+              </span>
+            </button>
+          )}
           {onOpenRecruiter && (
             <button
               type="button"

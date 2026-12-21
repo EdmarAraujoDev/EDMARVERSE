@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../App';
 import { spaceAudio } from '../audio/spaceAudio';
+import { CommunityStarInfoCard } from '../components/community/CommunityStarInfoCard';
+import { LeaveStarForm } from '../components/community/LeaveStarForm';
 import { DevTerminal } from '../components/dev/DevTerminal';
 import { HeroLanding } from '../components/hero/HeroLanding';
 import { TopNavbar } from '../components/navigation/TopNavbar';
@@ -27,6 +29,11 @@ import {
 import { technologiesData } from '../data/technologies';
 import { normalizeShipGroup } from '../lib/shipLoader';
 import { timelineData } from '../data/timeline';
+import {
+  computeCommunityStarPositionInto,
+  GITHUB_URL_REGEX,
+  normalizeGithubUrl,
+} from '../services/communityStars';
 import {
   computeEllipticalOrbitPosition,
   computeEllipticalOrbitPositionInto,
@@ -632,5 +639,55 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
         expect(obj.receiveShadow).toBe(false);
       }
     });
+  });
+
+  it('normalizes GitHub URLs, computes deterministic Community Star positions, isolates form shortcuts, and renders star card links', () => {
+    expect(normalizeGithubUrl('@EdmarAraujoDev')).toBe('https://github.com/EdmarAraujoDev');
+    expect(normalizeGithubUrl('github.com/EdmarAraujoDev/')).toBe(
+      'https://github.com/EdmarAraujoDev',
+    );
+    expect(GITHUB_URL_REGEX.test(normalizeGithubUrl('https://github.com/EdmarAraujoDev'))).toBe(
+      true,
+    );
+    expect(GITHUB_URL_REGEX.test(normalizeGithubUrl('https://evil.com/user'))).toBe(false);
+
+    const posA = computeCommunityStarPositionInto('star-123', new THREE.Vector3());
+    const posB = computeCommunityStarPositionInto('star-123', new THREE.Vector3());
+    expect(posA.x).toBe(posB.x);
+    expect(posA.y).toBe(posB.y);
+    expect(posA.z).toBe(posB.z);
+    expect(posA.length()).toBeGreaterThanOrEqual(12);
+
+    const hotkeySpy = vi.fn();
+    render(
+      <div onKeyDown={hotkeySpy} onKeyUp={hotkeySpy}>
+        <LeaveStarForm locale="pt" starsCount={3} onStarCreated={vi.fn()} />
+        <CommunityStarInfoCard
+          locale="pt"
+          star={{
+            id: 'star-123',
+            name: 'Edmar Araújo',
+            github_url: 'https://github.com/EdmarAraujoDev',
+            created_at: '2026-12-21T00:00:00Z',
+          }}
+          onClose={vi.fn()}
+        />
+      </div>,
+    );
+
+    const nameInput = screen.getByLabelText('Nome');
+    ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'KeyH', 'KeyX', 'KeyQ', 'KeyE', 'KeyR', 'Backquote'].forEach(
+      (code) => {
+        fireEvent.keyDown(nameInput, { code });
+        fireEvent.keyUp(nameInput, { code });
+      },
+    );
+    expect(hotkeySpy).not.toHaveBeenCalled();
+
+    expect(screen.getByText('★ Edmar Araújo faz parte deste universo')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /Ver GitHub/i });
+    expect(link).toHaveAttribute('href', 'https://github.com/EdmarAraujoDev');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 });
