@@ -238,7 +238,7 @@ export function DevTerminal({
         { kind: 'cmd', text: `> ${trimmed}` },
         {
           kind: 'out',
-          text: `Wireframe / Raio-X: ${nextWireframe ? 'ON' : 'OFF'}`,
+          text: `Wireframe: ${nextWireframe ? 'ON' : 'OFF'}`,
         },
       ]);
       return;

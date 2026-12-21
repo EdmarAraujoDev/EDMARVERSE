@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Box,
   Camera,
   ChevronDown,
   Compass,
@@ -10,6 +9,7 @@ import {
   Trophy,
   Volume2,
   VolumeX,
+  Zap,
 } from 'lucide-react';
 import { spaceAudio } from './audio/spaceAudio';
 import { DevTerminal } from './components/dev/DevTerminal';
@@ -119,6 +119,8 @@ export function App() {
   const [isAutoTourActive, setIsAutoTourActive] = useState(false);
   const [isCockpitCam, setIsCockpitCam] = useState(false);
   const [isWireframeMode, setIsWireframeMode] = useState(false);
+  const [superBeamTrigger, setSuperBeamTrigger] = useState(0);
+  const [isSuperBeamActive, setIsSuperBeamActive] = useState(false);
   const [isCinemaMode, setIsCinemaMode] = useState(false);
   const [cinemaNoticeVisible, setCinemaNoticeVisible] = useState(false);
   const [isTerminalOpen, setIsTerminalOpen] = useState(false);
@@ -638,7 +640,7 @@ export function App() {
     showHero,
   ]);
 
-  // Global Hotkeys: H (Cinema), X (Wireframe), C (Cockpit Cam in Flight), ` / ~ (Dev Terminal)
+  // Global Hotkeys: H (Cinema), C (Cockpit Cam in Flight), ` / ~ (Dev Terminal)
   useEffect(() => {
     if (!hasEnteredUniverse || showHero) return;
 
@@ -660,12 +662,6 @@ export function App() {
       if (event.code === 'KeyH') {
         event.preventDefault();
         handleToggleCinema();
-        return;
-      }
-
-      if (event.code === 'KeyX') {
-        event.preventDefault();
-        setIsWireframeMode((prev) => !prev);
         return;
       }
 
@@ -828,6 +824,7 @@ export function App() {
                 isAutoTourActive={isAutoTourActive}
                 isCockpitCam={isCockpitCam}
                 isWireframeMode={isWireframeMode}
+                superBeamTrigger={superBeamTrigger}
                 selectedShipId={selectedShipId}
                 hasActivatedFlight={hasActivatedFlight}
                 resetFlightTrigger={resetFlightTrigger}
@@ -855,6 +852,7 @@ export function App() {
                 onFlightExploreNearest={handleFlightExploreTarget}
                 onCancelAutoTour={() => setIsAutoTourActive(false)}
                 onShipLoadingChange={setIsShipLoading}
+                onSuperBeamStateChange={setIsSuperBeamActive}
                 onMeteorDestroyed={handleMeteorDestroyedAchievement}
                 onSurviveSolarHeat={handleSurviveSolarHeatAchievement}
                 onExitFlight={handleExitFlight}
@@ -1013,15 +1011,15 @@ export function App() {
 
                         <button
                           type="button"
-                          onClick={() => setIsWireframeMode((prev) => !prev)}
-                          aria-pressed={isWireframeMode}
+                          onClick={() => setSuperBeamTrigger((prev) => prev + 1)}
+                          aria-pressed={isSuperBeamActive}
                           className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition-colors ${
-                            isWireframeMode
-                              ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/55'
-                              : 'hover:bg-white/10 text-slate-200'
+                            isSuperBeamActive
+                              ? 'bg-cyan-500/35 text-cyan-100 border border-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.5)]'
+                              : 'hover:bg-white/10 text-cyan-200'
                           }`}
                         >
-                          <Box className="h-3 w-3" />
+                          <Zap className="h-3 w-3 text-cyan-300" />
                           <span>Raio-X (X)</span>
                         </button>
 
@@ -1197,8 +1195,8 @@ export function App() {
                         <Rocket className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                         <span>
                           {locale === 'pt'
-                            ? 'W/A/S/D Voar • Espaço/Ctrl Pitch • Q/E Roll • Shift Boost • Scroll Nave • Clique Laser • C Cam • ~ Dev'
-                            : 'W/A/S/D Fly • Space/Ctrl Pitch • Q/E Roll • Shift Boost • Scroll Ship • Click Laser • C Cam • ~ Dev'}
+                            ? 'W/A/S/D Voar • Espaço/Ctrl Pitch • Q/E Roll • Shift Boost • Scroll Nave • Clique Laser • X Super Raio • C Cam'
+                            : 'W/A/S/D Fly • Space/Ctrl Pitch • Q/E Roll • Shift Boost • Scroll Ship • Click Laser • X Super Ray • C Cam'}
                         </span>
                       </div>
                     )}

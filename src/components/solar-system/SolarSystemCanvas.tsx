@@ -53,6 +53,7 @@ interface SolarSystemCanvasProps {
   isAutoTourActive?: boolean;
   isCockpitCam?: boolean;
   isWireframeMode?: boolean;
+  superBeamTrigger?: number;
   selectedShipId?: string;
   hasActivatedFlight: boolean;
   resetFlightTrigger: number;
@@ -82,6 +83,7 @@ interface SolarSystemCanvasProps {
   onFlightExploreNearest: (bodyId: string) => void;
   onCancelAutoTour?: () => void;
   onShipLoadingChange?: (loading: boolean) => void;
+  onSuperBeamStateChange?: (firing: boolean) => void;
   onMeteorDestroyed?: () => void;
   onSurviveSolarHeat?: () => void;
   onExitFlight: () => void;
@@ -121,6 +123,7 @@ interface SolarSystemStageProps {
   isAutoTourActive?: boolean;
   isCockpitCam?: boolean;
   isWireframeMode?: boolean;
+  superBeamTrigger?: number;
   selectedShipId?: string;
   hasActivatedFlight: boolean;
   resetFlightTrigger: number;
@@ -147,6 +150,7 @@ interface SolarSystemStageProps {
   onFlightExploreNearest: (bodyId: string) => void;
   onCancelAutoTour?: () => void;
   onShipLoadingChange?: (loading: boolean) => void;
+  onSuperBeamStateChange?: (firing: boolean) => void;
   onMeteorDestroyed?: () => void;
   onSurviveSolarHeat?: () => void;
   onExitFlight: () => void;
@@ -171,6 +175,7 @@ function SolarSystemStage({
   isAutoTourActive = false,
   isCockpitCam = false,
   isWireframeMode = false,
+  superBeamTrigger = 0,
   selectedShipId,
   hasActivatedFlight,
   resetFlightTrigger,
@@ -197,6 +202,7 @@ function SolarSystemStage({
   onFlightExploreNearest,
   onCancelAutoTour,
   onShipLoadingChange,
+  onSuperBeamStateChange,
   onMeteorDestroyed,
   onSurviveSolarHeat,
   onExitFlight,
@@ -701,6 +707,7 @@ function SolarSystemStage({
             isAutoTourActive={isAutoTourActive}
             isCockpitCam={isCockpitCam}
             isWireframeMode={isWireframeMode}
+            superBeamTrigger={superBeamTrigger}
             selectedShipId={selectedShipId}
             prefersReducedMotion={perf.prefersReducedMotion}
             bodyPositionsRef={bodyPositionsRef}
@@ -716,6 +723,7 @@ function SolarSystemStage({
             onExploreNearest={onFlightExploreNearest}
             onCancelAutoTour={onCancelAutoTour}
             onShipLoadingChange={onShipLoadingChange}
+            onSuperBeamStateChange={onSuperBeamStateChange}
             onMeteorDestroyed={onMeteorDestroyed}
             onSurviveSolarHeat={onSurviveSolarHeat}
             onExitFlight={onExitFlight}
@@ -738,6 +746,7 @@ export function SolarSystemCanvas({
   isAutoTourActive = false,
   isCockpitCam = false,
   isWireframeMode = false,
+  superBeamTrigger = 0,
   selectedShipId,
   hasActivatedFlight,
   resetFlightTrigger,
@@ -767,6 +776,7 @@ export function SolarSystemCanvas({
   onFlightExploreNearest,
   onCancelAutoTour,
   onShipLoadingChange,
+  onSuperBeamStateChange,
   onMeteorDestroyed,
   onSurviveSolarHeat,
   onExitFlight,
@@ -843,6 +853,7 @@ export function SolarSystemCanvas({
               isAutoTourActive={isAutoTourActive}
               isCockpitCam={isCockpitCam}
               isWireframeMode={isWireframeMode}
+              superBeamTrigger={superBeamTrigger}
               selectedShipId={selectedShipId}
               hasActivatedFlight={hasActivatedFlight}
               resetFlightTrigger={resetFlightTrigger}
@@ -869,6 +880,7 @@ export function SolarSystemCanvas({
               onFlightExploreNearest={onFlightExploreNearest}
               onCancelAutoTour={onCancelAutoTour}
               onShipLoadingChange={onShipLoadingChange}
+              onSuperBeamStateChange={onSuperBeamStateChange}
               onMeteorDestroyed={onMeteorDestroyed}
               onSurviveSolarHeat={onSurviveSolarHeat}
               onExitFlight={onExitFlight}

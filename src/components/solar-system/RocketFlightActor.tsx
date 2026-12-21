@@ -38,6 +38,11 @@ const LASER_SPEED = 36;
 const LASER_MAX_RANGE = 28;
 const LASER_HIT_RADIUS_SQ = 0.72 * 0.72;
 const LASER_METEOR_PAD = 0.24;
+const SUPER_BEAM_LENGTH = 30;
+const SUPER_BEAM_DURATION = 0.65;
+const SUPER_BEAM_COOLDOWN_MS = 1800;
+const SUPER_BEAM_METEOR_PAD = 0.45;
+const SUPER_BEAM_CRYSTAL_HIT_SQ = 0.95 * 0.95;
 const ROCKET_COLLECT_RADIUS_SQ = 0.85 * 0.85;
 
 const METEOR_COUNT = 20;
@@ -134,6 +139,7 @@ interface RocketFlightActorProps {
   isAutoTourActive?: boolean;
   isCockpitCam?: boolean;
   isWireframeMode?: boolean;
+  superBeamTrigger?: number;
   selectedShipId?: string;
   prefersReducedMotion: boolean;
   bodyPositionsRef: React.MutableRefObject<Record<CelestialBodyId, THREE.Vector3>>;
@@ -149,6 +155,7 @@ interface RocketFlightActorProps {
   onExploreNearest: (bodyId: string) => void;
   onCancelAutoTour?: () => void;
   onShipLoadingChange?: (loading: boolean) => void;
+  onSuperBeamStateChange?: (firing: boolean) => void;
   onMeteorDestroyed?: () => void;
   onSurviveSolarHeat?: () => void;
   onExitFlight: () => void;
@@ -176,6 +183,7 @@ export function RocketFlightActor({
   isAutoTourActive = false,
   isCockpitCam = false,
   isWireframeMode = false,
+  superBeamTrigger = 0,
   selectedShipId = DEFAULT_SHIP_ID,
   prefersReducedMotion,
   bodyPositionsRef,
@@ -191,6 +199,7 @@ export function RocketFlightActor({
   onExploreNearest,
   onCancelAutoTour,
   onShipLoadingChange,
+  onSuperBeamStateChange,
   onMeteorDestroyed,
   onSurviveSolarHeat,
   onExitFlight,
@@ -207,6 +216,10 @@ export function RocketFlightActor({
   const explosionGroupRef = useRef<THREE.Group>(null);
   const flashMeshRef = useRef<THREE.Mesh>(null);
   const fragInstancedRef = useRef<THREE.InstancedMesh>(null);
+  const superBeamGroupRef = useRef<THREE.Group>(null);
+  const superBeamCoreRef = useRef<THREE.Mesh>(null);
+  const superBeamGlowRef = useRef<THREE.Mesh>(null);
+  const superBeamMuzzleRef = useRef<THREE.Mesh>(null);
 
   const keysRef = useRef<Record<string, boolean>>({});
   const fireMouseRef = useRef(false);
@@ -216,14 +229,17 @@ export function RocketFlightActor({
     onCancelAutoTour,
     onExitFlight,
     onExploreNearest,
+    onSuperBeamStateChange,
   });
   callbacksRef.current = {
     onCancelAutoTour,
     onExitFlight,
     onExploreNearest,
+    onSuperBeamStateChange,
   };
 
   const lastFireTimeRef = useRef(0);
+  const lastSuperBeamTimeRef = useRef(0);
   const physicsRef = useRef({
     pos: SAFE_SPAWN.clone(),
     vel: new THREE.Vector3(),
@@ -254,6 +270,8 @@ export function RocketFlightActor({
     enteredSolarHeat: false,
     solarWarnVisible: false,
     destroyedMeteors: 0,
+    superBeamTimer: 0,
+    superBeamActive: false,
     tourIndex: 0,
     tourDwellTimer: 0,
   });
@@ -280,6 +298,44 @@ export function RocketFlightActor({
       blending: THREE.AdditiveBlending,
     });
     return { laserGeo: geo, laserMat: mat };
+  }, []);
+
+  // Pre-allocated Zero-GC Super Raio X mega-beam assets (inner white core + cyan plasma aura + muzzle flash)
+  const superBeamAssets = useMemo(() => {
+    const coreGeo = new THREE.CylinderGeometry(0.036, 0.056, SUPER_BEAM_LENGTH, 10, 1, true);
+    coreGeo.rotateX(Math.PI / 2);
+    coreGeo.translate(0, 0, -SUPER_BEAM_LENGTH / 2);
+
+    const glowGeo = new THREE.CylinderGeometry(0.11, 0.21, SUPER_BEAM_LENGTH, 12, 1, true);
+    glowGeo.rotateX(Math.PI / 2);
+    glowGeo.translate(0, 0, -SUPER_BEAM_LENGTH / 2);
+
+    const muzzleGeo = new THREE.SphereGeometry(0.14, 10, 10);
+
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.96,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: '#22d3ee',
+      transparent: true,
+      opacity: 0.62,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const muzzleMat = new THREE.MeshBasicMaterial({
+      color: '#67e8f9',
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+
+    return { coreGeo, glowGeo, muzzleGeo, coreMat, glowMat, muzzleMat };
   }, []);
 
   // Pre-allocated meteor typed arrays (20 meteors in 1 InstancedMesh draw call)
@@ -543,6 +599,12 @@ export function RocketFlightActor({
       thrusterMat?.dispose();
       laserGeo.dispose();
       laserMat.dispose();
+      superBeamAssets.coreGeo.dispose();
+      superBeamAssets.glowGeo.dispose();
+      superBeamAssets.muzzleGeo.dispose();
+      superBeamAssets.coreMat.dispose();
+      superBeamAssets.glowMat.dispose();
+      superBeamAssets.muzzleMat.dispose();
       crystalGeo.dispose();
       crystalMat.dispose();
       meteorsData.geo.dispose();
@@ -560,6 +622,7 @@ export function RocketFlightActor({
     thrusterConeGeo,
     laserGeo,
     laserMat,
+    superBeamAssets,
     crystalGeo,
     crystalMat,
     meteorsData,
@@ -614,6 +677,33 @@ export function RocketFlightActor({
     }
   };
 
+  const fireSuperBeam = () => {
+    const phys = physicsRef.current;
+    if (!active || phys.exploding || phys.superBeamActive) return;
+    const now = performance.now();
+    if (now - lastSuperBeamTimeRef.current < SUPER_BEAM_COOLDOWN_MS) return;
+
+    lastSuperBeamTimeRef.current = now;
+    phys.superBeamActive = true;
+    phys.superBeamTimer = SUPER_BEAM_DURATION;
+    callbacksRef.current.onSuperBeamStateChange?.(true);
+    spaceAudio.playSuperBeam();
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate([25, 20, 45]);
+      } catch {
+        // Ignore devices without vibration permission
+      }
+    }
+  };
+
+  // Trigger Super Raio X whenever HUD button increments superBeamTrigger
+  useEffect(() => {
+    if (!active || superBeamTrigger === 0) return;
+    fireSuperBeam();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [superBeamTrigger]);
+
   const triggerBarrelRoll = (dir: -1 | 1) => {
     const phys = physicsRef.current;
     if (phys.exploding || phys.barrelRollTimer > 0) return;
@@ -640,6 +730,12 @@ export function RocketFlightActor({
     phys.miniFlashTimer = 0;
     phys.enteredSolarHeat = false;
     phys.solarWarnVisible = false;
+    phys.superBeamActive = false;
+    phys.superBeamTimer = 0;
+    callbacksRef.current.onSuperBeamStateChange?.(false);
+    if (superBeamGroupRef.current) {
+      superBeamGroupRef.current.visible = false;
+    }
     if (phys.atBoundary) {
       phys.atBoundary = false;
       onBoundaryWarningChange(false);
@@ -787,6 +883,12 @@ export function RocketFlightActor({
       if (explosionGroupRef.current) {
         explosionGroupRef.current.visible = false;
       }
+      if (superBeamGroupRef.current) {
+        superBeamGroupRef.current.visible = false;
+      }
+      physicsRef.current.superBeamActive = false;
+      physicsRef.current.superBeamTimer = 0;
+      callbacksRef.current.onSuperBeamStateChange?.(false);
       const hud = flightHudRefs?.current;
       if (hud?.lockBox) {
         hud.lockBox.style.opacity = '0';
@@ -871,6 +973,11 @@ export function RocketFlightActor({
         event.preventDefault();
         if (isAutoTourActiveRef.current) callbacksRef.current.onCancelAutoTour?.();
         triggerBarrelRoll(1);
+        return;
+      }
+      if (event.code === 'KeyX' && !event.repeat) {
+        event.preventDefault();
+        fireSuperBeam();
         return;
       }
 
@@ -965,6 +1072,11 @@ export function RocketFlightActor({
       if (!phys.exploding) {
         fireLaserFromPool();
       }
+    }
+
+    if (touch?.superBeamPending) {
+      touch.superBeamPending = false;
+      fireSuperBeam();
     }
 
     if (phys.invulnTimer > 0) {
@@ -1435,6 +1547,90 @@ export function RocketFlightActor({
       colInst.instanceMatrix.needsUpdate = true;
     }
 
+    // 7b. Super Raio X Mega-Beam Animation & Ray Corridor Vaporization (Zero GC)
+    const beamGrp = superBeamGroupRef.current;
+    if (beamGrp) {
+      if (phys.superBeamActive && !phys.exploding) {
+        phys.superBeamTimer -= delta;
+        if (phys.superBeamTimer <= 0) {
+          phys.superBeamActive = false;
+          phys.superBeamTimer = 0;
+          beamGrp.visible = false;
+          callbacksRef.current.onSuperBeamStateChange?.(false);
+        } else {
+          const elapsed = SUPER_BEAM_DURATION - phys.superBeamTimer;
+          const progress = elapsed / SUPER_BEAM_DURATION;
+          const envelope =
+            progress < 0.12 ? progress / 0.12 : Math.max(0, 1 - (progress - 0.12) / 0.88);
+          const pulse = 0.88 + 0.18 * Math.sin(elapsed * 55);
+
+          _v1.set(0, 0, -1).applyQuaternion(phys.shipQuat).normalize();
+          beamGrp.visible = true;
+          beamGrp.position.copy(phys.pos).addScaledVector(_v1, 0.16);
+          beamGrp.quaternion.copy(phys.shipQuat);
+
+          if (superBeamCoreRef.current) {
+            superBeamCoreRef.current.scale.set(envelope * pulse, envelope * pulse, 1);
+          }
+          if (superBeamGlowRef.current) {
+            superBeamGlowRef.current.scale.set(
+              envelope * (1.05 + 0.25 * pulse),
+              envelope * (1.05 + 0.25 * pulse),
+              1,
+            );
+          }
+          if (superBeamMuzzleRef.current) {
+            superBeamMuzzleRef.current.scale.setScalar(0.7 + envelope * pulse * 0.9);
+          }
+          superBeamAssets.coreMat.opacity = 0.96 * envelope;
+          superBeamAssets.glowMat.opacity = 0.64 * envelope;
+          superBeamAssets.muzzleMat.opacity = 0.92 * envelope;
+
+          // Vaporize all meteors inside the beam ray corridor
+          for (let m = 0; m < activeMeteorCount; m += 1) {
+            const mx = meteorsData.px[m] ?? 0;
+            const my = meteorsData.py[m] ?? 0;
+            const mz = meteorsData.pz[m] ?? 0;
+            const mScale = meteorsData.scale[m] ?? 0.2;
+            _v2.set(mx, my, mz);
+            _diff.copy(_v2).sub(beamGrp.position);
+            const proj = _diff.dot(_v1);
+            if (proj >= 0 && proj <= SUPER_BEAM_LENGTH) {
+              const perpDistSq = _diff.lengthSq() - proj * proj;
+              const hitR = SUPER_BEAM_METEOR_PAD + mScale;
+              if (perpDistSq <= hitR * hitR) {
+                phys.destroyedMeteors += 1;
+                if (phys.destroyedMeteors === 5) {
+                  onMeteorDestroyed?.();
+                }
+                const rSq = mx * mx + mz * mz;
+                const invScale = rSq > 0.01 ? (METEOR_WRAP_RADIUS * 0.94) / Math.sqrt(rSq) : 1;
+                meteorsData.px[m] = -mx * invScale;
+                meteorsData.pz[m] = -mz * invScale;
+              }
+            }
+          }
+
+          // Collect uncollected technology crystals along the Super Raio X beam path
+          for (let j = 0; j < collectibles.length; j += 1) {
+            const c = collectibles[j];
+            if (!c || c.collected) continue;
+            _diff.copy(c.pos).sub(beamGrp.position);
+            const proj = _diff.dot(_v1);
+            if (proj >= 0 && proj <= SUPER_BEAM_LENGTH) {
+              const perpDistSq = _diff.lengthSq() - proj * proj;
+              if (perpDistSq <= SUPER_BEAM_CRYSTAL_HIT_SQ) {
+                c.collected = true;
+                onCollectTechnology({ id: c.id, name: c.name, color: c.color });
+              }
+            }
+          }
+        }
+      } else if (beamGrp.visible) {
+        beamGrp.visible = false;
+      }
+    }
+
     // 8. Exhaust Thruster Cone Animation
     if (!phys.exploding && thrusterConeRef.current && thrusterMatRef.current) {
       const coneDamp = prefersReducedMotion ? 1 : 1 - Math.exp(-9 * delta);
@@ -1765,6 +1961,36 @@ export function RocketFlightActor({
         frustumCulled={false}
         raycast={() => null}
       />
+
+      {/* Pre-allocated Zero-GC Super Raio X Mega-Beam */}
+      <group ref={superBeamGroupRef} visible={false}>
+        <mesh
+          ref={superBeamMuzzleRef}
+          geometry={superBeamAssets.muzzleGeo}
+          material={superBeamAssets.muzzleMat}
+          castShadow={false}
+          receiveShadow={false}
+          raycast={() => null}
+        />
+        <mesh
+          ref={superBeamCoreRef}
+          geometry={superBeamAssets.coreGeo}
+          material={superBeamAssets.coreMat}
+          castShadow={false}
+          receiveShadow={false}
+          frustumCulled={false}
+          raycast={() => null}
+        />
+        <mesh
+          ref={superBeamGlowRef}
+          geometry={superBeamAssets.glowGeo}
+          material={superBeamAssets.glowMat}
+          castShadow={false}
+          receiveShadow={false}
+          frustumCulled={false}
+          raycast={() => null}
+        />
+      </group>
 
       {/* Single-Draw-Call Technology Collectibles */}
       <instancedMesh

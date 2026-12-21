@@ -19,6 +19,7 @@ export interface TouchFlightInputState {
   turbo: boolean;
   fire: boolean;
   firePending: boolean;
+  superBeamPending?: boolean;
   rollRequest: -1 | 0 | 1;
 }
 
@@ -68,6 +69,7 @@ export function MobileFlightControls({
       input.turbo = false;
       input.fire = false;
       input.firePending = false;
+      input.superBeamPending = false;
       input.rollRequest = 0;
     };
   }, [touchInputRef]);
@@ -371,6 +373,22 @@ export function MobileFlightControls({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-ui="true"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              touchInputRef.current.superBeamPending = true;
+            }}
+            aria-label={locale === 'pt' ? 'Disparar Super Raio-X' : 'Fire Super Ray Beam'}
+            className="pointer-events-auto flex min-h-[58px] min-w-[54px] flex-col items-center justify-center gap-1 rounded-2xl border border-sky-400/60 bg-[#07152a]/88 px-2 py-2 font-mono text-[9px] font-bold uppercase tracking-wider text-sky-200 select-none active:scale-95"
+            style={{ touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}
+          >
+            <Zap className="h-4 w-4 text-sky-300 pointer-events-none" />
+            <span className="pointer-events-none">RAIO-X</span>
+          </button>
+
           <button
             ref={turboBtnRef}
             type="button"

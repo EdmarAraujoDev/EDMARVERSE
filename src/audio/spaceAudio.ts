@@ -159,6 +159,50 @@ class SpaceAudioEngine {
     src.stop(now + 0.52);
   }
 
+  public playSuperBeam(): void {
+    if (!this.enabled || !this.ctx) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const subOsc = ctx.createOscillator();
+    const highOsc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    subOsc.type = 'sawtooth';
+    subOsc.frequency.setValueAtTime(160, now);
+    subOsc.frequency.exponentialRampToValueAtTime(52, now + 0.62);
+
+    highOsc.type = 'triangle';
+    highOsc.frequency.setValueAtTime(980, now);
+    highOsc.frequency.exponentialRampToValueAtTime(240, now + 0.58);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1800, now);
+    filter.frequency.exponentialRampToValueAtTime(320, now + 0.62);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.64);
+
+    subOsc.connect(filter);
+    highOsc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    highOsc.onended = () => {
+      subOsc.disconnect();
+      highOsc.disconnect();
+      filter.disconnect();
+      gain.disconnect();
+    };
+
+    subOsc.start(now);
+    highOsc.start(now);
+    subOsc.stop(now + 0.65);
+    highOsc.stop(now + 0.65);
+  }
+
   public dispose(): void {
     this.silenceEngine();
     if (this.engineOsc) {
