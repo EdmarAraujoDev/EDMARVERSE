@@ -34,7 +34,10 @@ import type { TouchFlightInputState } from './MobileFlightControls';
 import { CameraRig, type CameraRigHandle } from './CameraRig';
 import { CommunityStarsField } from './CommunityStarsField';
 import { CosmicEnvironment } from './CosmicEnvironment';
-import type { CommunityStar } from '../../services/communityStars';
+import {
+  computeCommunityStarPositionInto,
+  type CommunityStar,
+} from '../../services/communityStars';
 import { Sun } from './Sun';
 import { VoyagerProbe } from './VoyagerProbe';
 
@@ -67,6 +70,7 @@ interface SolarSystemCanvasProps {
   selectedTechId: string | null;
   communityStars?: CommunityStar[];
   selectedCommunityStarId?: string | null;
+  focusedCommunityStarId?: string | null;
   isOverview: boolean;
   isOrbitPaused: boolean;
   isPaused?: boolean;
@@ -140,6 +144,7 @@ interface SolarSystemStageProps {
   selectedTechId: string | null;
   communityStars?: CommunityStar[];
   selectedCommunityStarId?: string | null;
+  focusedCommunityStarId?: string | null;
   isOverview: boolean;
   isAnimating: boolean;
   resetTrigger: number;
@@ -195,6 +200,7 @@ function SolarSystemStage({
   selectedTechId,
   communityStars = [],
   selectedCommunityStarId = null,
+  focusedCommunityStarId = null,
   isOverview,
   isAnimating,
   resetTrigger,
@@ -684,6 +690,10 @@ function SolarSystemStage({
   const selectedBodyRadius = selectedBody
     ? (celestialBodiesMap.get(selectedBody)?.radius ?? 0.7) * (perf.isMobile ? 0.84 : 1)
     : 1;
+  const focusedCommunityStarPos = useMemo(() => {
+    if (!focusedCommunityStarId) return null;
+    return computeCommunityStarPositionInto(focusedCommunityStarId, new THREE.Vector3());
+  }, [focusedCommunityStarId]);
 
   return (
     <>
@@ -740,6 +750,7 @@ function SolarSystemStage({
         ref={cameraRigRef}
         selectedBody={selectedBody}
         selectedBodyRadius={selectedBodyRadius}
+        focusedCommunityStarPos={focusedCommunityStarPos}
         hoveredBody={hoveredBody}
         isDetailDrawerOpen={isDetailDrawerOpen}
         isFlightMode={isFlightMode}
@@ -830,6 +841,7 @@ export function SolarSystemCanvas({
   selectedTechId,
   communityStars = [],
   selectedCommunityStarId = null,
+  focusedCommunityStarId = null,
   isOverview,
   isOrbitPaused,
   isPaused = false,
@@ -940,6 +952,7 @@ export function SolarSystemCanvas({
               selectedTechId={selectedTechId}
               communityStars={communityStars}
               selectedCommunityStarId={selectedCommunityStarId}
+              focusedCommunityStarId={focusedCommunityStarId}
               isOverview={isOverview}
               isAnimating={isAnimating}
               resetTrigger={resetTrigger}

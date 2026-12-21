@@ -39,6 +39,7 @@ interface PlanetDetailPanelProps {
   locale: Locale;
   communityStarsCount?: number;
   onCommunityStarCreated?: (star: CommunityStar) => void;
+  onFocusCommunityStar?: (star: CommunityStar) => void;
   onExploreProject?: (projectId: string) => void;
   onClose: () => void;
   onNavigateSection: (section: NavSection) => void;
@@ -73,6 +74,7 @@ export function PlanetDetailPanel({
   locale,
   communityStarsCount = 0,
   onCommunityStarCreated,
+  onFocusCommunityStar,
   onExploreProject,
   onClose,
   onNavigateSection,
@@ -243,6 +245,7 @@ export function PlanetDetailPanel({
                 locale={locale}
                 starsCount={communityStarsCount}
                 onStarCreated={onCommunityStarCreated}
+                onFocusStar={onFocusCommunityStar}
               />
             )}
           </div>
@@ -324,6 +327,7 @@ export function PlanetDetailPanel({
                 locale={locale}
                 starsCount={communityStarsCount}
                 onStarCreated={onCommunityStarCreated}
+                onFocusStar={onFocusCommunityStar}
               />
             )}
           </div>

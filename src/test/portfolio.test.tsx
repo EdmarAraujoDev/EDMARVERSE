@@ -667,7 +667,10 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
     expect(posA.x).toBe(posB.x);
     expect(posA.y).toBe(posB.y);
     expect(posA.z).toBe(posB.z);
-    expect(posA.length()).toBeGreaterThanOrEqual(12);
+    // Dedicated outer Community Constellation region well outside Neptune (orbitRadius 20.1) & orbital plane
+    expect(posA.length()).toBeGreaterThanOrEqual(25);
+    expect(posA.y).toBeGreaterThanOrEqual(5.4);
+    expect(posA.z).toBeLessThan(-10);
 
     const hotkeySpy = vi.fn();
     const { rerender } = render(

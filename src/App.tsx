@@ -133,6 +133,7 @@ export function App() {
   const [isRecruiterOpen, setIsRecruiterOpen] = useState(false);
   const [communityStars, setCommunityStars] = useState<CommunityStar[]>([]);
   const [selectedCommunityStar, setSelectedCommunityStar] = useState<CommunityStar | null>(null);
+  const [focusedCommunityStarId, setFocusedCommunityStarId] = useState<string | null>(null);
   const [isStarModalOpen, setIsStarModalOpen] = useState(false);
   const [resetFlightTrigger, setResetFlightTrigger] = useState(0);
   const [flightNearestBody, setFlightNearestBody] = useState<CelestialBodyId | null>(null);
@@ -309,6 +310,18 @@ export function App() {
     setCommunityStars((prev) => [star, ...prev.filter((item) => item.id !== star.id)]);
   }, []);
 
+  const handleFocusCommunityStar = useCallback((star: CommunityStar) => {
+    setIsStarModalOpen(false);
+    setActivePanel(null);
+    setIsFlightMode(false);
+    setSelectedBody(null);
+    setSelectedMilestoneId(null);
+    setSelectedTechId(null);
+    setHoveredBody(null);
+    setFocusedCommunityStarId(star.id);
+    setSelectedCommunityStar(star);
+  }, []);
+
   useEffect(() => {
     return () => {
       if (toastTimerRef.current !== null) {
@@ -383,6 +396,8 @@ export function App() {
     setFlightLockedBody(null);
     setFlightAtBoundary(false);
     setSelectedBody(null);
+    setSelectedCommunityStar(null);
+    setFocusedCommunityStarId(null);
     setActivePanel(null);
     setSelectedTechId(null);
     setSelectedMilestoneId(null);
@@ -453,6 +468,7 @@ export function App() {
         setActivePanel(null);
         setSelectedBody(null);
         setSelectedCommunityStar(null);
+        setFocusedCommunityStarId(null);
         setIsStarModalOpen(false);
         setSelectedMilestoneId(null);
         setSelectedTechId(null);
@@ -477,6 +493,8 @@ export function App() {
     setFlightAtBoundary(false);
     setSelectedMilestoneId(null);
     setSelectedTechId(null);
+    setSelectedCommunityStar(null);
+    setFocusedCommunityStarId(null);
     setSelectedBody(bodyId);
     if (bodyId === 'sun') {
       setActivePanel({ kind: 'sun' });
@@ -641,6 +659,7 @@ export function App() {
         }
         if (selectedCommunityStar) {
           setSelectedCommunityStar(null);
+          setFocusedCommunityStarId(null);
           return;
         }
         handleResetOverview();
@@ -897,6 +916,7 @@ export function App() {
                 selectedTechId={selectedTechId}
                 communityStars={communityStars}
                 selectedCommunityStarId={selectedCommunityStar?.id ?? null}
+                focusedCommunityStarId={focusedCommunityStarId}
                 isOverview={isOverview}
                 isOrbitPaused={isOrbitPaused}
                 isPaused={showHero}
@@ -911,6 +931,7 @@ export function App() {
                 onSelectCommunityStar={(star) => {
                   setActivePanel(null);
                   setSelectedBody(null);
+                  setFocusedCommunityStarId(star?.id ?? null);
                   setSelectedCommunityStar(star);
                 }}
                 onClearSelection={handleResetOverview}
@@ -1334,6 +1355,7 @@ export function App() {
                     locale={locale}
                     communityStarsCount={communityStars.length}
                     onCommunityStarCreated={handleCommunityStarCreated}
+                    onFocusCommunityStar={handleFocusCommunityStar}
                     onExploreProject={handleExploreProject}
                     onClose={handleResetOverview}
                     onNavigateSection={handleSelectNav}
@@ -1369,6 +1391,7 @@ export function App() {
                   locale={locale}
                   communityStarsCount={communityStars.length}
                   onCommunityStarCreated={handleCommunityStarCreated}
+                  onFocusCommunityStar={handleFocusCommunityStar}
                   onClose={handleResetOverview}
                   onSelectPlanet={openBodyDetailDrawer}
                   onNavigateSection={handleSelectNav}
@@ -1447,7 +1470,10 @@ export function App() {
         <CommunityStarInfoCard
           star={selectedCommunityStar}
           locale={locale}
-          onClose={() => setSelectedCommunityStar(null)}
+          onClose={() => {
+            setSelectedCommunityStar(null);
+            setFocusedCommunityStarId(null);
+          }}
         />
       )}
 
@@ -1456,6 +1482,7 @@ export function App() {
         locale={locale}
         starsCount={communityStars.length}
         onStarCreated={handleCommunityStarCreated}
+        onFocusStar={handleFocusCommunityStar}
         onClose={() => setIsStarModalOpen(false)}
       />
     </div>

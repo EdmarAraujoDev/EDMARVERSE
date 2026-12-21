@@ -32,16 +32,25 @@ export const CommunityStarsField = memo(function CommunityStarsField({
   onRegisterInstancedMesh,
 }: CommunityStarsFieldProps) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
+  const hitboxMeshRef = useRef<THREE.InstancedMesh>(null);
 
-  const { starGeo, starMat } = useMemo(() => {
-    const geo = new THREE.OctahedronGeometry(0.45, 0);
+  const { starGeo, starMat, hitboxGeo, hitboxMat } = useMemo(() => {
+    const geo = new THREE.OctahedronGeometry(0.2, 0);
     const mat = new THREE.MeshBasicMaterial({ color: '#fde047' });
-    return { starGeo: geo, starMat: mat };
+    // Forgiving invisible raycast proxy so delicate 0.2-radius stars remain effortless to hover/click
+    const hGeo = new THREE.SphereGeometry(0.55, 8, 8);
+    const hMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      colorWrite: false,
+    });
+    return { starGeo: geo, starMat: mat, hitboxGeo: hGeo, hitboxMat: hMat };
   }, []);
 
   useEffect(() => {
-    const mesh = meshRef.current;
-    onRegisterInstancedMesh(mesh);
+    const hitboxMesh = hitboxMeshRef.current;
+    onRegisterInstancedMesh(hitboxMesh);
     return () => {
       onRegisterInstancedMesh(null);
     };
@@ -51,19 +60,23 @@ export const CommunityStarsField = memo(function CommunityStarsField({
     return () => {
       starGeo.dispose();
       starMat.dispose();
+      hitboxGeo.dispose();
+      hitboxMat.dispose();
     };
-  }, [starGeo, starMat]);
+  }, [starGeo, starMat, hitboxGeo, hitboxMat]);
+
+  const visibleStarCount = Math.min(stars.length, MAX_COMMUNITY_STARS);
 
   // Update instance matrices ONLY when stars list loads or a new star is added (never inside useFrame)
   useEffect(() => {
     const mesh = meshRef.current;
-    if (!mesh) return;
+    const hitboxMesh = hitboxMeshRef.current;
+    if (!mesh || !hitboxMesh) return;
 
-    const count = Math.min(stars.length, MAX_COMMUNITY_STARS);
     const dummy = new THREE.Object3D();
     const pos = new THREE.Vector3();
 
-    for (let i = 0; i < count; i += 1) {
+    for (let i = 0; i < visibleStarCount; i += 1) {
       const star = stars[i];
       if (!star) continue;
       computeCommunityStarPositionInto(star.id, pos);
@@ -73,12 +86,17 @@ export const CommunityStarsField = memo(function CommunityStarsField({
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
+      hitboxMesh.setMatrixAt(i, dummy.matrix);
     }
 
-    mesh.count = count;
+    mesh.count = visibleStarCount;
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [stars]);
+
+    hitboxMesh.count = visibleStarCount;
+    hitboxMesh.instanceMatrix.needsUpdate = true;
+    hitboxMesh.computeBoundingSphere();
+  }, [stars, visibleStarCount]);
 
   const activeStar = useMemo(() => {
     if (isDetailDrawerOpen || !hoveredStarId) return null;
@@ -95,7 +113,17 @@ export const CommunityStarsField = memo(function CommunityStarsField({
       <instancedMesh
         ref={meshRef}
         args={[starGeo, starMat, MAX_COMMUNITY_STARS]}
-        count={0}
+        count={visibleStarCount}
+        castShadow={false}
+        receiveShadow={false}
+        frustumCulled={false}
+        raycast={() => null}
+      />
+
+      <instancedMesh
+        ref={hitboxMeshRef}
+        args={[hitboxGeo, hitboxMat, MAX_COMMUNITY_STARS]}
+        count={visibleStarCount}
         castShadow={false}
         receiveShadow={false}
         frustumCulled={false}
@@ -103,7 +131,7 @@ export const CommunityStarsField = memo(function CommunityStarsField({
 
       {activeStar && activeStarPos && selectedStarId !== activeStar.id && (
         <Html
-          position={[activeStarPos.x, activeStarPos.y + 0.78, activeStarPos.z]}
+          position={[activeStarPos.x, activeStarPos.y + 0.44, activeStarPos.z]}
           center
           zIndexRange={[10, 0]}
           style={{ pointerEvents: 'none' }}

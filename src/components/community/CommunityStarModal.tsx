@@ -8,6 +8,7 @@ interface CommunityStarModalProps {
   locale: Locale;
   starsCount: number;
   onStarCreated: (star: CommunityStar) => void;
+  onFocusStar?: (star: CommunityStar) => void;
   onClose: () => void;
 }
 
@@ -16,6 +17,7 @@ export function CommunityStarModal({
   locale,
   starsCount,
   onStarCreated,
+  onFocusStar,
   onClose,
 }: CommunityStarModalProps) {
   if (!isOpen) return null;
@@ -43,7 +45,12 @@ export function CommunityStarModal({
           <X className="h-4 w-4" />
         </button>
 
-        <LeaveStarForm locale={locale} starsCount={starsCount} onStarCreated={onStarCreated} />
+        <LeaveStarForm
+          locale={locale}
+          starsCount={starsCount}
+          onStarCreated={onStarCreated}
+          onFocusStar={onFocusStar}
+        />
       </div>
     </div>
   );

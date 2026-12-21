@@ -14,20 +14,21 @@ function hashSeed(input: string, salt: number): number {
 }
 
 /**
- * Computes a deterministic fixed 3D ring/halo coordinate around the solar system
- * purely from star.id so zero extra database columns are needed.
+ * Computes a deterministic fixed 3D position inside a dedicated "Community Constellation"
+ * sector well outside Neptune's orbit (radius 25.5..33.5, elevated y +5.4..+11.2, rear arc)
+ * purely from star.id so no stars cross planetary orbits or collide near the Sun.
  */
 export function computeCommunityStarPositionInto(id: string, out: THREE.Vector3): THREE.Vector3 {
-  const uAngle = hashSeed(id, 17);
+  const uArc = hashSeed(id, 17);
   const uRadius = hashSeed(id, 53);
   const uHeight = hashSeed(id, 97);
 
-  const angle = uAngle * Math.PI * 2;
-  const radius = 12.2 + uRadius * 12.6;
-  const ySign = uHeight >= 0.5 ? 1 : -1;
-  const yMag = 0.9 + Math.abs(uHeight * 2 - 1) * 3.4;
+  // Arc centered at -Z (-PI/2) spanning +-0.68 rad behind/above the outer solar system
+  const angle = -Math.PI * 0.5 + (uArc - 0.5) * 1.36;
+  const radius = 25.5 + uRadius * 8.0;
+  const y = 5.4 + uHeight * 5.8;
 
-  out.set(Math.cos(angle) * radius, ySign * yMag, Math.sin(angle) * radius);
+  out.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
   return out;
 }
 

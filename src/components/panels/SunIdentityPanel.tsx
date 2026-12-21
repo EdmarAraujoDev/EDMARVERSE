@@ -11,6 +11,7 @@ interface SunIdentityPanelProps {
   locale: Locale;
   communityStarsCount?: number;
   onCommunityStarCreated?: (star: CommunityStar) => void;
+  onFocusCommunityStar?: (star: CommunityStar) => void;
   onClose: () => void;
   onSelectPlanet: (id: PlanetId) => void;
   onNavigateSection: (section: NavSection) => void;
@@ -20,6 +21,7 @@ export function SunIdentityPanel({
   locale,
   communityStarsCount = 0,
   onCommunityStarCreated,
+  onFocusCommunityStar,
   onClose,
   onSelectPlanet,
   onNavigateSection,
@@ -127,6 +129,7 @@ export function SunIdentityPanel({
               locale={locale}
               starsCount={communityStarsCount}
               onStarCreated={onCommunityStarCreated}
+              onFocusStar={onFocusCommunityStar}
             />
           )}
         </div>

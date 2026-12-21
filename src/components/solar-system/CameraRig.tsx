@@ -12,6 +12,7 @@ export interface CameraRigHandle {
 interface CameraRigProps {
   selectedBody: CelestialBodyId | null;
   selectedBodyRadius: number;
+  focusedCommunityStarPos?: THREE.Vector3 | null;
   hoveredBody: CelestialBodyId | null;
   isDetailDrawerOpen: boolean;
   isFlightMode: boolean;
@@ -28,6 +29,7 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
   {
     selectedBody,
     selectedBodyRadius,
+    focusedCommunityStarPos = null,
     hoveredBody,
     isDetailDrawerOpen,
     isFlightMode,
@@ -103,13 +105,15 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
     onCameraMovedChange?.(false);
     if (selectedBody) {
       emitState('transitioning');
+    } else if (focusedCommunityStarPos) {
+      emitState('transitioning');
     } else if (hoveredBody) {
       emitState('hovered');
     } else {
       emitState('transitioning');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBody, isDetailDrawerOpen, isFlightMode, isMobile, resetTrigger]);
+  }, [selectedBody, focusedCommunityStarPos, isDetailDrawerOpen, isFlightMode, isMobile, resetTrigger]);
 
   useEffect(() => {
     if (selectedBody) return;
@@ -185,11 +189,32 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
       return;
     }
 
-    // Overview mode: anti-clipping guard against central Sun sphere
+    // Overview / Focused Community Star mode: anti-clipping guard against central Sun sphere
     const sunSafeRadius = isMobile ? 3.1 : 3.5;
     if (camera.position.lengthSq() < sunSafeRadius * sunSafeRadius) {
       if (camera.position.lengthSq() < 0.0001) camera.position.set(0, 1, sunSafeRadius);
       camera.position.normalize().multiplyScalar(sunSafeRadius);
+    }
+
+    if (focusedCommunityStarPos) {
+      targetLookAt.current.copy(focusedCommunityStarPos);
+      targetCameraPos.current.set(
+        focusedCommunityStarPos.x * 0.88 + 0.8,
+        focusedCommunityStarPos.y + 0.75,
+        focusedCommunityStarPos.z + 4.2,
+      );
+      if (!isUserDragging.current) {
+        camera.position.lerp(targetCameraPos.current, damp);
+      }
+      if (controlsRef.current) {
+        controlsRef.current.target.lerp(targetLookAt.current, damp);
+        controlsRef.current.update();
+        const settled =
+          camera.position.distanceToSquared(targetCameraPos.current) < 0.015 &&
+          controlsRef.current.target.distanceToSquared(targetLookAt.current) < 0.015;
+        emitState(settled ? 'selected' : 'transitioning');
+      }
+      return;
     }
 
     if (!isUserDragging.current && !overviewSettled.current) {
@@ -232,8 +257,8 @@ export const CameraRig = forwardRef<CameraRigHandle, CameraRigProps>(function Ca
       enablePan={false}
       enableDamping
       dampingFactor={0.06}
-      minDistance={dynamicMinDistance}
-      maxDistance={66}
+      minDistance={focusedCommunityStarPos ? 1.5 : dynamicMinDistance}
+      maxDistance={85}
       minPolarAngle={Math.PI * 0.14}
       maxPolarAngle={Math.PI * 0.66}
       onStart={() => {

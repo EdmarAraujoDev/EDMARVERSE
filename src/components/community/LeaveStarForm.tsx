@@ -7,14 +7,21 @@ interface LeaveStarFormProps {
   locale: Locale;
   starsCount: number;
   onStarCreated: (star: CommunityStar) => void;
+  onFocusStar?: (star: CommunityStar) => void;
 }
 
-export function LeaveStarForm({ locale, starsCount, onStarCreated }: LeaveStarFormProps) {
+export function LeaveStarForm({
+  locale,
+  starsCount,
+  onStarCreated,
+  onFocusStar,
+}: LeaveStarFormProps) {
   const [name, setName] = useState('');
   const [githubUrl, setGithubUrl] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [lastCreatedStar, setLastCreatedStar] = useState<CommunityStar | null>(null);
 
   const stopShortcutPropagation = (event: KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation();
@@ -26,11 +33,13 @@ export function LeaveStarForm({ locale, starsCount, onStarCreated }: LeaveStarFo
 
     setErrorMsg(null);
     setSuccessMsg(null);
+    setLastCreatedStar(null);
     setIsSubmitting(true);
 
     try {
       const created = await addCommunityStar(name, githubUrl);
       onStarCreated(created);
+      setLastCreatedStar(created);
       setName('');
       setGithubUrl('');
       setSuccessMsg(
@@ -135,13 +144,24 @@ export function LeaveStarForm({ locale, starsCount, onStarCreated }: LeaveStarFo
         )}
 
         {successMsg && (
-          <p
+          <div
             role="status"
-            className="flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-200"
+            className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs text-emerald-200 space-y-2"
           >
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-            <span>{successMsg}</span>
-          </p>
+            <div className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+              <span>{successMsg}</span>
+            </div>
+            {lastCreatedStar && onFocusStar && (
+              <button
+                type="button"
+                onClick={() => onFocusStar(lastCreatedStar)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-yellow-400/50 bg-yellow-400/20 px-2.5 py-1 text-[11px] font-semibold text-yellow-100 hover:bg-yellow-400/30 transition-colors"
+              >
+                <span>{locale === 'pt' ? 'Ir até minha estrela ↗' : 'Go to my star ↗'}</span>
+              </button>
+            )}
+          </div>
         )}
 
         <button
