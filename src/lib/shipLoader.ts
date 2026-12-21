@@ -18,6 +18,7 @@ export function normalizeShipGroup(
   targetLength: number,
   rotationOffsetY = 0,
   rotationOffsetX = 0,
+  rotationOffsetZ = 0,
 ): THREE.Group {
   const clone = sourceScene.clone(true);
 
@@ -61,7 +62,7 @@ export function normalizeShipGroup(
   clone.scale.setScalar(uniformScale);
 
   const orientedWrapper = new THREE.Group();
-  orientedWrapper.rotation.set(rotationOffsetX, rotationOffsetY, 0, 'YXZ');
+  orientedWrapper.rotation.set(rotationOffsetX, rotationOffsetY, rotationOffsetZ, 'YXZ');
   orientedWrapper.add(clone);
   return orientedWrapper;
 }
@@ -79,6 +80,7 @@ export function loadShipModelLazy(
   targetLength: number,
   rotationOffsetY = 0,
   rotationOffsetX = 0,
+  rotationOffsetZ = 0,
 ): Promise<THREE.Group> {
   const cached = shipCache.get(shipId);
   if (cached) {
@@ -99,6 +101,7 @@ export function loadShipModelLazy(
           targetLength,
           rotationOffsetY,
           rotationOffsetX,
+          rotationOffsetZ,
         );
         shipCache.set(shipId, normalized);
         inflightLoads.delete(shipId);

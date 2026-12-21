@@ -9,6 +9,8 @@ export interface ShipConfig {
   rotationOffsetX?: number;
   /** Y-axis yaw alignment in radians so the model's nose faces -Z forward */
   rotationOffsetY: number;
+  /** Optional Z-axis roll alignment in radians for off-axis source models */
+  rotationOffsetZ?: number;
   /** Default laser / thruster / trail accent hex color for this ship */
   accentColor: string;
 }
@@ -44,8 +46,9 @@ export const shipsData: ShipConfig[] = [
     id: 'rocket-ship-4',
     name: { pt: 'Foguete', en: 'Foguete' },
     modelUrl: '/models/ships/rocket_ship 4.glb',
-    rotationOffsetX: -Math.PI / 2,
-    rotationOffsetY: 0,
+    rotationOffsetX: -0.912242,
+    rotationOffsetY: -1.589127,
+    rotationOffsetZ: 0.926821,
     accentColor: '#f59e0b',
   },
 ];

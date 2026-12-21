@@ -1,50 +1,92 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getSoftGlowTexture } from '../../lib/textures';
 
 interface CosmicEnvironmentProps {
   starCount: number;
   asteroidCount: number;
   isAnimating: boolean;
+  isLightQuality?: boolean;
 }
 
 const COSMIC_BACKGROUND_URL = '/assets/cosmic-background.jpg';
+
+const TWINKLE_STAR_VERTEX_SHADER = /* glsl */ `
+  attribute float aPhase;
+  attribute float aSpeed;
+  attribute float aSize;
+  attribute vec3 color;
+  uniform float uTime;
+  uniform float uPixelRatio;
+  varying vec3 vColor;
+  varying float vTwinkle;
+
+  void main() {
+    vColor = color;
+    vTwinkle = 0.35 + 0.65 * (0.5 + 0.5 * sin(uTime * aSpeed + aPhase));
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = clamp(aSize * uPixelRatio, 1.2, 2.8 * uPixelRatio);
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`;
+
+const TWINKLE_STAR_FRAGMENT_SHADER = /* glsl */ `
+  varying vec3 vColor;
+  varying float vTwinkle;
+
+  void main() {
+    vec2 centered = gl_PointCoord - vec2(0.5);
+    float dist = length(centered);
+    if (dist > 0.5) discard;
+    float radial = smoothstep(0.5, 0.06, dist);
+    gl_FragColor = vec4(vColor, radial * vTwinkle);
+  }
+`;
 
 function seededRandom(seed: number): number {
   const x = Math.sin(seed * 9301 + 49297) * 233280;
   return x - Math.floor(x);
 }
 
-function buildStarLayerGeometry(count: number, minR: number, maxR: number, seedOffset: number) {
+function buildTwinklingStarGeometry(count: number, minR: number, maxR: number, seedOffset: number) {
   const positions = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
+  const phases = new Float32Array(count);
+  const speeds = new Float32Array(count);
+  const sizes = new Float32Array(count);
+
+  // Subtle pure white, ice blue, and crisp pale cyan palette
   const palette = [
     new THREE.Color('#ffffff'),
-    new THREE.Color('#e0f2fe'),
+    new THREE.Color('#bae6fd'),
     new THREE.Color('#7dd3fc'),
-    new THREE.Color('#ddd6fe'),
-    new THREE.Color('#fde68a'),
   ];
 
   for (let i = 0; i < count; i += 1) {
-    const r = minR + seededRandom(i * 3 + 1 + seedOffset) * (maxR - minR);
-    const theta = seededRandom(i * 3 + 2 + seedOffset) * Math.PI * 2;
-    const phi = Math.acos(2 * seededRandom(i * 3 + 3 + seedOffset) - 1);
+    const r = minR + seededRandom(i * 5 + 1 + seedOffset) * (maxR - minR);
+    const theta = seededRandom(i * 5 + 2 + seedOffset) * Math.PI * 2;
+    const phi = Math.acos(2 * seededRandom(i * 5 + 3 + seedOffset) - 1);
 
     positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-    positions[i * 3 + 1] = r * Math.cos(phi) * 0.78;
+    positions[i * 3 + 1] = r * Math.cos(phi) * 0.84;
     positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
 
     const c = palette[i % palette.length] ?? palette[0]!;
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
+
+    phases[i] = seededRandom(i * 5 + 4 + seedOffset) * Math.PI * 2;
+    speeds[i] = 0.85 + seededRandom(i * 5 + 5 + seedOffset) * 2.25;
+    sizes[i] = 1.2 + seededRandom(i * 7 + 6 + seedOffset) * 1.6;
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+  geometry.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1));
+  geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
   return geometry;
 }
 
@@ -52,13 +94,13 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
   starCount,
   asteroidCount,
   isAnimating,
+  isLightQuality = false,
 }: CosmicEnvironmentProps) {
+  const { gl } = useThree();
   const skyMeshRef = useRef<THREE.Mesh>(null);
   const farStarsRef = useRef<THREE.Points>(null);
   const asteroidsRef = useRef<THREE.InstancedMesh>(null);
   const [skyTexture, setSkyTexture] = useState<THREE.Texture | null>(null);
-
-  const glowTexture = useMemo(() => getSoftGlowTexture(), []);
 
   // Load cosmic-background.jpg asynchronously with SRGBColorSpace and dispose cleanly on unmount
   useEffect(() => {
@@ -84,7 +126,7 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
       },
       undefined,
       () => {
-        // Fallback preserves deep #030712 skybox color silently
+        // Fallback preserves deep #071633 skybox color silently
       },
     );
 
@@ -102,7 +144,34 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
     }
   }, []);
 
-  const farStarGeo = useMemo(() => buildStarLayerGeometry(starCount, 48, 112, 11), [starCount]);
+  const starGeo = useMemo(() => buildTwinklingStarGeometry(starCount, 46, 114, 11), [starCount]);
+
+  const starUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uPixelRatio: { value: 1 },
+    }),
+    [],
+  );
+
+  const starShaderMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: starUniforms,
+        vertexShader: TWINKLE_STAR_VERTEX_SHADER,
+        fragmentShader: TWINKLE_STAR_FRAGMENT_SHADER,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    [starUniforms],
+  );
+
+  // Dynamically halve active twinkling stars when Light Quality mode is selected (zero allocation)
+  useEffect(() => {
+    const drawCount = isLightQuality ? Math.max(1, Math.floor(starCount / 2)) : starCount;
+    starGeo.setDrawRange(0, drawCount);
+  }, [isLightQuality, starCount, starGeo]);
 
   const asteroidGeo = useMemo(() => new THREE.DodecahedronGeometry(0.11, 0), []);
   const asteroidMat = useMemo(
@@ -147,45 +216,44 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
 
   useEffect(() => {
     return () => {
-      farStarGeo.dispose();
+      starGeo.dispose();
+      starShaderMat.dispose();
       asteroidGeo.dispose();
       asteroidMat.dispose();
     };
-  }, [farStarGeo, asteroidGeo, asteroidMat]);
+  }, [starGeo, starShaderMat, asteroidGeo, asteroidMat]);
 
-  useFrame((_, rawDelta) => {
+  useFrame((state, rawDelta) => {
+    starUniforms.uPixelRatio.value = Math.min(gl.getPixelRatio(), 2);
+
     if (!isAnimating) return;
     const delta = Math.min(rawDelta, 0.05);
 
-    if (farStarsRef.current) farStarsRef.current.rotation.y += delta * 0.003;
+    if (!isLightQuality) {
+      starUniforms.uTime.value = state.clock.elapsedTime;
+    }
+    if (farStarsRef.current) farStarsRef.current.rotation.y += delta * 0.0025;
     if (asteroidsRef.current) asteroidsRef.current.rotation.y += delta * 0.015;
   });
 
   return (
     <group>
-      {/* Static Deep Cosmic Skybox (public/assets/cosmic-background.jpg, matrixAutoUpdate=false) */}
+      {/* Deep Spatial Blue Skybox Dome blended over #06132b scene background (fog=false avoids gray washout) */}
       <mesh ref={skyMeshRef} rotation={[0.08, -0.45, 0]} frustumCulled={false}>
         <sphereGeometry args={[128, 24, 18]} />
         <meshBasicMaterial
           map={skyTexture ?? undefined}
-          color={skyTexture ? '#ffffff' : '#050918'}
+          color={skyTexture ? '#3d69b8' : '#071633'}
+          transparent={Boolean(skyTexture)}
+          opacity={skyTexture ? 0.58 : 1}
+          fog={false}
           side={THREE.BackSide}
           depthWrite={false}
         />
       </mesh>
 
-      {/* Single-Draw-Call Starfield */}
-      <points ref={farStarsRef} geometry={farStarGeo}>
-        <pointsMaterial
-          map={glowTexture}
-          size={0.26}
-          vertexColors
-          transparent
-          opacity={0.72}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </points>
+      {/* Single-Draw-Call GPU Twinkling Micro-Starfield (zero per-frame CPU array updates) */}
+      <points ref={farStarsRef} geometry={starGeo} material={starShaderMat} frustumCulled={false} />
 
       {/* Single-Draw-Call Instanced Asteroid Belt */}
       <instancedMesh ref={asteroidsRef} args={[asteroidGeo, asteroidMat, asteroidSeeds.length]} />

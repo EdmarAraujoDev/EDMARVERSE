@@ -805,6 +805,7 @@ export function SolarSystemCanvas({
             far: 260,
           }}
           gl={{
+            alpha: false,
             antialias: perf.antialias,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
@@ -815,8 +816,8 @@ export function SolarSystemCanvas({
             onWebglContextDetected?.(gl.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL');
           }}
         >
-          <color attach="background" args={['#030712']} />
-          <fog attach="fog" args={['#050a18', 78, 175]} />
+          <color attach="background" args={['#06132b']} />
+          <fogExp2 attach="fog" args={['#06132b', 0.0038]} />
 
           <ambientLight intensity={0.26} color="#cbd5e1" />
           <directionalLight position={[-22, 16, -14]} intensity={0.95} color="#38bdf8" />
@@ -827,6 +828,7 @@ export function SolarSystemCanvas({
               starCount={perf.starCount}
               asteroidCount={perf.asteroidCount}
               isAnimating={isAnimating}
+              isLightQuality={perf.qualityMode === 'light'}
             />
 
             <SolarSystemStage

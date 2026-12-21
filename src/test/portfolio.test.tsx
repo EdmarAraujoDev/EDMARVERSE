@@ -182,8 +182,10 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
       { timeout: 2500 },
     );
 
-    // Toggle Knowledge Constellations switch
+    // Knowledge Constellations active by default, manually toggleable off and back on
     const constellationSwitch = screen.getByRole('switch');
+    expect(constellationSwitch).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(constellationSwitch);
     expect(constellationSwitch).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(constellationSwitch);
     expect(constellationSwitch).toHaveAttribute('aria-checked', 'true');

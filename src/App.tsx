@@ -108,7 +108,7 @@ export function App() {
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [selectedMilestoneId, setSelectedMilestoneId] = useState<string | null>(null);
   const [isOrbitPaused, setIsOrbitPaused] = useState(false);
-  const [showConstellations, setShowConstellations] = useState(false);
+  const [showConstellations, setShowConstellations] = useState(true);
   const [hoveredBody, setHoveredBody] = useState<CelestialBodyId | null>(null);
   const [loadedBodiesCount, setLoadedBodiesCount] = useState<number>(celestialBodiesData.length);
   const [webglVersion, setWebglVersion] = useState<'WebGL2' | 'WebGL' | '2D'>('WebGL2');

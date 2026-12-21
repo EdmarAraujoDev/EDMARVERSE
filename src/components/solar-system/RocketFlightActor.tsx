@@ -493,6 +493,7 @@ export function RocketFlightActor({
       TARGET_ROCKET_LENGTH,
       shipConfig.rotationOffsetY,
       shipConfig.rotationOffsetX ?? 0,
+      shipConfig.rotationOffsetZ ?? 0,
     )
       .then((loadedGroup) => {
         if (!cancelled) {
@@ -517,6 +518,7 @@ export function RocketFlightActor({
     shipConfig.modelUrl,
     shipConfig.rotationOffsetX,
     shipConfig.rotationOffsetY,
+    shipConfig.rotationOffsetZ,
   ]);
 
   useEffect(() => {
