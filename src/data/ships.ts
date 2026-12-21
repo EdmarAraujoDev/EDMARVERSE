@@ -19,14 +19,14 @@ export const SHIP_STORAGE_KEY = 'edmarverse:selectedShipId';
 export const shipsData: ShipConfig[] = [
   {
     id: 'mini-rocket',
-    name: { pt: 'Nave Padrão', en: 'Standard Ship' },
+    name: { pt: 'Caça', en: 'Caça' },
     modelUrl: null,
     rotationOffsetY: Math.PI / 2,
     accentColor: '#ff7a00',
   },
   {
     id: 'space-ship-2',
-    name: { pt: 'Caça 02', en: 'Fighter 02' },
+    name: { pt: 'Nave', en: 'Nave' },
     modelUrl: '/models/ships/space_ship 2.glb',
     rotationOffsetX: 0,
     rotationOffsetY: -Math.PI / 2,
@@ -34,7 +34,7 @@ export const shipsData: ShipConfig[] = [
   },
   {
     id: 'space-ship-3',
-    name: { pt: 'Nave 03', en: 'Starship 03' },
+    name: { pt: 'Ships', en: 'Ships' },
     modelUrl: '/models/ships/space_ship 3.glb',
     rotationOffsetX: 0,
     rotationOffsetY: Math.PI,
@@ -42,7 +42,7 @@ export const shipsData: ShipConfig[] = [
   },
   {
     id: 'rocket-ship-4',
-    name: { pt: 'Foguete 04', en: 'Rocket 04' },
+    name: { pt: 'Foguete', en: 'Foguete' },
     modelUrl: '/models/ships/rocket_ship 4.glb',
     rotationOffsetX: -Math.PI / 2,
     rotationOffsetY: 0,

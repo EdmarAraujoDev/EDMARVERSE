@@ -582,6 +582,8 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
       'space-ship-3',
       'rocket-ship-4',
     ]);
+    expect(shipsData.map((s) => s.name.pt)).toEqual(['Caça', 'Nave', 'Ships', 'Foguete']);
+    expect(shipsData.map((s) => s.name.en)).toEqual(['Caça', 'Nave', 'Ships', 'Foguete']);
     expect(shipsData[0]?.modelUrl).toBeNull();
     expect(shipsData[1]?.modelUrl).toBe('/models/ships/space_ship 2.glb');
     expect(shipsData[2]?.modelUrl).toBe('/models/ships/space_ship 3.glb');

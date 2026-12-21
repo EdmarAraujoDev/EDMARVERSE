@@ -154,17 +154,6 @@ interface RocketFlightActorProps {
   onExitFlight: () => void;
 }
 
-interface FlightInputState {
-  forward: boolean;
-  backward: boolean;
-  left: boolean;
-  right: boolean;
-  up: boolean;
-  down: boolean;
-  boost: boolean;
-  fire: boolean;
-}
-
 interface LaserSlot {
   active: boolean;
   pos: THREE.Vector3;
@@ -182,7 +171,7 @@ export function RocketFlightActor({
   active,
   locale,
   isMobile,
-  isTouchFlight: _isTouchFlight = false,
+  isTouchFlight = false,
   isLightQuality = false,
   isAutoTourActive = false,
   isCockpitCam = false,
@@ -219,16 +208,20 @@ export function RocketFlightActor({
   const flashMeshRef = useRef<THREE.Mesh>(null);
   const fragInstancedRef = useRef<THREE.InstancedMesh>(null);
 
-  const keysRef = useRef<FlightInputState>({
-    forward: false,
-    backward: false,
-    left: false,
-    right: false,
-    up: false,
-    down: false,
-    boost: false,
-    fire: false,
+  const keysRef = useRef<Record<string, boolean>>({});
+  const fireMouseRef = useRef(false);
+  const isAutoTourActiveRef = useRef(isAutoTourActive);
+  isAutoTourActiveRef.current = isAutoTourActive;
+  const callbacksRef = useRef({
+    onCancelAutoTour,
+    onExitFlight,
+    onExploreNearest,
   });
+  callbacksRef.current = {
+    onCancelAutoTour,
+    onExitFlight,
+    onExploreNearest,
+  };
 
   const lastFireTimeRef = useRef(0);
   const physicsRef = useRef({
@@ -816,52 +809,25 @@ export function RocketFlightActor({
 
     const domEl = gl.domElement;
 
-    const updateKey = (code: string, pressed: boolean): boolean => {
-      const k = keysRef.current;
-      switch (code) {
-        case 'KeyW':
-        case 'ArrowUp':
-          k.forward = pressed;
-          return true;
-        case 'KeyS':
-        case 'ArrowDown':
-          k.backward = pressed;
-          return true;
-        case 'KeyA':
-        case 'ArrowLeft':
-          k.left = pressed;
-          return true;
-        case 'KeyD':
-        case 'ArrowRight':
-          k.right = pressed;
-          return true;
-        case 'Space':
-          k.up = pressed;
-          return true;
-        case 'ControlLeft':
-        case 'ControlRight':
-          k.down = pressed;
-          return true;
-        case 'ShiftLeft':
-        case 'ShiftRight':
-          k.boost = pressed;
-          return true;
-        default:
-          return false;
-      }
-    };
+    const handledCodes = new Set([
+      'KeyW',
+      'ArrowUp',
+      'KeyS',
+      'ArrowDown',
+      'KeyA',
+      'ArrowLeft',
+      'KeyD',
+      'ArrowRight',
+      'Space',
+      'ControlLeft',
+      'ControlRight',
+      'ShiftLeft',
+      'ShiftRight',
+    ]);
 
     const clearKeys = () => {
-      keysRef.current = {
-        forward: false,
-        backward: false,
-        left: false,
-        right: false,
-        up: false,
-        down: false,
-        boost: false,
-        fire: false,
-      };
+      keysRef.current = {};
+      fireMouseRef.current = false;
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -877,7 +843,7 @@ export function RocketFlightActor({
 
       if (event.code === 'Escape') {
         event.preventDefault();
-        onExitFlight();
+        callbacksRef.current.onExitFlight();
         return;
       }
       if (event.code === 'KeyR') {
@@ -889,49 +855,59 @@ export function RocketFlightActor({
         const targetBody = physicsRef.current.lockedId ?? physicsRef.current.nearestId;
         if (targetBody) {
           event.preventDefault();
-          onExploreNearest(targetBody);
+          callbacksRef.current.onExploreNearest(targetBody);
         }
         return;
       }
       if (event.code === 'KeyQ' && !event.repeat) {
         event.preventDefault();
-        if (isAutoTourActive) onCancelAutoTour?.();
+        if (isAutoTourActiveRef.current) callbacksRef.current.onCancelAutoTour?.();
         triggerBarrelRoll(-1);
         return;
       }
       if (event.code === 'KeyE' && !event.repeat) {
         event.preventDefault();
-        if (isAutoTourActive) onCancelAutoTour?.();
+        if (isAutoTourActiveRef.current) callbacksRef.current.onCancelAutoTour?.();
         triggerBarrelRoll(1);
         return;
       }
 
-      if (updateKey(event.code, true)) {
+      if (handledCodes.has(event.code)) {
         event.preventDefault();
-        if (isAutoTourActive) {
-          onCancelAutoTour?.();
+        keysRef.current[event.code] = true;
+        if (isAutoTourActiveRef.current) {
+          callbacksRef.current.onCancelAutoTour?.();
         }
       }
     };
 
     const onKeyUp = (event: KeyboardEvent) => {
-      updateKey(event.code, false);
+      if (handledCodes.has(event.code)) {
+        keysRef.current[event.code] = false;
+      }
+    };
+
+    const onVisibilityClearKeys = () => {
+      if (document.hidden) {
+        clearKeys();
+      }
     };
 
     const onCanvasPointerDown = (event: PointerEvent) => {
       if (event.button === 0 && event.target === domEl) {
-        keysRef.current.fire = true;
+        fireMouseRef.current = true;
         fireLaserFromPool();
       }
     };
 
     const onCanvasPointerUp = () => {
-      keysRef.current.fire = false;
+      fireMouseRef.current = false;
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', clearKeys);
+    document.addEventListener('visibilitychange', onVisibilityClearKeys);
     domEl.addEventListener('pointerdown', onCanvasPointerDown);
     window.addEventListener('pointerup', onCanvasPointerUp);
 
@@ -940,11 +916,12 @@ export function RocketFlightActor({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', clearKeys);
+      document.removeEventListener('visibilitychange', onVisibilityClearKeys);
       domEl.removeEventListener('pointerdown', onCanvasPointerDown);
       window.removeEventListener('pointerup', onCanvasPointerUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, gl, isAutoTourActive, onCancelAutoTour, onExitFlight, onExploreNearest]);
+  }, [active, gl]);
 
   // Single-loop flight physics, Quaternions, Engine Trail, Slingshot, Meteors, Radar & HUD (Zero GC)
   useFrame((_, rawDelta) => {
@@ -954,9 +931,16 @@ export function RocketFlightActor({
     const phys = physicsRef.current;
     const keys = keysRef.current;
 
+    const isForwardHeld = Boolean(keys.KeyW || keys.ArrowUp);
+    const isBackwardHeld = Boolean(keys.KeyS || keys.ArrowDown);
+    const isLeftHeld = Boolean(keys.KeyA || keys.ArrowLeft);
+    const isRightHeld = Boolean(keys.KeyD || keys.ArrowRight);
+    const isUpHeld = Boolean(keys.Space);
+    const isDownHeld = Boolean(keys.ControlLeft || keys.ControlRight);
+
     const activeMeteorCount = isLightQuality ? 0 : isMobile ? 10 : METEOR_COUNT;
     const touch = touchInputRef?.current;
-    const isBoost = keys.boost || Boolean(touch?.turbo);
+    const isBoost = Boolean(keys.ShiftLeft || keys.ShiftRight || touch?.turbo);
 
     if (touch?.rollRequest) {
       const dir = touch.rollRequest;
@@ -1046,7 +1030,7 @@ export function RocketFlightActor({
         }
       }
 
-      if (keys.fire || touch?.fire) {
+      if (fireMouseRef.current || touch?.fire) {
         fireLaserFromPool();
       }
 
@@ -1089,17 +1073,22 @@ export function RocketFlightActor({
         }
         phys.bankAngle = THREE.MathUtils.lerp(phys.bankAngle, 0, angDamp);
       } else {
-        // 1. Quaternion 360° Flight Physics with Continuous Forward Cruise + ±22° Wing Banking
-        const kbYaw = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-        const kbPitch = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+        // 1. Quaternion 360° Flight Physics — Independent Multi-Key Axes + Stopped Default on Desktop
+        const kbYaw = (isLeftHeld ? 1 : 0) - (isRightHeld ? 1 : 0);
+        const kbPitch = (isUpHeld ? 1 : 0) - (isDownHeld ? 1 : 0);
         const touchYaw = touch ? -touch.joyX : 0;
         const touchPitch = touch ? touch.joyY : 0;
         const yawInput = Math.max(-1, Math.min(1, kbYaw + touchYaw));
         const pitchInput = Math.max(-1, Math.min(1, kbPitch + touchPitch));
 
-        // Maintain steady forward cruise unless explicitly braking (S / Down Arrow)
-        const isBraking = keys.backward;
-        throttleInput = isBraking ? 0 : keys.forward || isBoost ? 1 : MIN_CRUISE_THROTTLE;
+        // Desktop starts stopped (0) & only moves when W / ArrowUp / Shift is held; decelerates cleanly to 0 on release
+        const isBraking = isBackwardHeld;
+        const isAccelerating = !isBraking && (isForwardHeld || isBoost);
+        throttleInput = isAccelerating
+          ? 1
+          : isTouchFlight && !isBraking
+            ? MIN_CRUISE_THROTTLE
+            : 0;
 
         phys.yawRate = THREE.MathUtils.lerp(phys.yawRate, yawInput * MAX_YAW_RATE, angDamp);
         phys.pitchRate = THREE.MathUtils.lerp(phys.pitchRate, pitchInput * 1.48, angDamp);
@@ -1146,20 +1135,28 @@ export function RocketFlightActor({
       _qVisual.copy(phys.shipQuat).multiply(_qRoll);
       rocketRootRef.current.quaternion.copy(_qVisual);
 
-      // 2. Continuous Decoupled Starfighter Velocity (curves smoothly along nose forward, zero mid-air stall)
+      // 2. Decoupled Starfighter Velocity (curves smoothly along nose forward during multi-key turns, coasts to 0 on release)
       _v1.set(0, 0, -1).applyQuaternion(phys.shipQuat).normalize();
       const maxSpeed = isBoost ? BOOST_MAX_SPEED : CRUISE_MAX_SPEED;
-      const targetSpeed = keys.backward && !isAutoTourActive ? 0 : throttleInput * maxSpeed;
+      const targetSpeed = isBackwardHeld && !isAutoTourActive ? 0 : throttleInput * maxSpeed;
 
       const currentSpeed = phys.vel.length();
-      const speedRate = isBoost ? 5.5 : keys.backward && !isAutoTourActive ? 4.2 : 3.6;
+      const speedRate = isBoost
+        ? 5.5
+        : isBackwardHeld && !isAutoTourActive
+          ? 5.2
+          : targetSpeed > 0
+            ? 3.8
+            : 1.7;
       const nextSpeed = THREE.MathUtils.lerp(
         currentSpeed,
         targetSpeed,
         prefersReducedMotion ? 1 : 1 - Math.exp(-speedRate * delta),
       );
 
-      if (phys.vel.lengthSq() > 0.0001) {
+      if (targetSpeed === 0 && nextSpeed < 0.008) {
+        phys.vel.set(0, 0, 0);
+      } else if (phys.vel.lengthSq() > 0.0001) {
         phys.vel.normalize().lerp(_v1, prefersReducedMotion ? 1 : 1 - Math.exp(-7.5 * delta));
         if (phys.vel.lengthSq() > 0.0001) {
           phys.vel.normalize().multiplyScalar(nextSpeed);
@@ -1439,9 +1436,10 @@ export function RocketFlightActor({
     // 8. Exhaust Thruster Cone Animation
     if (!phys.exploding && thrusterConeRef.current && thrusterMatRef.current) {
       const coneDamp = prefersReducedMotion ? 1 : 1 - Math.exp(-9 * delta);
-      const isMovingForward = !keys.backward || isAutoTourActive;
-      const targetConeLen = isBoost ? 2.15 : keys.forward ? 1.35 : isMovingForward ? 0.92 : 0.2;
-      const targetOpacity = isBoost ? 0.88 : isMovingForward ? 0.58 : 0.14;
+      const isThrusting =
+        isForwardHeld || isBoost || isAutoTourActive || (isTouchFlight && !isBackwardHeld);
+      const targetConeLen = isBoost ? 2.15 : isThrusting ? 1.35 : 0.2;
+      const targetOpacity = isBoost ? 0.88 : isThrusting ? 0.62 : 0.14;
       thrusterConeRef.current.scale.y = THREE.MathUtils.lerp(
         thrusterConeRef.current.scale.y,
         targetConeLen,
@@ -1533,7 +1531,7 @@ export function RocketFlightActor({
       const shipHeading = Math.atan2(_v1.x, -_v1.z);
       const cosH = Math.cos(-shipHeading);
       const sinH = Math.sin(-shipHeading);
-      const radarRadiusPx = isMobile ? 35 : 40;
+      const radarRadiusPx = isMobile ? 38 : 49;
 
       for (let i = 0; i < celestialBodiesData.length; i += 1) {
         const body = celestialBodiesData[i];

@@ -82,30 +82,51 @@ export function FlightFighterHud({
         </div>
       </div>
 
-      {/* 2D Orbital Mini-Radar (~86-96px, ship centered, blips moved solely via translate3d) */}
+      {/* 2D Tactical Green Orbital Radar (116px desktop, 100% CSS linear pulse, blips moved via translate3d) */}
       <div
         aria-label="Radar orbital 2D"
-        className="pointer-events-none fixed bottom-[152px] right-3 md:right-auto md:bottom-[108px] md:left-6 h-[86px] w-[86px] md:h-[96px] md:w-[96px] rounded-full border border-cyan-400/40 bg-[#050c16]/88 overflow-hidden"
+        className="pointer-events-none fixed bottom-[152px] right-3 md:right-auto md:bottom-[108px] md:left-6 h-[92px] w-[92px] md:h-[116px] md:w-[116px] rounded-full border border-[#22c55e]/70 overflow-hidden shadow-[0_0_16px_rgba(34,197,94,0.22)]"
+        style={{ background: 'rgba(2, 18, 10, 0.75)' }}
       >
-        <span className="absolute left-1/2 top-1 -translate-x-1/2 font-mono text-[8px] font-bold tracking-widest text-cyan-400/75">
+        {/* Center-outward linear GPU CSS pulse rings (zero JS/React overhead) */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 h-full w-full rounded-full border border-[#4ade80] animate-radar-pulse"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 h-full w-full rounded-full border border-[#22c55e] animate-radar-pulse-delayed"
+        />
+
+        <span className="absolute left-1/2 top-1.5 -translate-x-1/2 font-mono text-[8px] md:text-[9px] font-bold tracking-[0.18em] text-[#4ade80]">
           RADAR
         </span>
-        <span className="absolute left-1/2 top-1/2 h-[54px] w-[54px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-400/15" />
-        <span className="absolute inset-x-2 top-1/2 h-[1px] bg-cyan-400/15" />
-        <span className="absolute inset-y-2 left-1/2 w-[1px] bg-cyan-400/15" />
-        {/* Player craft fixed at center */}
-        <span className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_6px_#ffffff]" />
+        {/* Concentric range rings & crisp tactical crosshair */}
+        <span className="absolute left-1/2 top-1/2 h-[66%] w-[66%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#22c55e]/35" />
+        <span className="absolute left-1/2 top-1/2 h-[34%] w-[34%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#22c55e]/25" />
+        <span className="absolute inset-x-2 top-1/2 h-[1px] bg-[#22c55e]/40" />
+        <span className="absolute inset-y-2 left-1/2 w-[1px] bg-[#22c55e]/40" />
 
-        {/* 10 Celestial Blips */}
+        {/* Player craft fixed at center */}
+        <span
+          className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#4ade80]"
+          style={{ boxShadow: '0 0 8px #4ade80' }}
+        />
+
+        {/* 10 Celestial Blips (100% green tactical palette) */}
         {celestialBodiesData.map((body) => (
           <span
             key={body.id}
             ref={(el) => {
               hudRefs.current.radarDots[body.id] = el;
             }}
-            className="absolute left-1/2 top-1/2 -ml-[2.5px] -mt-[2.5px] h-[5px] w-[5px] rounded-full will-change-transform"
+            className={`absolute left-1/2 top-1/2 rounded-full will-change-transform ${
+              body.id === 'sun'
+                ? '-ml-[3.5px] -mt-[3.5px] h-[7px] w-[7px] bg-[#4ade80]'
+                : '-ml-[2.5px] -mt-[2.5px] h-[5px] w-[5px] bg-[#22c55e]'
+            }`}
             style={{
-              backgroundColor: body.id === 'sun' ? '#fbbf24' : body.primaryColor,
+              boxShadow: body.id === 'sun' ? '0 0 6px #4ade80' : '0 0 4px rgba(34, 197, 94, 0.75)',
               transform: 'translate3d(0px, 0px, 0)',
             }}
           />
@@ -115,8 +136,11 @@ export function FlightFighterHud({
           ref={(el) => {
             hudRefs.current.radarDots.voyager = el;
           }}
-          className="absolute left-1/2 top-1/2 -ml-[2.5px] -mt-[2.5px] h-[5px] w-[5px] rounded-full bg-emerald-400 will-change-transform"
-          style={{ transform: 'translate3d(0px, 0px, 0)' }}
+          className="absolute left-1/2 top-1/2 -ml-[2.5px] -mt-[2.5px] h-[5px] w-[5px] rounded-full bg-[#4ade80] will-change-transform"
+          style={{
+            boxShadow: '0 0 5px #4ade80',
+            transform: 'translate3d(0px, 0px, 0)',
+          }}
         />
       </div>
 

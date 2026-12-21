@@ -144,6 +144,7 @@ export function App() {
   const cinemaTimerRef = useRef<number | null>(null);
   const heroExitTimerRef = useRef<number | null>(null);
   const unlockedAchievementsRef = useRef<Set<string>>(new Set());
+  const lastShipWheelSwitchRef = useRef(0);
   const cameraRigRef = useRef<CameraRigHandle>(null);
   const flightHudRefs = useRef<FlightHudDomRefs>({
     speedText: null,
@@ -687,6 +688,10 @@ export function App() {
           event.code === 'ArrowDown' ||
           event.code === 'ArrowLeft' ||
           event.code === 'ArrowRight' ||
+          event.code === 'ShiftLeft' ||
+          event.code === 'ShiftRight' ||
+          event.code === 'ControlLeft' ||
+          event.code === 'ControlRight' ||
           event.code === 'Space')
       ) {
         setIsAutoTourActive(false);
@@ -696,6 +701,32 @@ export function App() {
     window.addEventListener('keydown', onGlobalKeyDown);
     return () => window.removeEventListener('keydown', onGlobalKeyDown);
   }, [handleToggleCinema, hasEnteredUniverse, isAutoTourActive, isFlightMode, showHero]);
+
+  // Switch active 3D ship via mouse wheel in Flight Mode (~250ms throttle, disabled while any panel/modal/terminal is open)
+  useEffect(() => {
+    if (!hasEnteredUniverse || showHero || !isFlightMode) return;
+    if (activePanel !== null || isTerminalOpen || isRecruiterOpen) return;
+
+    const onWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) < 1) return;
+      const now = performance.now();
+      if (now - lastShipWheelSwitchRef.current < 250) return;
+      lastShipWheelSwitchRef.current = now;
+
+      const direction = event.deltaY > 0 ? 1 : -1;
+      setSelectedShipId((prevId) => {
+        const currentIndex = shipsData.findIndex((ship) => ship.id === prevId);
+        const safeIndex = currentIndex >= 0 ? currentIndex : 0;
+        const nextIndex = (safeIndex + direction + shipsData.length) % shipsData.length;
+        const nextShip = shipsData[nextIndex] ?? shipsData[0]!;
+        persistShipId(nextShip.id);
+        return nextShip.id;
+      });
+    };
+
+    window.addEventListener('wheel', onWheel, { passive: true });
+    return () => window.removeEventListener('wheel', onWheel);
+  }, [activePanel, hasEnteredUniverse, isFlightMode, isRecruiterOpen, isTerminalOpen, showHero]);
 
   const effectiveWebgl = perf.webglSupported ? webglVersion : '2D';
   const nearestFlightBodyConfig = flightNearestBody
@@ -895,7 +926,7 @@ export function App() {
                       <div
                         data-ui="true"
                         onPointerDown={(e) => e.stopPropagation()}
-                        onWheel={(e) => e.stopPropagation()}
+                        onWheel={!isFlightMode ? (e) => e.stopPropagation() : undefined}
                         className="fixed left-1/2 top-[64px] -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-xl border border-white/12 bg-[#080d1a]/88 px-2.5 py-1 text-[10px] font-mono text-slate-200"
                       >
                         {/* 3D Ship Model Selector Dropdown */}
@@ -1161,14 +1192,13 @@ export function App() {
                       <div
                         data-ui="true"
                         onPointerDown={(e) => e.stopPropagation()}
-                        onWheel={(e) => e.stopPropagation()}
-                        className="fixed bottom-4 left-3 sm:left-6 z-20 flex max-w-[390px] items-center gap-2 rounded-xl px-3 py-1.5 hud-glass text-[10px] leading-snug text-slate-200"
+                        className="fixed bottom-4 left-3 sm:left-6 z-20 flex max-w-[430px] items-center gap-2 rounded-xl px-3 py-1.5 hud-glass text-[10px] leading-snug text-slate-200"
                       >
                         <Rocket className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                         <span>
                           {locale === 'pt'
-                            ? 'WASD Mover • Espaço/Ctrl Pitch • Q/E Roll • Shift Boost • Clique Laser • C Cam • H Cinema • X Raio-X • ~ Dev'
-                            : 'WASD Move • Space/Ctrl Pitch • Q/E Roll • Shift Boost • Click Laser • C Cam • H Cinema • X X-Ray • ~ Dev'}
+                            ? 'W/A/S/D Voar • Espaço/Ctrl Pitch • Q/E Roll • Shift Boost • Scroll Nave • Clique Laser • C Cam • ~ Dev'
+                            : 'W/A/S/D Fly • Space/Ctrl Pitch • Q/E Roll • Shift Boost • Scroll Ship • Click Laser • C Cam • ~ Dev'}
                         </span>
                       </div>
                     )}

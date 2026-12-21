@@ -67,8 +67,34 @@
   animation: toastSlideIn 0.22s ease-out forwards;
 }
 
+@keyframes radarLinearPulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.05);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+.animate-radar-pulse {
+  animation: radarLinearPulse 2.4s linear infinite;
+  will-change: transform, opacity;
+}
+
+.animate-radar-pulse-delayed {
+  animation: radarLinearPulse 2.4s linear 1.2s infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-toast-in {
     animation: none;
+  }
+  .animate-radar-pulse,
+  .animate-radar-pulse-delayed {
+    animation: none;
+    opacity: 0;
   }
 }
