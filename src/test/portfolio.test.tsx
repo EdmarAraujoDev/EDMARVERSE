@@ -39,6 +39,7 @@ import { normalizeShipGroup } from '../lib/shipLoader';
 import { timelineData } from '../data/timeline';
 import {
   computeCommunityStarPositionInto,
+  createSafeSupabaseClient,
   normalizeProfileUrl,
   PROFILE_URL_REGEX,
 } from '../services/communityStars';
@@ -810,6 +811,21 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
       if (prevTouchPoints) {
         Object.defineProperty(navigator, 'maxTouchPoints', prevTouchPoints);
       }
+    }
+  });
+
+  it('guards Supabase client initialization against missing, whitespace, or invalid URLs', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(createSafeSupabaseClient(undefined, undefined)).toBeNull();
+      expect(createSafeSupabaseClient('   ', 'anon-key')).toBeNull();
+      expect(createSafeSupabaseClient('[https://example.supabase.co]', 'anon-key')).toBeNull();
+      expect(createSafeSupabaseClient('ftp://example.supabase.co', 'anon-key')).toBeNull();
+      expect(createSafeSupabaseClient('https://example.supabase.co', '   ')).toBeNull();
+      const valid = createSafeSupabaseClient('  https://example.supabase.co  ', '  anon-key  ');
+      expect(valid).not.toBeNull();
+    } finally {
+      warnSpy.mockRestore();
     }
   });
 });

@@ -39,14 +39,51 @@ export interface CommunityStar {
   created_at: string;
 }
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-
 export const PROFILE_URL_REGEX =
   /^https:\/\/(github\.com\/[A-Za-z0-9-]+|(www\.)?linkedin\.com\/in\/[A-Za-z0-9\-_%]+)$/;
 
-const supabase: SupabaseClient | null =
-  SUPABASE_URL && SUPABASE_ANON_KEY ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+function isValidSupabaseHttpUrl(value: string): boolean {
+  if (!value.startsWith('http://') && !value.startsWith('https://')) {
+    return false;
+  }
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Safely creates a Supabase client only when VITE_SUPABASE_URL is a valid HTTP(S) URL
+ * and VITE_SUPABASE_ANON_KEY is non-empty, preventing module-load crashes in production.
+ */
+export function createSafeSupabaseClient(
+  rawUrl?: string,
+  rawKey?: string,
+): SupabaseClient | null {
+  const url = rawUrl?.trim() ?? '';
+  const key = rawKey?.trim() ?? '';
+
+  if (!url || !key || !isValidSupabaseHttpUrl(url)) {
+    console.warn(
+      '[Digital Universe 2.0] Supabase client disabled: missing or invalid VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY.',
+    );
+    return null;
+  }
+
+  try {
+    return createClient(url, key);
+  } catch {
+    console.warn('[Digital Universe 2.0] Failed to initialize Supabase client safely.');
+    return null;
+  }
+}
+
+export const supabase: SupabaseClient | null = createSafeSupabaseClient(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_ANON_KEY,
+);
 
 /**
  * Strips whitespace, tracking query params (?utm_source=...), and trailing slashes,
