@@ -94,13 +94,19 @@ export function useUniversePerformance(): UniversePerformanceProfile {
       setIsPageVisible(document.visibilityState !== 'hidden');
     };
 
+    const onPageShowRestore = () => {
+      setIsPageVisible(true);
+    };
+
     window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('pageshow', onPageShowRestore, { passive: true });
     coarseMedia.addEventListener('change', onCoarseChange);
     motionMedia.addEventListener('change', onMotionChange);
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('pageshow', onPageShowRestore);
       coarseMedia.removeEventListener('change', onCoarseChange);
       motionMedia.removeEventListener('change', onMotionChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);

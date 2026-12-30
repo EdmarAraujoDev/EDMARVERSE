@@ -185,34 +185,35 @@ const INNER_ORBIT_IDS = new Set<CelestialBodyId>(['mercury', 'venus', 'earth', '
  */
 function CanvasLifecycleController({
   perf,
-  isPaused,
   onContextLostPermanent,
 }: {
   perf: UniversePerformanceProfile;
-  isPaused: boolean;
   onContextLostPermanent: () => void;
 }) {
-  const { gl, scene, camera, invalidate } = useThree();
+  const { gl, scene, camera, setSize, invalidate } = useThree();
   const contextLossTimerRef = useRef<number | null>(null);
+  const onLostRef = useRef(onContextLostPermanent);
+  onLostRef.current = onContextLostPermanent;
 
   useEffect(() => {
     const domEl = gl.domElement;
 
-    const syncViewportAndRender = () => {
+    const syncViewport = () => {
       const width = Math.max(1, window.innerWidth);
       const height = Math.max(1, window.innerHeight);
       gl.shadowMap.enabled = false;
       gl.setPixelRatio(perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
-      gl.toneMappingExposure = perf.isMobile ? 1.24 : 1.12;
-      gl.setSize(width, height, false);
+      gl.toneMappingExposure = perf.isMobile ? 1.22 : 1.12;
+      setSize(width, height);
       if (camera instanceof THREE.PerspectiveCamera) {
+        camera.near = 0.1;
+        camera.far = 260;
         const nextAspect = width / height;
         if (Math.abs(camera.aspect - nextAspect) > 0.001) {
           camera.aspect = nextAspect;
-          camera.updateProjectionMatrix();
         }
+        camera.updateProjectionMatrix();
       }
-      gl.render(scene, camera);
       invalidate();
     };
 
@@ -221,10 +222,10 @@ function CanvasLifecycleController({
       if (contextLossTimerRef.current !== null) {
         window.clearTimeout(contextLossTimerRef.current);
       }
-      // If mobile OS fails to restore WebGL after 3s, cleanly activate the 2D fallback UI
+      // Activate 2D fallback only if WebGL does not restore after 4s
       contextLossTimerRef.current = window.setTimeout(() => {
-        onContextLostPermanent();
-      }, 3000);
+        onLostRef.current();
+      }, 4000);
     };
 
     const handleContextRestored = () => {
@@ -232,12 +233,13 @@ function CanvasLifecycleController({
         window.clearTimeout(contextLossTimerRef.current);
         contextLossTimerRef.current = null;
       }
-      syncViewportAndRender();
+      syncViewport();
+      gl.render(scene, camera);
     };
 
-    syncViewportAndRender();
-    window.addEventListener('resize', syncViewportAndRender, { passive: true });
-    window.addEventListener('orientationchange', syncViewportAndRender, { passive: true });
+    syncViewport();
+    window.addEventListener('resize', syncViewport, { passive: true });
+    window.addEventListener('orientationchange', syncViewport, { passive: true });
     domEl.addEventListener('webglcontextlost', handleContextLost);
     domEl.addEventListener('webglcontextrestored', handleContextRestored);
 
@@ -245,28 +247,18 @@ function CanvasLifecycleController({
       if (contextLossTimerRef.current !== null) {
         window.clearTimeout(contextLossTimerRef.current);
       }
-      window.removeEventListener('resize', syncViewportAndRender);
-      window.removeEventListener('orientationchange', syncViewportAndRender);
+      window.removeEventListener('resize', syncViewport);
+      window.removeEventListener('orientationchange', syncViewport);
       domEl.removeEventListener('webglcontextlost', handleContextLost);
       domEl.removeEventListener('webglcontextrestored', handleContextRestored);
     };
-  }, [
-    camera,
-    gl,
-    invalidate,
-    onContextLostPermanent,
-    perf.isMobile,
-    perf.maxPixelRatio,
-    perf.qualityMode,
-    scene,
-  ]);
+  }, [camera, gl, invalidate, perf.isMobile, perf.maxPixelRatio, perf.qualityMode, scene, setSize]);
 
   useEffect(() => {
-    if (!isPaused && perf.isPageVisible) {
-      gl.render(scene, camera);
+    if (perf.isPageVisible) {
       invalidate();
     }
-  }, [camera, gl, invalidate, isPaused, perf.isPageVisible, scene]);
+  }, [invalidate, perf.isPageVisible]);
 
   return null;
 }
@@ -333,7 +325,7 @@ function SolarSystemStage({
 
   useEffect(() => {
     gl.setPixelRatio(perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
-    gl.toneMappingExposure = perf.isMobile ? 1.24 : 1.12;
+    gl.toneMappingExposure = perf.isMobile ? 1.22 : 1.12;
   }, [gl, perf.isMobile, perf.maxPixelRatio, perf.qualityMode]);
 
   useEffect(() => {
@@ -1076,12 +1068,9 @@ export function SolarSystemCanvas({
   const isAnimating =
     perf.isPageVisible && !perf.prefersReducedMotion && !isOrbitPaused && !isPaused;
 
-  const bgColorArgs = useMemo<[string]>(
-    () => [perf.isMobile ? '#030712' : '#040c1f'],
-    [perf.isMobile],
-  );
+  const bgColorArgs = useMemo<[string]>(() => ['#070d1f'], []);
   const fogArgs = useMemo<[string, number]>(
-    () => [perf.isMobile ? '#030712' : '#040c1f', perf.isMobile ? 0.0028 : 0.0038],
+    () => ['#070d1f', perf.isMobile ? 0.0026 : 0.0036],
     [perf.isMobile],
   );
   const initialCameraConfig = useMemo(
@@ -1101,12 +1090,16 @@ export function SolarSystemCanvas({
     () => ({
       alpha: false,
       antialias: perf.antialias,
-      powerPreference: (perf.isMobile ? 'default' : 'high-performance') as WebGLPowerPreference,
+      powerPreference: 'default' as WebGLPowerPreference,
       toneMapping: THREE.ACESFilmicToneMapping,
-      toneMappingExposure: perf.isMobile ? 1.24 : 1.12,
+      toneMappingExposure: perf.isMobile ? 1.22 : 1.12,
     }),
     [perf.antialias, perf.isMobile],
   );
+
+  const handlePermanentContextLoss = useCallback(() => {
+    setHasUnrecoverableContextLoss(true);
+  }, []);
 
   if (!perf.webglSupported || hasUnrecoverableContextLoss) {
     return <>{fallback}</>;
@@ -1122,42 +1115,42 @@ export function SolarSystemCanvas({
         <Canvas
           dpr={perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.dpr}
           shadows={false}
-          frameloop={perf.isPageVisible && !isPaused ? 'always' : 'demand'}
+          frameloop={perf.isPageVisible ? 'always' : 'demand'}
           camera={initialCameraConfig}
           gl={initialGlConfig}
-          onCreated={({ gl, camera, scene, invalidate }) => {
+          onCreated={({ gl, camera, scene, setSize }) => {
             gl.shadowMap.enabled = false;
             gl.setPixelRatio(perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
-            gl.toneMappingExposure = perf.isMobile ? 1.24 : 1.12;
+            gl.toneMappingExposure = perf.isMobile ? 1.22 : 1.12;
             const w = Math.max(1, window.innerWidth);
             const h = Math.max(1, window.innerHeight);
-            gl.setSize(w, h, false);
+            setSize(w, h);
             if (camera instanceof THREE.PerspectiveCamera) {
+              camera.near = 0.1;
+              camera.far = 260;
               camera.aspect = w / h;
               camera.updateProjectionMatrix();
             }
             gl.render(scene, camera);
-            invalidate();
             onWebglContextDetected?.(gl.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL');
           }}
         >
           <CanvasLifecycleController
             perf={perf}
-            isPaused={isPaused}
-            onContextLostPermanent={() => setHasUnrecoverableContextLoss(true)}
+            onContextLostPermanent={handlePermanentContextLoss}
           />
 
           <color attach="background" args={bgColorArgs} />
           <fogExp2 attach="fog" args={fogArgs} />
 
           <ambientLight
-            intensity={perf.isMobile ? 0.92 : 0.26}
+            intensity={perf.isMobile ? 0.9 : 0.34}
             color={perf.isMobile ? '#e2e8f0' : '#cbd5e1'}
           />
           <hemisphereLight
             color="#dbeafe"
             groundColor="#1e293b"
-            intensity={perf.isMobile ? 0.78 : 0.12}
+            intensity={perf.isMobile ? 0.75 : 0.18}
           />
           <directionalLight
             position={[-22, 16, -14]}

@@ -12,12 +12,7 @@ export function isWebGLAvailable(): boolean {
       canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: false }) ||
       canvas.getContext('webgl', { failIfMajorPerformanceCaveat: false }) ||
       canvas.getContext('experimental-webgl');
-    if (!context) return false;
-    // Release the temporary probe context immediately so mobile WebGL context slots are preserved
-    if ('getExtension' in context && typeof context.getExtension === 'function') {
-      context.getExtension('WEBGL_lose_context')?.loseContext();
-    }
-    return true;
+    return Boolean(context);
   } catch {
     return false;
   }

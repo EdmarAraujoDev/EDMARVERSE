@@ -11,10 +11,10 @@ interface CosmicEnvironmentProps {
 }
 
 const COSMIC_BACKGROUND_URL = '/assets/cosmic-background.jpg';
-const _nearSunBg = new THREE.Color('#040c1f');
-const _deepSpaceBg = new THREE.Color('#010206');
-const _mobileNearSunBg = new THREE.Color('#050c1f');
-const _mobileDeepSpaceBg = new THREE.Color('#030712');
+const _nearSunBg = new THREE.Color('#070d1f');
+const _deepSpaceBg = new THREE.Color('#030712');
+const _mobileNearSunBg = new THREE.Color('#070d1f');
+const _mobileDeepSpaceBg = new THREE.Color('#040917');
 const BG_MIN_DIST = 7;
 const BG_MAX_DIST = 46;
 
@@ -113,8 +113,8 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
 
   // Initialize scene.background once as a reusable THREE.Color instance
   useEffect(() => {
-    scene.background = new THREE.Color(isMobile ? '#030712' : '#040c1f');
-  }, [isMobile, scene]);
+    scene.background = new THREE.Color('#070d1f');
+  }, [scene]);
 
   // Load cosmic-background.jpg asynchronously with SRGBColorSpace and dispose cleanly on unmount
   useEffect(() => {
@@ -263,7 +263,7 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
       }
     }
     if (skyMatRef.current) {
-      const baseOpacity = isMobile ? 0.34 : 0.36;
+      const baseOpacity = isMobile ? 0.28 : 0.34;
       const depthFade = isMobile ? 0.72 : 0.85;
       skyMatRef.current.opacity = skyTexture ? baseOpacity * (1 - spaceDepthT * depthFade) : 0;
     }
