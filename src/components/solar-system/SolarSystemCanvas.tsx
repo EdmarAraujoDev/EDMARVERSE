@@ -241,7 +241,7 @@ function SolarSystemStage({
 
   useEffect(() => {
     gl.setPixelRatio(perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
-    gl.toneMappingExposure = perf.isMobile ? 1.35 : 1.12;
+    gl.toneMappingExposure = perf.isMobile ? 1.24 : 1.12;
   }, [gl, perf.isMobile, perf.maxPixelRatio, perf.qualityMode]);
 
   useEffect(() => {
@@ -1008,26 +1008,30 @@ export function SolarSystemCanvas({
             antialias: perf.antialias,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: perf.isMobile ? 1.35 : 1.12,
+            toneMappingExposure: perf.isMobile ? 1.24 : 1.12,
           }}
           onCreated={({ gl }) => {
             gl.shadowMap.enabled = false;
             gl.setPixelRatio(perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
-            gl.toneMappingExposure = perf.isMobile ? 1.35 : 1.12;
+            gl.toneMappingExposure = perf.isMobile ? 1.24 : 1.12;
             onWebglContextDetected?.(gl.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL');
           }}
         >
-          <color attach="background" args={[perf.isMobile ? '#070d1f' : '#040c1f']} />
+          <color attach="background" args={[perf.isMobile ? '#030712' : '#040c1f']} />
           <fogExp2
             attach="fog"
-            args={[perf.isMobile ? '#070d1f' : '#040c1f', perf.isMobile ? 0.0024 : 0.0038]}
+            args={[perf.isMobile ? '#030712' : '#040c1f', perf.isMobile ? 0.0028 : 0.0038]}
           />
 
           <ambientLight
-            intensity={perf.isMobile ? 0.95 : 0.26}
+            intensity={perf.isMobile ? 0.92 : 0.26}
             color={perf.isMobile ? '#e2e8f0' : '#cbd5e1'}
           />
-          <hemisphereLight args={['#93c5fd', '#1e293b', perf.isMobile ? 0.85 : 0.12]} />
+          <hemisphereLight
+            color="#dbeafe"
+            groundColor="#1e293b"
+            intensity={perf.isMobile ? 0.78 : 0.12}
+          />
           <directionalLight
             position={[-22, 16, -14]}
             intensity={perf.isMobile ? 1.15 : 0.95}
