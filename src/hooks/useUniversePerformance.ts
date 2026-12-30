@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { isWebGLAvailable } from '../lib/webgl';
+
+const DPR_FIXED_ONE: [number, number] = [1, 1];
+const DPR_STANDARD: [number, number] = [1, 1.5];
 
 export type QualityMode = 'high' | 'light';
 
@@ -114,6 +117,12 @@ export function useUniversePerformance(): UniversePerformanceProfile {
   const maxPixelRatio = isMobile || isLightMode ? 1 : Math.min(rawDeviceDpr, 1.5);
   const antialias = !isMobile && !isLowPower && !isLightMode && rawDeviceDpr <= 1.5;
 
+  const dprTuple = useMemo<[number, number]>(() => {
+    if (maxPixelRatio <= 1) return DPR_FIXED_ONE;
+    if (maxPixelRatio === 1.5) return DPR_STANDARD;
+    return [1, maxPixelRatio];
+  }, [maxPixelRatio]);
+
   const toggleQualityMode = () => {
     setQualityMode((prev) => (prev === 'high' ? 'light' : 'high'));
   };
@@ -130,7 +139,7 @@ export function useUniversePerformance(): UniversePerformanceProfile {
     prefersReducedMotion,
     isPageVisible,
     webglSupported,
-    dpr: isMobile || isLightMode ? [1, 1] : [1, maxPixelRatio],
+    dpr: dprTuple,
     maxPixelRatio,
     antialias,
     starCount: isLightMode ? 240 : isMobile ? 480 : isLowPower ? 720 : isTablet ? 900 : 1150,

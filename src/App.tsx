@@ -842,7 +842,7 @@ export function App() {
     : undefined;
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#030712] text-slate-100">
+    <div className="relative h-screen h-[100dvh] w-screen overflow-hidden bg-[#030712] text-slate-100">
       <HeroLanding
         isVisible={showHero}
         locale={locale}

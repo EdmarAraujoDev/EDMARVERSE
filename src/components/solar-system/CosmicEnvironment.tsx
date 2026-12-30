@@ -158,6 +158,10 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
     }
   }, []);
 
+  const skyGeo = useMemo(
+    () => new THREE.SphereGeometry(128, isMobile ? 16 : 24, isMobile ? 12 : 18),
+    [isMobile],
+  );
   const starGeo = useMemo(() => buildTwinklingStarGeometry(starCount, 46, 114, 11), [starCount]);
 
   const starUniforms = useMemo(
@@ -230,12 +234,13 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
 
   useEffect(() => {
     return () => {
+      skyGeo.dispose();
       starGeo.dispose();
       starShaderMat.dispose();
       asteroidGeo.dispose();
       asteroidMat.dispose();
     };
-  }, [starGeo, starShaderMat, asteroidGeo, asteroidMat]);
+  }, [skyGeo, starGeo, starShaderMat, asteroidGeo, asteroidMat]);
 
   useFrame((state, rawDelta) => {
     starUniforms.uPixelRatio.value = Math.min(gl.getPixelRatio(), 2);
@@ -275,9 +280,13 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
 
   return (
     <group>
-      {/* Darker Deep Spatial Blue Skybox Dome blended over dynamic #040c1f -> #010206 background */}
-      <mesh ref={skyMeshRef} rotation={[0.08, -0.45, 0]} frustumCulled={false}>
-        <sphereGeometry args={isMobile ? [128, 16, 12] : [128, 24, 18]} />
+      {/* Darker Deep Spatial Blue Skybox Dome blended over dynamic background */}
+      <mesh
+        ref={skyMeshRef}
+        geometry={skyGeo}
+        rotation={[0.08, -0.45, 0]}
+        frustumCulled={false}
+      >
         <meshBasicMaterial
           ref={skyMatRef}
           map={skyTexture ?? undefined}
@@ -293,8 +302,10 @@ export const CosmicEnvironment = memo(function CosmicEnvironment({
       {/* Single-Draw-Call GPU Twinkling Micro-Starfield (zero per-frame CPU array updates) */}
       <points ref={farStarsRef} geometry={starGeo} material={starShaderMat} frustumCulled={false} />
 
-      {/* Single-Draw-Call Instanced Asteroid Belt */}
-      <instancedMesh ref={asteroidsRef} args={[asteroidGeo, asteroidMat, asteroidSeeds.length]} />
+      {/* Single-Draw-Call Instanced Asteroid Belt (skipped safely when count is 0) */}
+      {asteroidSeeds.length > 0 && (
+        <instancedMesh ref={asteroidsRef} args={[asteroidGeo, asteroidMat, asteroidSeeds.length]} />
+      )}
     </group>
   );
 });

@@ -179,6 +179,98 @@ interface SolarSystemStageProps {
 
 const INNER_ORBIT_IDS = new Set<CelestialBodyId>(['mercury', 'venus', 'earth', 'mars']);
 
+/**
+ * Ensures explicit canvas sizing, camera aspect ratio synchronization, direct fallback
+ * WebGL rendering on mount/resize/unpause, and mobile WebGL context loss recovery.
+ */
+function CanvasLifecycleController({
+  perf,
+  isPaused,
+  onContextLostPermanent,
+}: {
+  perf: UniversePerformanceProfile;
+  isPaused: boolean;
+  onContextLostPermanent: () => void;
+}) {
+  const { gl, scene, camera, invalidate } = useThree();
+  const contextLossTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const domEl = gl.domElement;
+
+    const syncViewportAndRender = () => {
+      const width = Math.max(1, window.innerWidth);
+      const height = Math.max(1, window.innerHeight);
+      gl.shadowMap.enabled = false;
+      gl.setPixelRatio(perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
+      gl.toneMappingExposure = perf.isMobile ? 1.24 : 1.12;
+      gl.setSize(width, height, false);
+      if (camera instanceof THREE.PerspectiveCamera) {
+        const nextAspect = width / height;
+        if (Math.abs(camera.aspect - nextAspect) > 0.001) {
+          camera.aspect = nextAspect;
+          camera.updateProjectionMatrix();
+        }
+      }
+      gl.render(scene, camera);
+      invalidate();
+    };
+
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
+      if (contextLossTimerRef.current !== null) {
+        window.clearTimeout(contextLossTimerRef.current);
+      }
+      // If mobile OS fails to restore WebGL after 3s, cleanly activate the 2D fallback UI
+      contextLossTimerRef.current = window.setTimeout(() => {
+        onContextLostPermanent();
+      }, 3000);
+    };
+
+    const handleContextRestored = () => {
+      if (contextLossTimerRef.current !== null) {
+        window.clearTimeout(contextLossTimerRef.current);
+        contextLossTimerRef.current = null;
+      }
+      syncViewportAndRender();
+    };
+
+    syncViewportAndRender();
+    window.addEventListener('resize', syncViewportAndRender, { passive: true });
+    window.addEventListener('orientationchange', syncViewportAndRender, { passive: true });
+    domEl.addEventListener('webglcontextlost', handleContextLost);
+    domEl.addEventListener('webglcontextrestored', handleContextRestored);
+
+    return () => {
+      if (contextLossTimerRef.current !== null) {
+        window.clearTimeout(contextLossTimerRef.current);
+      }
+      window.removeEventListener('resize', syncViewportAndRender);
+      window.removeEventListener('orientationchange', syncViewportAndRender);
+      domEl.removeEventListener('webglcontextlost', handleContextLost);
+      domEl.removeEventListener('webglcontextrestored', handleContextRestored);
+    };
+  }, [
+    camera,
+    gl,
+    invalidate,
+    onContextLostPermanent,
+    perf.isMobile,
+    perf.maxPixelRatio,
+    perf.qualityMode,
+    scene,
+  ]);
+
+  useEffect(() => {
+    if (!isPaused && perf.isPageVisible) {
+      gl.render(scene, camera);
+      invalidate();
+    }
+  }, [camera, gl, invalidate, isPaused, perf.isPageVisible, scene]);
+
+  return null;
+}
+
 function isUiInteractionTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return Boolean(target.closest('[data-ui], a, button, [role="button"]'));
@@ -971,6 +1063,8 @@ export function SolarSystemCanvas({
   onExitFlight,
   fallback,
 }: SolarSystemCanvasProps) {
+  const [hasUnrecoverableContextLoss, setHasUnrecoverableContextLoss] = useState(false);
+
   useEffect(() => {
     return () => {
       disposeCachedTextures();
@@ -982,7 +1076,39 @@ export function SolarSystemCanvas({
   const isAnimating =
     perf.isPageVisible && !perf.prefersReducedMotion && !isOrbitPaused && !isPaused;
 
-  if (!perf.webglSupported) {
+  const bgColorArgs = useMemo<[string]>(
+    () => [perf.isMobile ? '#030712' : '#040c1f'],
+    [perf.isMobile],
+  );
+  const fogArgs = useMemo<[string, number]>(
+    () => [perf.isMobile ? '#030712' : '#040c1f', perf.isMobile ? 0.0028 : 0.0038],
+    [perf.isMobile],
+  );
+  const initialCameraConfig = useMemo(
+    () => ({
+      position: [0, perf.isMobile ? 14.5 : 11.8, perf.isMobile ? 42 : 36] as [
+        number,
+        number,
+        number,
+      ],
+      fov: perf.isMobile ? 54 : 46,
+      near: 0.1,
+      far: 260,
+    }),
+    [perf.isMobile],
+  );
+  const initialGlConfig = useMemo(
+    () => ({
+      alpha: false,
+      antialias: perf.antialias,
+      powerPreference: (perf.isMobile ? 'default' : 'high-performance') as WebGLPowerPreference,
+      toneMapping: THREE.ACESFilmicToneMapping,
+      toneMappingExposure: perf.isMobile ? 1.24 : 1.12,
+    }),
+    [perf.antialias, perf.isMobile],
+  );
+
+  if (!perf.webglSupported || hasUnrecoverableContextLoss) {
     return <>{fallback}</>;
   }
 
@@ -997,31 +1123,32 @@ export function SolarSystemCanvas({
           dpr={perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.dpr}
           shadows={false}
           frameloop={perf.isPageVisible && !isPaused ? 'always' : 'demand'}
-          camera={{
-            position: [0, perf.isMobile ? 14.5 : 11.8, perf.isMobile ? 42 : 36],
-            fov: perf.isMobile ? 54 : 46,
-            near: 0.1,
-            far: 260,
-          }}
-          gl={{
-            alpha: false,
-            antialias: perf.antialias,
-            powerPreference: 'high-performance',
-            toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: perf.isMobile ? 1.24 : 1.12,
-          }}
-          onCreated={({ gl }) => {
+          camera={initialCameraConfig}
+          gl={initialGlConfig}
+          onCreated={({ gl, camera, scene, invalidate }) => {
             gl.shadowMap.enabled = false;
             gl.setPixelRatio(perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
             gl.toneMappingExposure = perf.isMobile ? 1.24 : 1.12;
+            const w = Math.max(1, window.innerWidth);
+            const h = Math.max(1, window.innerHeight);
+            gl.setSize(w, h, false);
+            if (camera instanceof THREE.PerspectiveCamera) {
+              camera.aspect = w / h;
+              camera.updateProjectionMatrix();
+            }
+            gl.render(scene, camera);
+            invalidate();
             onWebglContextDetected?.(gl.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL');
           }}
         >
-          <color attach="background" args={[perf.isMobile ? '#030712' : '#040c1f']} />
-          <fogExp2
-            attach="fog"
-            args={[perf.isMobile ? '#030712' : '#040c1f', perf.isMobile ? 0.0028 : 0.0038]}
+          <CanvasLifecycleController
+            perf={perf}
+            isPaused={isPaused}
+            onContextLostPermanent={() => setHasUnrecoverableContextLoss(true)}
           />
+
+          <color attach="background" args={bgColorArgs} />
+          <fogExp2 attach="fog" args={fogArgs} />
 
           <ambientLight
             intensity={perf.isMobile ? 0.92 : 0.26}
@@ -1043,15 +1170,15 @@ export function SolarSystemCanvas({
             color="#a855f7"
           />
 
-          <Suspense fallback={null}>
-            <CosmicEnvironment
-              starCount={perf.starCount}
-              asteroidCount={perf.asteroidCount}
-              isAnimating={isAnimating}
-              isMobile={perf.isMobile}
-              isLightQuality={perf.qualityMode === 'light'}
-            />
+          <CosmicEnvironment
+            starCount={perf.starCount}
+            asteroidCount={perf.asteroidCount}
+            isAnimating={isAnimating}
+            isMobile={perf.isMobile}
+            isLightQuality={perf.qualityMode === 'light'}
+          />
 
+          <Suspense fallback={null}>
             <SolarSystemStage
               locale={locale}
               perf={perf}
