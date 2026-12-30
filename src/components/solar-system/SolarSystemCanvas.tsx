@@ -922,10 +922,12 @@ function SolarSystemStage({
 
   return (
     <>
-      {/* Single-Draw-Call Consolidated Elliptical Orbits for all 8 Planets */}
-      <lineSegments geometry={consolidatedOrbitsGeo} raycast={() => null}>
-        <lineBasicMaterial vertexColors transparent opacity={0.32} />
-      </lineSegments>
+      {/* Dedicated Orbits Group (hidden in Flight Mode with zero geometry re-creation) */}
+      <group name="orbitsGroup" visible={!isFlightMode}>
+        <lineSegments geometry={consolidatedOrbitsGeo} raycast={() => null}>
+          <lineBasicMaterial vertexColors transparent opacity={0.32} />
+        </lineSegments>
+      </group>
 
       <Sun
         asset={models.sun}
@@ -952,6 +954,7 @@ function SolarSystemStage({
           isHovered={hoveredBody === body.id && !isDetailDrawerOpen}
           isMobile={perf.isMobile}
           isWireframeMode={isWireframeMode}
+          showOrbitRing={!isFlightMode}
           hitboxGeometry={proxyHitboxGeo}
           hitboxMaterial={proxyHitboxMat}
           onRegisterHitbox={handleRegisterHitbox}

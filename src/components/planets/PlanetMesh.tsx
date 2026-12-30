@@ -25,6 +25,7 @@ interface PlanetMeshProps {
   isHovered: boolean;
   isMobile: boolean;
   isWireframeMode?: boolean;
+  showOrbitRing?: boolean;
   hitboxGeometry: THREE.BufferGeometry;
   hitboxMaterial: THREE.Material;
   onRegisterHitbox: (id: CelestialBodyId, mesh: THREE.Mesh | null) => void;
@@ -40,6 +41,7 @@ export const PlanetMesh = memo(function PlanetMesh({
   isHovered,
   isMobile,
   isWireframeMode = false,
+  showOrbitRing = true,
   hitboxGeometry,
   hitboxMaterial,
   onRegisterHitbox,
@@ -134,6 +136,7 @@ export const PlanetMesh = memo(function PlanetMesh({
           ref={(el) => {
             handleEntry.moonOrbitRing = el;
           }}
+          visible={showOrbitRing}
           geometry={moonOrbitGeometry}
           frustumCulled={false}
           raycast={() => null}
