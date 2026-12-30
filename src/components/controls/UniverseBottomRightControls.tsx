@@ -139,10 +139,10 @@ export function UniverseBottomRightControls({
         className="pointer-events-auto inline-flex min-h-[44px] sm:min-h-0 items-center gap-2.5 rounded-xl px-3 py-2 sm:py-1.5 text-xs sm:text-[11px] font-medium text-[#f8fafc] hud-glass-subtle hover:border-sky-400/40 hover:text-white transition-colors"
       >
         <Network className="h-3.5 w-3.5 text-[#cbd5e1]" />
-        <span className="hidden sm:inline">
+        <span className="hidden xl:inline">
           {locale === 'pt' ? 'Constelações de Conhecimento' : 'Knowledge Constellations'}
         </span>
-        <span className="sm:hidden">{locale === 'pt' ? 'Constelações' : 'Constellations'}</span>
+        <span className="xl:hidden">{locale === 'pt' ? 'Constelações' : 'Constellations'}</span>
         <span
           className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
             showConstellations ? 'bg-sky-500/80' : 'bg-white/20'

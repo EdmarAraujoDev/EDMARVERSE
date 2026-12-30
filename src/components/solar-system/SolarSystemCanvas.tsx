@@ -179,42 +179,74 @@ interface SolarSystemStageProps {
 
 const INNER_ORBIT_IDS = new Set<CelestialBodyId>(['mercury', 'venus', 'earth', 'mars']);
 
+function getResponsiveOverviewFov(width: number, height: number, isMobile: boolean): number {
+  if (width < height) {
+    return 62;
+  }
+  return isMobile ? 50 : 46;
+}
+
 /**
- * Ensures explicit canvas sizing, camera aspect ratio synchronization, direct fallback
- * WebGL rendering on mount/resize/unpause, and mobile WebGL context loss recovery.
+ * Synchronizes renderer drawing buffer, DPR, camera aspect & portrait/landscape FOV
+ * directly from the canvas container via ResizeObserver + orientationchange, and
+ * recovers cleanly from WebGL context loss.
  */
 function CanvasLifecycleController({
+  containerRef,
   perf,
+  isFlightMode,
   onContextLostPermanent,
 }: {
+  containerRef: RefObject<HTMLDivElement>;
   perf: UniversePerformanceProfile;
+  isFlightMode: boolean;
   onContextLostPermanent: () => void;
 }) {
   const { gl, scene, camera, setSize, invalidate } = useThree();
   const contextLossTimerRef = useRef<number | null>(null);
+  const orientationTimerRef = useRef<number | null>(null);
   const onLostRef = useRef(onContextLostPermanent);
   onLostRef.current = onContextLostPermanent;
 
   useEffect(() => {
     const domEl = gl.domElement;
+    const container = containerRef.current ?? domEl.parentElement;
 
     const syncViewport = () => {
-      const width = Math.max(1, window.innerWidth);
-      const height = Math.max(1, window.innerHeight);
+      const targetEl = containerRef.current ?? domEl.parentElement;
+      const width = Math.max(1, targetEl?.clientWidth || window.innerWidth);
+      const height = Math.max(1, targetEl?.clientHeight || window.innerHeight);
+
       gl.shadowMap.enabled = false;
-      gl.setPixelRatio(perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
+      const targetDpr =
+        perf.isMobile || perf.qualityMode === 'light'
+          ? 1
+          : Math.min(window.devicePixelRatio || 1, 1.5);
+      gl.setPixelRatio(targetDpr);
       gl.toneMappingExposure = perf.isMobile ? 1.22 : 1.12;
-      setSize(width, height);
+
       if (camera instanceof THREE.PerspectiveCamera) {
         camera.near = 0.1;
         camera.far = 260;
-        const nextAspect = width / height;
-        if (Math.abs(camera.aspect - nextAspect) > 0.001) {
-          camera.aspect = nextAspect;
+        camera.aspect = width / height;
+        if (!isFlightMode) {
+          camera.fov = getResponsiveOverviewFov(width, height, perf.isMobile);
         }
         camera.updateProjectionMatrix();
       }
+
+      setSize(width, height);
+      gl.setSize(width, height, false);
       invalidate();
+    };
+
+    const handleOrientationChange = () => {
+      syncViewport();
+      if (orientationTimerRef.current !== null) {
+        window.clearTimeout(orientationTimerRef.current);
+      }
+      // Mobile browsers sometimes settle dvh/clientHeight slightly after orientationchange fires
+      orientationTimerRef.current = window.setTimeout(syncViewport, 120);
     };
 
     const handleContextLost = (event: Event) => {
@@ -238,8 +270,17 @@ function CanvasLifecycleController({
     };
 
     syncViewport();
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (container && typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        syncViewport();
+      });
+      resizeObserver.observe(container);
+    }
+
     window.addEventListener('resize', syncViewport, { passive: true });
-    window.addEventListener('orientationchange', syncViewport, { passive: true });
+    window.addEventListener('orientationchange', handleOrientationChange, { passive: true });
     domEl.addEventListener('webglcontextlost', handleContextLost);
     domEl.addEventListener('webglcontextrestored', handleContextRestored);
 
@@ -247,12 +288,26 @@ function CanvasLifecycleController({
       if (contextLossTimerRef.current !== null) {
         window.clearTimeout(contextLossTimerRef.current);
       }
+      if (orientationTimerRef.current !== null) {
+        window.clearTimeout(orientationTimerRef.current);
+      }
+      resizeObserver?.disconnect();
       window.removeEventListener('resize', syncViewport);
-      window.removeEventListener('orientationchange', syncViewport);
+      window.removeEventListener('orientationchange', handleOrientationChange);
       domEl.removeEventListener('webglcontextlost', handleContextLost);
       domEl.removeEventListener('webglcontextrestored', handleContextRestored);
     };
-  }, [camera, gl, invalidate, perf.isMobile, perf.maxPixelRatio, perf.qualityMode, scene, setSize]);
+  }, [
+    camera,
+    containerRef,
+    gl,
+    invalidate,
+    isFlightMode,
+    perf.isMobile,
+    perf.qualityMode,
+    scene,
+    setSize,
+  ]);
 
   useEffect(() => {
     if (perf.isPageVisible) {
@@ -1056,6 +1111,7 @@ export function SolarSystemCanvas({
   fallback,
 }: SolarSystemCanvasProps) {
   const [hasUnrecoverableContextLoss, setHasUnrecoverableContextLoss] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
@@ -1073,19 +1129,20 @@ export function SolarSystemCanvas({
     () => ['#070d1f', perf.isMobile ? 0.0026 : 0.0036],
     [perf.isMobile],
   );
-  const initialCameraConfig = useMemo(
-    () => ({
+  const initialCameraConfig = useMemo(() => {
+    const w = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const h = typeof window !== 'undefined' ? window.innerHeight : 720;
+    return {
       position: [0, perf.isMobile ? 14.5 : 11.8, perf.isMobile ? 42 : 36] as [
         number,
         number,
         number,
       ],
-      fov: perf.isMobile ? 54 : 46,
+      fov: getResponsiveOverviewFov(w, h, perf.isMobile),
       near: 0.1,
       far: 260,
-    }),
-    [perf.isMobile],
-  );
+    };
+  }, [perf.isMobile]);
   const initialGlConfig = useMemo(
     () => ({
       alpha: false,
@@ -1108,7 +1165,8 @@ export function SolarSystemCanvas({
   return (
     <CanvasErrorBoundary fallback={fallback}>
       <div
-        className="absolute inset-0 z-0 isolate h-full w-full"
+        ref={containerRef}
+        className="absolute inset-0 z-0 isolate h-full w-full overflow-hidden"
         style={{ touchAction: isFlightMode ? 'none' : undefined }}
         aria-label="Interactive 3D Solar System"
       >
@@ -1118,25 +1176,35 @@ export function SolarSystemCanvas({
           frameloop={perf.isPageVisible ? 'always' : 'demand'}
           camera={initialCameraConfig}
           gl={initialGlConfig}
+          style={{ display: 'block', width: '100%', height: '100%' }}
           onCreated={({ gl, camera, scene, setSize }) => {
+            const targetEl = containerRef.current ?? gl.domElement.parentElement;
+            const w = Math.max(1, targetEl?.clientWidth || window.innerWidth);
+            const h = Math.max(1, targetEl?.clientHeight || window.innerHeight);
             gl.shadowMap.enabled = false;
-            gl.setPixelRatio(perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
+            gl.setPixelRatio(
+              perf.isMobile || perf.qualityMode === 'light'
+                ? 1
+                : Math.min(window.devicePixelRatio || 1, 1.5),
+            );
             gl.toneMappingExposure = perf.isMobile ? 1.22 : 1.12;
-            const w = Math.max(1, window.innerWidth);
-            const h = Math.max(1, window.innerHeight);
-            setSize(w, h);
             if (camera instanceof THREE.PerspectiveCamera) {
               camera.near = 0.1;
               camera.far = 260;
               camera.aspect = w / h;
+              camera.fov = getResponsiveOverviewFov(w, h, perf.isMobile);
               camera.updateProjectionMatrix();
             }
+            setSize(w, h);
+            gl.setSize(w, h, false);
             gl.render(scene, camera);
             onWebglContextDetected?.(gl.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL');
           }}
         >
           <CanvasLifecycleController
+            containerRef={containerRef}
             perf={perf}
+            isFlightMode={isFlightMode}
             onContextLostPermanent={handlePermanentContextLoss}
           />
 
