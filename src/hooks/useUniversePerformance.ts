@@ -43,10 +43,19 @@ function detectTouchDevice(): boolean {
   return window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 }
 
+function detectMobileDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.innerWidth < 768 ||
+    (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0)
+  );
+}
+
 export function useUniversePerformance(): UniversePerformanceProfile {
   const [viewport, setViewport] = useState<'mobile' | 'tablet' | 'desktop'>(() =>
     typeof window !== 'undefined' ? getViewportCategory(window.innerWidth) : 'desktop',
   );
+  const [isMobileDevice, setIsMobileDevice] = useState<boolean>(() => detectMobileDevice());
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(() => detectTouchDevice());
   const [qualityMode, setQualityMode] = useState<QualityMode>('high');
   const [isLowPower] = useState<boolean>(() => detectLowPowerDevice());
@@ -63,11 +72,13 @@ export function useUniversePerformance(): UniversePerformanceProfile {
   useEffect(() => {
     const onResize = () => {
       setViewport(getViewportCategory(window.innerWidth));
+      setIsMobileDevice(detectMobileDevice());
       setIsTouchDevice(detectTouchDevice());
     };
 
     const coarseMedia = window.matchMedia('(pointer: coarse)');
     const onCoarseChange = () => {
+      setIsMobileDevice(detectMobileDevice());
       setIsTouchDevice(detectTouchDevice());
     };
 
@@ -93,14 +104,14 @@ export function useUniversePerformance(): UniversePerformanceProfile {
     };
   }, []);
 
-  const isMobile = viewport === 'mobile';
-  const isTablet = viewport === 'tablet';
+  const isMobile = isMobileDevice;
+  const isTablet = viewport === 'tablet' && !isMobile;
   const isLightMode = qualityMode === 'light';
   const constrainGpu = isMobile || isLowPower || isLightMode;
   const rawDeviceDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
 
-  // Strict DPR cap: forced 1.0 in Light Performance Mode, <= 1.5 otherwise
-  const maxPixelRatio = isLightMode ? 1 : Math.min(rawDeviceDpr, 1.5);
+  // Strict DPR cap: forced 1.0 on Mobile and in Light Performance Mode, <= 1.5 otherwise
+  const maxPixelRatio = isMobile || isLightMode ? 1 : Math.min(rawDeviceDpr, 1.5);
   const antialias = !isMobile && !isLowPower && !isLightMode && rawDeviceDpr <= 1.5;
 
   const toggleQualityMode = () => {
@@ -119,13 +130,13 @@ export function useUniversePerformance(): UniversePerformanceProfile {
     prefersReducedMotion,
     isPageVisible,
     webglSupported,
-    dpr: [1, maxPixelRatio],
+    dpr: isMobile || isLightMode ? [1, 1] : [1, maxPixelRatio],
     maxPixelRatio,
     antialias,
     starCount: isLightMode ? 240 : isMobile ? 480 : isLowPower ? 720 : isTablet ? 900 : 1150,
     dustCount: 0,
-    asteroidCount: isLightMode ? 0 : isMobile ? 16 : isLowPower ? 24 : isTablet ? 32 : 42,
-    orbitScale: isMobile ? 0.62 : isTablet ? 0.82 : 1,
+    asteroidCount: isLightMode ? 0 : isMobile ? 20 : isLowPower ? 24 : isTablet ? 32 : 42,
+    orbitScale: viewport === 'mobile' ? 0.62 : viewport === 'tablet' ? 0.82 : 1,
     textureScale: constrainGpu ? 'low' : 'standard',
   };
 }

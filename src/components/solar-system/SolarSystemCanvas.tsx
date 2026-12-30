@@ -240,8 +240,9 @@ function SolarSystemStage({
   const voyagerPosRef = useRef(new THREE.Vector3(18, 1.25, 16));
 
   useEffect(() => {
-    gl.setPixelRatio(perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
-  }, [gl, perf.maxPixelRatio, perf.qualityMode]);
+    gl.setPixelRatio(perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
+    gl.toneMappingExposure = perf.isMobile ? 1.35 : 1.12;
+  }, [gl, perf.isMobile, perf.maxPixelRatio, perf.qualityMode]);
 
   useEffect(() => {
     const handleVisibilityReset = () => {
@@ -289,7 +290,7 @@ function SolarSystemStage({
 
   // Consolidate all 8 Sun-orbiting planetary orbit lines into ONE <lineSegments> draw call
   const consolidatedOrbitsGeo = useMemo(() => {
-    const segments = 96;
+    const segments = perf.isMobile ? 64 : 96;
     const planetOrbits = orbitingBodiesData.filter((b) => !b.parentBodyId);
     const totalFloats = planetOrbits.length * segments * 2 * 3;
     const positions = new Float32Array(totalFloats);
@@ -344,11 +345,11 @@ function SolarSystemStage({
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     return geo;
-  }, [perf.orbitScale]);
+  }, [perf.isMobile, perf.orbitScale]);
 
-  // Shared low-poly (12x12) proxy hitbox geometry & invisible material (visible=true on mesh for Three.js Raycaster)
+  // Shared low-poly proxy hitbox geometry & invisible material (visible=true on mesh for Three.js Raycaster)
   const { proxyHitboxGeo, proxyHitboxMat } = useMemo(() => {
-    const geo = new THREE.SphereGeometry(1, 12, 12);
+    const geo = new THREE.SphereGeometry(1, perf.isMobile ? 8 : 12, perf.isMobile ? 8 : 12);
     const mat = new THREE.MeshBasicMaterial({
       transparent: true,
       opacity: 0,
@@ -356,7 +357,7 @@ function SolarSystemStage({
       colorWrite: false,
     });
     return { proxyHitboxGeo: geo, proxyHitboxMat: mat };
-  }, []);
+  }, [perf.isMobile]);
 
   const hitboxMapRef = useRef<Partial<Record<CelestialBodyId, THREE.Mesh>>>({});
   const hitboxListRef = useRef<THREE.Mesh[]>([]);
@@ -497,8 +498,12 @@ function SolarSystemStage({
       domEl.style.cursor = 'auto';
     };
 
+    const disableHoverRaycast = perf.isMobile || perf.isTouchDevice;
+
     const onPointerMove = (event: PointerEvent) => {
       if (
+        disableHoverRaycast ||
+        event.pointerType === 'touch' ||
         isFlightMode ||
         isDetailDrawerOpen ||
         isOrbitDraggingRef.current ||
@@ -583,16 +588,20 @@ function SolarSystemStage({
       clearHover();
     };
 
-    domEl.addEventListener('pointermove', onPointerMove, { passive: true });
+    if (!disableHoverRaycast) {
+      domEl.addEventListener('pointermove', onPointerMove, { passive: true });
+      domEl.addEventListener('pointerleave', onPointerLeave, { passive: true });
+    }
     domEl.addEventListener('pointerdown', onPointerDown, { passive: true });
     domEl.addEventListener('pointerup', onPointerUp, { passive: true });
-    domEl.addEventListener('pointerleave', onPointerLeave, { passive: true });
 
     return () => {
-      domEl.removeEventListener('pointermove', onPointerMove);
+      if (!disableHoverRaycast) {
+        domEl.removeEventListener('pointermove', onPointerMove);
+        domEl.removeEventListener('pointerleave', onPointerLeave);
+      }
       domEl.removeEventListener('pointerdown', onPointerDown);
       domEl.removeEventListener('pointerup', onPointerUp);
-      domEl.removeEventListener('pointerleave', onPointerLeave);
       domEl.style.cursor = 'auto';
     };
   }, [
@@ -604,6 +613,8 @@ function SolarSystemStage({
     onSelectAchievement,
     onSelectBody,
     onSelectCommunityStar,
+    perf.isMobile,
+    perf.isTouchDevice,
   ]);
 
   // Initial deterministic placement before first frame
@@ -983,7 +994,7 @@ export function SolarSystemCanvas({
         aria-label="Interactive 3D Solar System"
       >
         <Canvas
-          dpr={perf.dpr}
+          dpr={perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.dpr}
           shadows={false}
           frameloop={perf.isPageVisible && !isPaused ? 'always' : 'demand'}
           camera={{
@@ -997,25 +1008,43 @@ export function SolarSystemCanvas({
             antialias: perf.antialias,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.12,
+            toneMappingExposure: perf.isMobile ? 1.35 : 1.12,
           }}
           onCreated={({ gl }) => {
             gl.shadowMap.enabled = false;
+            gl.setPixelRatio(perf.isMobile || perf.qualityMode === 'light' ? 1 : perf.maxPixelRatio);
+            gl.toneMappingExposure = perf.isMobile ? 1.35 : 1.12;
             onWebglContextDetected?.(gl.capabilities.isWebGL2 ? 'WebGL2' : 'WebGL');
           }}
         >
-          <color attach="background" args={['#040c1f']} />
-          <fogExp2 attach="fog" args={['#040c1f', 0.0038]} />
+          <color attach="background" args={[perf.isMobile ? '#070d1f' : '#040c1f']} />
+          <fogExp2
+            attach="fog"
+            args={[perf.isMobile ? '#070d1f' : '#040c1f', perf.isMobile ? 0.0024 : 0.0038]}
+          />
 
-          <ambientLight intensity={0.26} color="#cbd5e1" />
-          <directionalLight position={[-22, 16, -14]} intensity={0.95} color="#38bdf8" />
-          <directionalLight position={[22, -12, -16]} intensity={0.62} color="#a855f7" />
+          <ambientLight
+            intensity={perf.isMobile ? 0.95 : 0.26}
+            color={perf.isMobile ? '#e2e8f0' : '#cbd5e1'}
+          />
+          <hemisphereLight args={['#93c5fd', '#1e293b', perf.isMobile ? 0.85 : 0.12]} />
+          <directionalLight
+            position={[-22, 16, -14]}
+            intensity={perf.isMobile ? 1.15 : 0.95}
+            color="#38bdf8"
+          />
+          <directionalLight
+            position={[22, -12, -16]}
+            intensity={perf.isMobile ? 0.85 : 0.62}
+            color="#a855f7"
+          />
 
           <Suspense fallback={null}>
             <CosmicEnvironment
               starCount={perf.starCount}
               asteroidCount={perf.asteroidCount}
               isAnimating={isAnimating}
+              isMobile={perf.isMobile}
               isLightQuality={perf.qualityMode === 'light'}
             />
 

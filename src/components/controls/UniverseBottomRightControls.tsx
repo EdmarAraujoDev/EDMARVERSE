@@ -136,9 +136,9 @@ export function UniverseBottomRightControls({
         role="switch"
         aria-checked={showConstellations}
         onClick={onToggleConstellations}
-        className="pointer-events-auto inline-flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-[11px] font-medium text-slate-200 hud-glass-subtle hover:border-sky-400/40 hover:text-white transition-colors"
+        className="pointer-events-auto inline-flex min-h-[44px] sm:min-h-0 items-center gap-2.5 rounded-xl px-3 py-2 sm:py-1.5 text-xs sm:text-[11px] font-medium text-[#f8fafc] hud-glass-subtle hover:border-sky-400/40 hover:text-white transition-colors"
       >
-        <Network className="h-3.5 w-3.5 text-slate-300" />
+        <Network className="h-3.5 w-3.5 text-[#cbd5e1]" />
         <span className="hidden sm:inline">
           {locale === 'pt' ? 'Constelações de Conhecimento' : 'Knowledge Constellations'}
         </span>

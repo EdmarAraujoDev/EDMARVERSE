@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { App } from '../App';
 import { spaceAudio } from '../audio/spaceAudio';
 import { CommunityStarInfoCard } from '../components/community/CommunityStarInfoCard';
@@ -34,6 +34,7 @@ import {
   shipsData,
 } from '../data/ships';
 import { technologiesData } from '../data/technologies';
+import { useUniversePerformance } from '../hooks/useUniversePerformance';
 import { normalizeShipGroup } from '../lib/shipLoader';
 import { timelineData } from '../data/timeline';
 import {
@@ -783,5 +784,32 @@ describe('Digital Universe 2.0 HUD & Integration', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Fechar conquista/i }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('enforces Mobile Kit performance limits (DPR 1, no antialias, reduced stars/asteroids) when innerWidth < 768 or maxTouchPoints > 0', () => {
+    const prevWidth = window.innerWidth;
+    const prevDpr = window.devicePixelRatio;
+    const prevTouchPoints = Object.getOwnPropertyDescriptor(navigator, 'maxTouchPoints');
+
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 3 });
+    Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 5 });
+
+    try {
+      const { result } = renderHook(() => useUniversePerformance());
+      expect(result.current.isMobile).toBe(true);
+      expect(result.current.maxPixelRatio).toBe(1);
+      expect(result.current.dpr).toEqual([1, 1]);
+      expect(result.current.antialias).toBe(false);
+      expect(result.current.starCount).toBeLessThanOrEqual(480);
+      expect(result.current.asteroidCount).toBeLessThanOrEqual(20);
+      expect(result.current.textureScale).toBe('low');
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevWidth });
+      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: prevDpr });
+      if (prevTouchPoints) {
+        Object.defineProperty(navigator, 'maxTouchPoints', prevTouchPoints);
+      }
+    }
   });
 });

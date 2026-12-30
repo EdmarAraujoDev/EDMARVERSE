@@ -1009,6 +1009,7 @@ export function App() {
             {/* Top-Left Contextual Celestial Body Card */}
             {!isCinemaMode &&
               !isFlightMode &&
+              !(perf.isMobile && isDetailDrawerOpen) &&
               (!isDetailDrawerOpen ||
                 activePanel?.kind === 'planet' ||
                 activePanel?.kind === 'sun') && (

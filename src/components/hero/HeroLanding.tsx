@@ -210,7 +210,7 @@ export function HeroLanding({
             <button
               type="button"
               onClick={() => onExplore3D('overview')}
-              className="inline-flex min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center rounded-lg bg-gradient-to-r from-[#FF7A00] to-[#FF6B00] px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-[0_0_18px_rgba(255,107,0,0.28)] hover:shadow-[0_0_26px_rgba(255,107,0,0.48)] hover:brightness-105 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              className="inline-flex min-h-[44px] sm:min-h-[40px] shrink-0 whitespace-nowrap items-center justify-center rounded-lg bg-gradient-to-r from-[#FF7A00] to-[#FF6B00] px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-[0_0_18px_rgba(255,107,0,0.28)] hover:shadow-[0_0_26px_rgba(255,107,0,0.48)] hover:brightness-105 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
             >
               {locale === 'pt' ? 'Explorar 3D' : 'Explore 3D'}
             </button>
@@ -218,11 +218,11 @@ export function HeroLanding({
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-lg border border-white/12 bg-white/[0.04] text-slate-200 hover:text-white"
+              className="inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-white/15 bg-white/[0.06] text-[#f8fafc] hover:text-white"
               aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
               aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              {mobileMenuOpen ? <X className="h-4.5 w-4.5" /> : <Menu className="h-4.5 w-4.5" />}
             </button>
           </div>
         </div>
@@ -324,11 +324,11 @@ export function HeroLanding({
 
           {/* Left Column: Intro, Title, Social Icons, CTAs & 3 Real Credential Cards */}
           <div className="lg:col-span-7 flex flex-col items-start">
-            <p className="text-sm sm:text-base font-medium text-slate-400">
+            <p className="text-sm sm:text-base font-medium text-[#cbd5e1]">
               {profileData.hero.greeting[locale]}
             </p>
 
-            <h1 className="mt-2 font-display text-[clamp(2.2rem,5vw,3.9rem)] font-bold leading-[1.06] tracking-tight text-white">
+            <h1 className="mt-2 font-display text-[clamp(2.2rem,5vw,3.9rem)] font-bold leading-[1.06] tracking-tight text-[#f8fafc]">
               {profileData.name}
             </h1>
 
@@ -336,7 +336,7 @@ export function HeroLanding({
               {profileData.hero.headlineRole[locale]}
             </h2>
 
-            <p className="mt-4 max-w-xl text-sm sm:text-base leading-relaxed text-slate-300">
+            <p className="mt-4 max-w-xl text-sm sm:text-base leading-relaxed text-[#cbd5e1]">
               {profileData.hero.subtitle[locale]}
             </p>
 
@@ -352,7 +352,7 @@ export function HeroLanding({
                     rel={social.external ? 'noopener noreferrer' : undefined}
                     aria-label={social.label}
                     title={social.label}
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#0A0E18] text-slate-300 hover:border-[#FF7A00]/70 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00]"
+                    className="flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/18 bg-[#0A0F1E] text-[#cbd5e1] hover:border-[#FF7A00]/70 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A00]"
                   >
                     <Icon className="h-4 w-4" />
                   </a>
@@ -400,13 +400,13 @@ export function HeroLanding({
               {profileData.hero.credentials.map((card) => (
                 <div
                   key={card.title.pt}
-                  className="rounded-xl border border-white/10 p-4"
-                  style={{ background: 'rgba(10, 14, 24, 0.92)' }}
+                  className="rounded-xl border border-white/14 p-4"
+                  style={{ background: 'rgba(10, 15, 30, 0.92)' }}
                 >
-                  <div className="font-display text-sm sm:text-base font-bold text-white">
+                  <div className="font-display text-sm sm:text-base font-bold text-[#f8fafc]">
                     {card.title[locale]}
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  <p className="mt-1 text-xs leading-relaxed text-[#cbd5e1]">
                     {card.description[locale]}
                   </p>
                 </div>

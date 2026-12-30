@@ -295,7 +295,7 @@ export function JourneyTimeline({
       </div>
 
       {/* Mobile Compact Timeline */}
-      <div className="pointer-events-auto md:hidden pr-28">
+      <div className="pointer-events-auto md:hidden pr-[184px]">
         {mobileExpanded && (
           <div className="mb-2 max-h-[50vh] overflow-y-auto rounded-2xl p-3.5 hud-glass">
             <div className="mb-2.5 flex items-center justify-between">
@@ -319,10 +319,10 @@ export function JourneyTimeline({
                     onSelectMilestone(selectedMilestoneId === milestone.id ? null : milestone);
                     setMobileExpanded(false);
                   }}
-                  className="relative w-full text-left rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 hover:bg-white/[0.08]"
+                  className="relative min-h-[44px] w-full text-left rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2.5 hover:bg-white/[0.1]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-bold text-white">
+                    <span className="font-mono text-[11px] font-bold text-[#f8fafc]">
                       {milestone.year}
                     </span>
                     <span
@@ -331,7 +331,7 @@ export function JourneyTimeline({
                       {getStatusLabel(milestone.status)}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-xs font-semibold text-slate-100">
+                  <div className="mt-0.5 text-xs font-semibold text-[#f8fafc]">
                     {milestone.title[locale]}
                   </div>
                 </button>
@@ -343,16 +343,16 @@ export function JourneyTimeline({
         <button
           type="button"
           onClick={() => setMobileExpanded((prev) => !prev)}
-          className="flex w-full items-center justify-between rounded-xl px-3 py-2 hud-glass text-left"
+          className="flex min-h-[44px] w-full items-center justify-between rounded-xl px-3.5 py-2 hud-glass text-left"
         >
           <div>
             <div className="font-mono text-[10px] font-bold text-sky-300">2014 → 2030+</div>
-            <div className="text-[11px] font-medium text-white">
+            <div className="text-xs font-medium text-[#f8fafc]">
               {locale === 'pt' ? 'Linha do Tempo' : 'Timeline'}
             </div>
           </div>
           <ChevronUp
-            className={`h-4 w-4 text-slate-300 transition-transform ${
+            className={`h-4 w-4 text-[#cbd5e1] transition-transform ${
               mobileExpanded ? 'rotate-180' : ''
             }`}
           />

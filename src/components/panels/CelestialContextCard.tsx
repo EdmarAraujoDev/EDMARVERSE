@@ -75,7 +75,7 @@ export function CelestialContextCard({
               boxShadow: `0 0 12px ${body.atmosphereColor}`,
             }}
           />
-          <h2 className="truncate font-display text-xs sm:text-sm font-bold tracking-wide text-white">
+          <h2 className="truncate font-display text-xs sm:text-sm font-bold tracking-wide text-[#f8fafc]">
             {headerLabel}
           </h2>
         </div>
@@ -84,23 +84,23 @@ export function CelestialContextCard({
           <button
             type="button"
             onClick={onResetOverview}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-[#cbd5e1] hover:bg-white/15 hover:text-white transition-colors"
             aria-label={locale === 'pt' ? 'Voltar à Visão Geral' : 'Back to Overview'}
             title={locale === 'pt' ? 'Visão Geral (ESC)' : 'Overview (ESC)'}
           >
-            <RotateCcw className="h-3 w-3" />
+            <RotateCcw className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
           </button>
         )}
       </div>
 
-      <p className="mt-2 text-xs font-medium text-slate-100">{subtitleText}</p>
-      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-300">{summaryText}</p>
+      <p className="mt-2 text-xs font-medium text-[#f8fafc]">{subtitleText}</p>
+      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#cbd5e1]">{summaryText}</p>
 
       <div className="mt-3.5 flex items-center gap-2">
         <button
           type="button"
           onClick={() => onExploreBody(body.id)}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.08] px-3 py-1.5 text-[11px] font-medium text-white hover:border-sky-400/45 hover:bg-sky-500/20 transition-colors"
+          className="inline-flex min-h-[44px] sm:min-h-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/18 bg-white/[0.1] px-3 py-2 sm:py-1.5 text-xs sm:text-[11px] font-medium text-[#f8fafc] hover:border-sky-400/45 hover:bg-sky-500/20 transition-colors"
         >
           <Compass className="h-3.5 w-3.5 text-sky-300" />
           <span>{locale === 'pt' ? 'Explorar Corpo' : 'Explore Body'}</span>
@@ -108,9 +108,9 @@ export function CelestialContextCard({
         <button
           type="button"
           onClick={() => onNavigateSection(secondaryAction.section)}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:border-white/25 hover:text-white transition-colors"
+          className="inline-flex min-h-[44px] sm:min-h-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2 sm:py-1.5 text-xs sm:text-[11px] font-medium text-[#cbd5e1] hover:border-white/30 hover:text-white transition-colors"
         >
-          <ExternalLink className="h-3.5 w-3.5 text-slate-300" />
+          <ExternalLink className="h-3.5 w-3.5 text-[#cbd5e1]" />
           <span>{secondaryAction.label}</span>
         </button>
       </div>

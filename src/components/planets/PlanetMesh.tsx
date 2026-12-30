@@ -58,7 +58,7 @@ export const PlanetMesh = memo(function PlanetMesh({
   // Lightweight 1-draw-call Moon orbit LineLoop following Earth
   const moonOrbitGeometry = useMemo(() => {
     if (!isMoon) return null;
-    const segments = 48;
+    const segments = isMobile ? 32 : 48;
     const positions = new Float32Array(segments * 3);
     const orbitScale = isMobile ? 0.84 : 1;
     const a = planet.orbitRadius * orbitScale;

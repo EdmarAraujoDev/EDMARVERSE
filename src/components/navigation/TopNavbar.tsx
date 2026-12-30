@@ -91,8 +91,8 @@ export function TopNavbar({
       data-ui="true"
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
-      className="fixed inset-x-0 top-0 z-[45] border-b border-white/15 px-3 py-2.5 xl:px-4 2xl:px-6"
-      style={{ background: 'rgba(6, 15, 34, 0.92)' }}
+      className="fixed inset-x-0 top-0 z-[45] border-b border-white/15 px-3 py-2 xl:px-4 2xl:px-6"
+      style={{ background: 'rgba(10, 15, 30, 0.92)' }}
     >
       <div className="relative mx-auto flex max-w-[1440px] items-center justify-between gap-2 2xl:gap-3">
         {/* Left: Minimalist Orbital Icon + Title & Subtitle */}
@@ -355,33 +355,33 @@ export function TopNavbar({
           <button
             type="button"
             onClick={onToggleOrbitPause}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-slate-300 hover:border-sky-400/45 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60"
+            className="inline-flex min-h-[44px] min-w-[44px] xl:min-h-0 xl:min-w-0 xl:h-7 xl:w-7 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-[#f8fafc] hover:border-sky-400/45 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60"
             aria-label={isOrbitPaused ? strings.toggleAnimationPlay : strings.toggleAnimationPause}
             title={isOrbitPaused ? strings.toggleAnimationPlay : strings.toggleAnimationPause}
           >
-            {isOrbitPaused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+            {isOrbitPaused ? <Play className="h-3.5 w-3.5 xl:h-3 xl:w-3" /> : <Pause className="h-3.5 w-3.5 xl:h-3 xl:w-3" />}
           </button>
 
           <button
             type="button"
             onClick={onToggleLocale}
-            className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.04] px-2 py-1 text-[10px] font-semibold tracking-wider text-slate-200 hover:border-sky-400/45 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60"
+            className="inline-flex min-h-[44px] xl:min-h-0 items-center rounded-full border border-white/15 bg-white/[0.06] px-2.5 xl:px-2 py-1 text-[11px] xl:text-[10px] font-semibold tracking-wider text-[#f8fafc] hover:border-sky-400/45 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-sky-400/60"
             aria-label="Alternar idioma PT / EN"
           >
-            <span className={locale === 'pt' ? 'text-sky-300' : 'text-slate-400'}>PT</span>
-            <span className="mx-1 text-slate-500">/</span>
-            <span className={locale === 'en' ? 'text-sky-300' : 'text-slate-400'}>EN</span>
+            <span className={locale === 'pt' ? 'text-sky-300' : 'text-[#cbd5e1]'}>PT</span>
+            <span className="mx-1 text-slate-400">/</span>
+            <span className={locale === 'en' ? 'text-sky-300' : 'text-[#cbd5e1]'}>EN</span>
           </button>
 
           {/* Mobile/Tablet Drawer Trigger */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex xl:hidden h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-slate-200 hover:text-white focus:outline-none focus:ring-2 focus:ring-sky-400/60"
+            className="inline-flex xl:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-white/15 bg-white/[0.07] text-[#f8fafc] hover:text-white focus:outline-none focus:ring-2 focus:ring-sky-400/60"
             aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
             aria-expanded={mobileMenuOpen}
           >
-            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            {mobileMenuOpen ? <X className="h-4.5 w-4.5" /> : <Menu className="h-4.5 w-4.5" />}
           </button>
         </div>
       </div>
@@ -449,7 +449,7 @@ export function TopNavbar({
                 setMobileMenuOpen(false);
                 onOpenLeaveStar();
               }}
-              className="flex items-center justify-between rounded-xl border border-yellow-400/40 bg-yellow-400/12 px-3.5 py-2 text-xs font-semibold tracking-wider text-yellow-200 hover:bg-yellow-400/20 transition-colors"
+              className="flex min-h-[44px] items-center justify-between rounded-xl border border-yellow-400/45 bg-yellow-400/15 px-3.5 py-2.5 text-xs font-semibold tracking-wider text-yellow-100 hover:bg-yellow-400/20 transition-colors"
             >
               <span className="inline-flex items-center gap-2">
                 <Star className="h-3.5 w-3.5 fill-yellow-300 text-yellow-300" />
@@ -464,7 +464,7 @@ export function TopNavbar({
                 setMobileMenuOpen(false);
                 onOpenRecruiter();
               }}
-              className="flex items-center justify-between rounded-xl border border-[#FF7A00]/35 bg-[#FF6B00]/10 px-3.5 py-2 text-xs font-semibold tracking-wider text-[#FFB366] hover:bg-[#FF6B00]/20 transition-colors"
+              className="flex min-h-[44px] items-center justify-between rounded-xl border border-[#FF7A00]/45 bg-[#FF6B00]/15 px-3.5 py-2.5 text-xs font-semibold tracking-wider text-[#FFC285] hover:bg-[#FF6B00]/20 transition-colors"
             >
               <span className="inline-flex items-center gap-2">
                 <FileText className="h-3.5 w-3.5 text-[#FF9B3D]" />
@@ -479,10 +479,10 @@ export function TopNavbar({
                 setMobileMenuOpen(false);
                 onToggleFlightMode();
               }}
-              className={`flex items-center justify-between rounded-xl border px-3.5 py-2 text-xs font-semibold tracking-wider transition-colors ${
+              className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-semibold tracking-wider transition-colors ${
                 isFlightMode
-                  ? 'border-sky-400/60 bg-sky-500/20 text-white'
-                  : 'border-cyan-400/35 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20'
+                  ? 'border-sky-400/60 bg-sky-500/25 text-white'
+                  : 'border-cyan-400/40 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/20'
               }`}
             >
               <span className="inline-flex items-center gap-2">
